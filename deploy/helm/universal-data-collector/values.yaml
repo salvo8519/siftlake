@@ -1,0 +1,72 @@
+global:
+  environment: production
+  imagePullPolicy: IfNotPresent
+
+controlPlane:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/universal-data-collector/console
+    tag: "3.0.0"
+  port: 3000
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+workers:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/universal-data-collector/go-rust-worker
+    tag: "3.0.0"
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 12
+    targetCPUUtilizationPercentage: 65
+
+nats:
+  url: "nats://udc-nats:4222"
+  offloadThresholdMb: 50
+
+security:
+  existingSecretName: "udc-enterprise-secrets"
+  oidcIssuerUrl: ""
+  oidcClientId: ""
+  kmsProvider: "hashicorp_vault"
+  vaultAddr: "https://vault.internal:8200"
+  mtlsSecretName: "udc-mtls-certs"
+
+ingress:
+  enabled: true
+  className: "nginx"
+  host: "collector.example.internal"
+  tlsSecretName: "udc-console-tls"
+
+networkPolicy:
+  enabled: true
+
+backupCronJob:
+  enabled: true
+  schedule: "0 2 * * *"
+  retentionDays: 14
+  pvcSize: "20Gi"
+
+serviceMonitor:
+  enabled: true
+  interval: "30s"
+  path: "/metrics"

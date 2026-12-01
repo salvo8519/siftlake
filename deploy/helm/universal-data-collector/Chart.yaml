@@ -1,0 +1,13 @@
+apiVersion: v2
+name: universal-data-collector
+description: Production Helm Chart for Universal Data Collector v3 (Control Plane, Go/Rust Workers, NATS JetStream, mTLS, Encrypted Backups)
+type: application
+version: 3.0.0
+appVersion: "3.0.0"
+keywords:
+  - etl
+  - data-collector
+  - nats-jetstream
+  - enterprise
+maintainers:
+  - name: Universal Data Collector Platform Engineering

@@ -1,0 +1,6 @@
+{
+  "name": "Universal Data Collector",
+  "description": "Config-driven Go and Rust data ingestion platform with PostgreSQL, RustFS, Grafana Alloy observability, standalone Windows/macOS installers, and interactive operations explorer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

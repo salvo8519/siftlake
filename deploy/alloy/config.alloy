@@ -1,0 +1,88 @@
+// Grafana Alloy configuration for Universal Data Collector.
+// Collects Docker container JSON logs and ships them to Grafana Loki.
+// Cardinality discipline: only low-cardinality labels (env, service, component, level)
+// are promoted to Loki stream labels. High-cardinality fields (run_id, timestamp,
+// payload_sha256, asset_code, work_code) remain in the JSON log body or structured metadata.
+
+discovery.docker "udc_containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+}
+
+discovery.relabel "udc_docker_labels" {
+  targets = discovery.docker.udc_containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_udc_service"]
+    regex         = ".+"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_udc_env"]
+    target_label  = "env"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_udc_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_udc_component"]
+    target_label  = "component"
+  }
+}
+
+loki.source.docker "udc_docker_logs" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.udc_docker_labels.output
+  forward_to       = [loki.process.udc_json_pipeline.receiver]
+  refresh_interval = "10s"
+}
+
+loki.process "udc_json_pipeline" {
+  stage.json {
+    expressions = {
+      level      = "level",
+      component  = "component",
+      source_id  = "source_id",
+      run_id     = "run_id",
+      error_code = "error_code",
+    }
+  }
+
+  // Normalize level to lowercase to prevent label fragmentation (INFO vs info)
+  stage.template {
+    source   = "normalized_level"
+    template = "{{ ToLower .level }}"
+  }
+
+  // Promote strictly low-cardinality fields to Loki stream labels
+  stage.labels {
+    values = {
+      level     = "normalized_level",
+      component = "component",
+    }
+  }
+
+  // Store high-cardinality correlation identifiers as Loki structured metadata
+  stage.structured_metadata {
+    values = {
+      source_id  = "source_id",
+      run_id     = "run_id",
+      error_code = "error_code",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+  external_labels = {
+    env = coalesce(sys.env("COLLECTOR_ENV"), "local"),
+  }
+}

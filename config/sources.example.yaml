@@ -1,0 +1,360 @@
+version: "1.1"
+
+global:
+  env: "${COLLECTOR_ENV:-local}"
+  staging_dir: "${COLLECTOR_STAGING_DIR:-/tmp/collector/staging}"
+  rust_engine_bin: "${COLLECTOR_RUST_ENGINE_BIN:-./rust-engine/target/release/rust-engine}"
+  lock_ttl_seconds: 300
+  postgres_dsn: "${COLLECTOR_POSTGRES_DSN:-postgres://collector:collector_dev_secret@localhost:5432/collector_db?sslmode=disable}"
+  rustfs:
+    endpoint: "${RUSTFS_ENDPOINT:-http://localhost:9000}"
+    region: "${RUSTFS_REGION:-us-east-1}"
+    bucket: "${RUSTFS_BUCKET:-collector-raw}"
+    access_key: "${RUSTFS_ACCESS_KEY:-rustfs_dev_access}"
+    secret_key: "${RUSTFS_SECRET_KEY:-rustfs_dev_secret}"
+    force_path_style: true
+  updater:
+    manifest_url: "${COLLECTOR_UPDATE_MANIFEST_URL:-https://releases.example.internal/universal-data-collector/manifest.json}"
+    timeout_seconds: 30
+
+sources:
+  - id: "re_sftp_listings"
+    enabled: true
+    schedule: "0 */6 * * *"
+    connector: "sftp"
+    format: "csv"
+    batch_size: 500
+    sftp:
+      host: "${SFTP_HOST:-localhost}"
+      port: ${SFTP_PORT:-2222}
+      username: "${SFTP_USER:-collector_sftp}"
+      password: "${SFTP_PASSWORD:-collector_sftp_secret}"
+      private_key_path: "${SFTP_KEY_PATH:-}"
+      known_hosts_path: "${SFTP_KNOWN_HOSTS_PATH:-}"
+      remote_path: "/upload/listings_latest.csv"
+      timeout_seconds: 30
+      max_retries: 3
+      base_backoff_ms: 500
+    csv_options:
+      delimiter: ","
+      has_headers: true
+      trim_fields: true
+    target:
+      table: "real_estate_assets"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "asset_code"
+      update_columns:
+        - "municipality_code"
+        - "zone_code"
+        - "property_type"
+        - "area_sqm"
+        - "price_eur"
+        - "quote_date"
+        - "source_run_id"
+        - "updated_at"
+    schema:
+      required_columns:
+        - "asset_code"
+        - "municipality_code"
+        - "zone_code"
+        - "property_type"
+        - "area_sqm"
+        - "price_eur"
+        - "quote_date"
+      column_mapping:
+        codice_immobile: "asset_code"
+        codice_comune: "municipality_code"
+        zona_omi: "zone_code"
+        tipologia: "property_type"
+        superficie_mq: "area_sqm"
+        prezzo_eur: "price_eur"
+        data_rilevazione: "quote_date"
+      rules:
+        - field: "asset_code"
+          type: "string"
+          min_len: 1
+        - field: "municipality_code"
+          type: "string"
+          min_len: 1
+        - field: "zone_code"
+          type: "string"
+          min_len: 1
+        - field: "property_type"
+          type: "string"
+          min_len: 1
+        - field: "area_sqm"
+          type: "decimal"
+          gt: 0
+        - field: "price_eur"
+          type: "decimal"
+          gte: 0
+        - field: "quote_date"
+          type: "date"
+          format: "%Y-%m-%d"
+
+  - id: "infra_http_works"
+    enabled: true
+    schedule: "*/15 * * * *"
+    connector: "http_get"
+    format: "json"
+    batch_size: 250
+    http_get:
+      url: "${INFRA_HTTP_ENDPOINT:-http://localhost:8088/api/v1/works}"
+      headers:
+        Accept: "application/json"
+      bearer_token: "${INFRA_HTTP_BEARER_TOKEN:-}"
+      timeout_seconds: 20
+      max_retries: 4
+      base_backoff_ms: 400
+      use_conditional_headers: true
+    target:
+      table: "infrastructure_works"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "work_code"
+      update_columns:
+        - "contractor_name"
+        - "category"
+        - "progress_pct"
+        - "budget_eur"
+        - "reported_at"
+        - "source_run_id"
+        - "updated_at"
+    schema:
+      required_columns:
+        - "work_code"
+        - "contractor_name"
+        - "category"
+        - "progress_pct"
+        - "budget_eur"
+        - "reported_at"
+      column_mapping:
+        codice_cantiere: "work_code"
+        impresa: "contractor_name"
+        categoria: "category"
+        avanzamento_pct: "progress_pct"
+        importo_eur: "budget_eur"
+        data_report: "reported_at"
+      rules:
+        - field: "work_code"
+          type: "string"
+          min_len: 1
+        - field: "contractor_name"
+          type: "string"
+          min_len: 1
+        - field: "category"
+          type: "string"
+          min_len: 1
+        - field: "progress_pct"
+          type: "decimal"
+          gte: 0
+          lte: 100
+        - field: "budget_eur"
+          type: "decimal"
+          gte: 0
+        - field: "reported_at"
+          type: "timestamp"
+
+  - id: "public_csv_feed"
+    enabled: true
+    schedule: "0 2 * * *"
+    connector: "local_dir"
+    format: "csv"
+    batch_size: 500
+    local_dir:
+      directory: "./tests/fixtures"
+      file_pattern: "sample_real_estate_dirty.csv"
+    csv_options:
+      delimiter: ","
+      has_headers: true
+      trim_fields: true
+    target:
+      table: "real_estate_assets"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "asset_code"
+      update_columns:
+        - "municipality_code"
+        - "zone_code"
+        - "property_type"
+        - "area_sqm"
+        - "price_eur"
+        - "quote_date"
+        - "source_run_id"
+        - "updated_at"
+    schema:
+      required_columns:
+        - "asset_code"
+        - "municipality_code"
+        - "zone_code"
+        - "property_type"
+        - "area_sqm"
+        - "price_eur"
+        - "quote_date"
+      column_mapping:
+        codice_immobile: "asset_code"
+        codice_comune: "municipality_code"
+        zona_omi: "zone_code"
+        tipologia: "property_type"
+        superficie_mq: "area_sqm"
+        prezzo_eur: "price_eur"
+        data_rilevazione: "quote_date"
+      rules:
+        - field: "asset_code"
+          type: "string"
+          min_len: 1
+        - field: "municipality_code"
+          type: "string"
+          min_len: 1
+        - field: "zone_code"
+          type: "string"
+          min_len: 1
+        - field: "property_type"
+          type: "string"
+          min_len: 1
+        - field: "area_sqm"
+          type: "decimal"
+          gt: 0
+        - field: "price_eur"
+          type: "decimal"
+          gte: 0
+        - field: "quote_date"
+          type: "date"
+          format: "%Y-%m-%d"
+      drift_policy: "IGNORE_EXTRA"
+      quality_gate:
+        max_quarantine_pct: 25
+        min_rows: 1
+        duplicate_strategy: "last_wins"
+
+  - id: "erp_sql_invoices"
+    enabled: false
+    schedule: "0 3 * * *"
+    connector: "sql_query"
+    format: "json"
+    batch_size: 1000
+    sql_query:
+      dialect: "postgresql"
+      host: "${ERP_SQL_HOST:-db.erp.internal}"
+      port: ${ERP_SQL_PORT:-5432}
+      database: "${ERP_SQL_DB:-erp_readonly}"
+      username: "${ERP_SQL_USER:-collector_ro}"
+      password: "${ERP_SQL_PASSWORD:-}"
+      ssl_mode: "require"
+      query: "SELECT invoice_no, supplier_code, net_amount, issue_date FROM v_open_invoices WHERE updated_at >= NOW() - INTERVAL '1 day'"
+      timeout_seconds: 30
+    target:
+      table: "supplier_invoices"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "invoice_no"
+      update_columns:
+        - "supplier_code"
+        - "net_amount"
+        - "issue_date"
+    schema:
+      required_columns:
+        - "invoice_no"
+        - "supplier_code"
+        - "net_amount"
+        - "issue_date"
+      drift_policy: "FLEX"
+      quality_gate:
+        max_quarantine_pct: 10
+        min_rows: 1
+        duplicate_strategy: "last_wins"
+      rules:
+        - field: "invoice_no"
+          type: "string"
+          min_len: 3
+        - field: "supplier_code"
+          type: "string"
+          min_len: 2
+        - field: "net_amount"
+          type: "decimal"
+          gte: 0
+        - field: "issue_date"
+          type: "date"
+          format: "%Y-%m-%d"
+
+  - id: "partner_s3_excel_drop"
+    enabled: false
+    schedule: "0 */4 * * *"
+    connector: "s3_bucket"
+    format: "xlsx"
+    batch_size: 500
+    s3_bucket:
+      endpoint: "${PARTNER_S3_ENDPOINT:-https://s3.eu-central-1.amazonaws.com}"
+      region: "${PARTNER_S3_REGION:-eu-central-1}"
+      bucket: "${PARTNER_S3_BUCKET:-partner-exports}"
+      prefix: "monthly/excel/"
+      access_key: "${PARTNER_S3_ACCESS_KEY:-}"
+      secret_key: "${PARTNER_S3_SECRET_KEY:-}"
+      force_path_style: false
+    target:
+      table: "real_estate_assets"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "asset_code"
+    schema:
+      required_columns:
+        - "asset_code"
+      drift_policy: "FLEX"
+      rules:
+        - field: "asset_code"
+          type: "string"
+          min_len: 1
+
+  - id: "legacy_ftp_zip_archive"
+    enabled: false
+    schedule: "30 1 * * *"
+    connector: "ftp"
+    format: "zip"
+    batch_size: 500
+    ftp:
+      host: "${LEGACY_FTP_HOST:-ftp.partner.internal}"
+      port: ${LEGACY_FTP_PORT:-21}
+      username: "${LEGACY_FTP_USER:-collector_ftp}"
+      password: "${LEGACY_FTP_PASSWORD:-}"
+      tls: true
+      remote_dir: "/exports/nightly"
+      timeout_seconds: 30
+    target:
+      table: "real_estate_assets"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "asset_code"
+    schema:
+      required_columns:
+        - "asset_code"
+      drift_policy: "IGNORE_EXTRA"
+      rules:
+        - field: "asset_code"
+          type: "string"
+          min_len: 1
+
+  - id: "partner_webhook_push"
+    enabled: false
+    schedule: "0 0 * * *"
+    connector: "webhook_push"
+    format: "json"
+    batch_size: 250
+    webhook_push:
+      enabled: true
+      require_hmac: true
+      max_payload_mb: 10
+    target:
+      table: "infrastructure_works"
+      quarantine_table: "quarantine_rows"
+      conflict_columns:
+        - "work_code"
+    schema:
+      required_columns:
+        - "work_code"
+      drift_policy: "STRICT"
+      rules:
+        - field: "work_code"
+          type: "string"
+          min_len: 1
+

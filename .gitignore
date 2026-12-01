@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build & distribution outputs
+build/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local runtime state, databases & backups
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Environment & secrets (keep .env.example)
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Local editor, OS & test artifacts
+.DS_Store
+Thumbs.db
+*.log
+playwright-report/
+test-results/
+blob-report/
+
+# Platform/workspace temporary uploads & metadata
+public/assets/aistudio/
+.aistudio/

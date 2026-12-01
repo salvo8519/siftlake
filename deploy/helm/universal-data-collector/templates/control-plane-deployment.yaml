@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-control-plane
+  labels:
+    app.kubernetes.io/name: udc-control-plane
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+spec:
+  replicas: {{ .Values.controlPlane.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: udc-control-plane
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: udc-control-plane
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: control-plane
+          image: "{{ .Values.controlPlane.image.repository }}:{{ .Values.controlPlane.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.controlPlane.port }}
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: COLLECTOR_ENV
+              value: {{ .Values.global.environment | quote }}
+            - name: NATS_URL
+              value: {{ .Values.nats.url | quote }}
+            - name: UDC_OFFLOAD_THRESHOLD_MB
+              value: {{ .Values.nats.offloadThresholdMb | quote }}
+            - name: OIDC_ISSUER_URL
+              value: {{ .Values.security.oidcIssuerUrl | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ .Values.security.oidcClientId | quote }}
+            - name: VAULT_ADDR
+              value: {{ .Values.security.vaultAddr | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.security.existingSecretName }}
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.controlPlane.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-control-plane
+  labels:
+    app.kubernetes.io/name: udc-control-plane
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: udc-control-plane

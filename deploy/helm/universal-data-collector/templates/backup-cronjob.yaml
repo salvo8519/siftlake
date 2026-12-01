@@ -1,0 +1,26 @@
+{{- if .Values.backupCronJob.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-encrypted-backup
+spec:
+  schedule: {{ .Values.backupCronJob.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup-verify
+              image: "{{ .Values.controlPlane.image.repository }}:{{ .Values.controlPlane.image.tag }}"
+              command: ["/bin/sh", "/app/deploy/scripts/backup-verify.sh"]
+              envFrom:
+                - secretRef:
+                    name: {{ .Values.security.existingSecretName }}
+              env:
+                - name: BACKUP_RETENTION_DAYS
+                  value: {{ .Values.backupCronJob.retentionDays | quote }}
+{{- end }}

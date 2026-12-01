@@ -1,0 +1,8 @@
+codice_immobile,codice_comune,zona_omi,tipologia,superficie_mq,prezzo_eur,data_rilevazione,nota_extra
+MI-2026-0101,F205,B12,Residenziale,88.00,430000.00,2026-11-27,primo_invio
+MI-2026-0102,F205,C18,Residenziale,-42.50,310000.00,2026-11-27,superficie_negativa
+RM-2026-0103,H501,B5,Ufficio,155.00,N/D,2026-11-27,prezzo_non_numerico
+TO-2026-0104,L219,D1,Commerciale,210.00,520000.00,27/11/2026,formato_data_errato
+,A944,B1,Residenziale,65.00,215000.00,2026-11-27,chiave_mancante
+NA-2026-0106,F839,C4,Residenziale,102.40,365000.00,2026-11-27,record_valido
+MI-2026-0101,F205,B12,Residenziale,88.00,442000.00,2026-11-28,duplicato_aggiornato

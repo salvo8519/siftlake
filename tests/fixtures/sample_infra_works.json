@@ -1,0 +1,42 @@
+[
+  {
+    "codice_cantiere": "INFRA-A4-001",
+    "impresa": "Consorzio Viabilita Nord S.p.A.",
+    "categoria": "Autostrade",
+    "avanzamento_pct": 64.50,
+    "importo_eur": 18500000.00,
+    "data_report": "2026-11-27T18:00:00Z"
+  },
+  {
+    "codice_cantiere": "INFRA-AV-014",
+    "impresa": "Infrastrutture Ferroviarie S.r.l.",
+    "categoria": "Alta Velocita",
+    "avanzamento_pct": 38.20,
+    "importo_eur": 42750000.00,
+    "data_report": "2026-11-27T18:00:00Z"
+  },
+  {
+    "codice_cantiere": "INFRA-PT-009",
+    "impresa": "Lavori Marittimi Tirreno S.p.A.",
+    "categoria": "Porti",
+    "avanzamento_pct": 115.00,
+    "importo_eur": 9200000.00,
+    "data_report": "2026-11-27T18:00:00Z"
+  },
+  {
+    "codice_cantiere": "INFRA-ID-022",
+    "impresa": "Acquedotti Appennino S.c.a.r.l.",
+    "categoria": "Idrico",
+    "avanzamento_pct": 91.75,
+    "importo_eur": 6400000.00,
+    "data_report": "2026-11-28T07:30:00Z"
+  },
+  {
+    "codice_cantiere": "INFRA-RD-031",
+    "impresa": "",
+    "categoria": "Strade Provinciali",
+    "avanzamento_pct": 22.00,
+    "importo_eur": 3100000.00,
+    "data_report": "2026-11-28T07:30:00Z"
+  }
+]

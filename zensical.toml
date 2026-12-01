@@ -1,0 +1,69 @@
+[project]
+site_name = "SiftLake"
+site_description = "Config-driven multi-format data ingestion, dynamic Schema Registry, Quarantine workflows, RBAC governance, and versioned REST APIs."
+site_author = "Salvatore Miseo"
+repo_url = "https://github.com/salvo8519/siftlake"
+repo_name = "salvo8519/siftlake"
+copyright = "Copyright &copy; SiftLake Contributors — MIT License"
+docs_dir = "docs"
+site_dir = "site"
+extra_css = ["assets/siftlake.css"]
+
+nav = [
+  { "Overview" = "index.md" },
+  { "Getting Started" = [
+    { "Quick Start" = "getting-started/quickstart.md" },
+    { "Production Deployment" = "getting-started/deployment.md" },
+  ]},
+  { "Platform Guide" = [
+    { "Connectors, Parsers & Jobs" = "guide/connectors-and-jobs.md" },
+    { "Schemas, Contracts & Quarantine" = "guide/schemas-and-quarantine.md" },
+    { "RBAC, API Keys & Security" = "guide/rbac-and-security.md" },
+  ]},
+  { "Architecture" = [
+    { "System Architecture" = "architecture.md" },
+    { "Adding a YAML Source" = "adding_a_source.md" },
+    { "Go & Rust Contract (v1.0)" = "contract_go_rust.md" },
+    { "Installers & Auto-Updates" = "installers_and_updates.md" },
+  ]},
+  { "Reference (Auto-Synced)" = [
+    { "REST API v1 Endpoints" = "reference/api-endpoints.md" },
+    { "RBAC Matrix & API Tiers" = "reference/rbac-matrix.md" },
+    { "Connectors, Formats & Contracts" = "reference/connectors-formats.md" },
+    { "Environment Variables" = "reference/environment.md" },
+  ]},
+]
+
+[project.theme]
+language = "en"
+logo = "assets/siftlake-mark.svg"
+favicon = "assets/favicon.svg"
+features = [
+  "navigation.instant",
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.footer",
+  "search.suggest",
+  "search.highlight",
+  "content.code.copy",
+  "content.tabs.link",
+]
+
+[project.theme.font]
+text = "Plus Jakarta Sans"
+code = "JetBrains Mono"
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"

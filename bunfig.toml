@@ -1,0 +1,4 @@
+[install]
+# Skip optional C++ node-gyp builds (ssh2 / cpu-features) during container cold start
+# so dependency installation completes in under 1s. ssh2 uses Node's built-in OpenSSL crypto.
+ignoreScripts = true

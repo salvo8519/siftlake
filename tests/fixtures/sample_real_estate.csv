@@ -1,0 +1,6 @@
+codice_immobile,codice_comune,zona_omi,tipologia,superficie_mq,prezzo_eur,data_rilevazione
+MI-2026-0001,F205,B12,Residenziale,94.50,485000.00,2026-11-25
+MI-2026-0002,F205,C14,Ufficio,180.00,820000.00,2026-11-25
+RM-2026-0003,H501,B4,Residenziale,112.00,540000.00,2026-11-26
+TO-2026-0004,L219,D3,Commerciale,245.75,610000.00,2026-11-26
+BO-2026-0005,A944,B2,Residenziale,76.25,295000.00,2026-11-27

@@ -1,0 +1,65 @@
+# Production simulation overlay for Docker Compose
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Or via Makefile: make prod-up
+
+services:
+  postgres:
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./migrations/002_multitenant_console.sql:/docker-entrypoint-initdb.d/002_multitenant_console.sql:ro
+      - ./migrations/003_rls_security.sql:/docker-entrypoint-initdb.d/003_rls_security.sql:ro
+      - ./migrations/004_universal_schemas.sql:/docker-entrypoint-initdb.d/004_universal_schemas.sql:ro
+      - ./migrations/005_v3_enterprise.sql:/docker-entrypoint-initdb.d/005_v3_enterprise.sql:ro
+
+  console:
+    build:
+      context: .
+      dockerfile: Dockerfile.console
+    container_name: udc-console-prod
+    restart: unless-stopped
+    ports:
+      - "${CONSOLE_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: "production"
+      COLLECTOR_ENV: "${COLLECTOR_ENV:-production}"
+      CONSOLE_SQLITE_PATH: "/app/data/collector_console.db"
+      COLLECTOR_BACKUP_DIR: "/app/backups"
+      COLLECTOR_ADMIN_EMAIL: "${COLLECTOR_ADMIN_EMAIL:-}"
+      COLLECTOR_ADMIN_PASSWORD: "${COLLECTOR_ADMIN_PASSWORD:-}"
+      COLLECTOR_ENCRYPTION_KEY: "${COLLECTOR_ENCRYPTION_KEY:-}"
+      COLLECTOR_SESSION_SECRET: "${COLLECTOR_SESSION_SECRET:-}"
+      POSTGRES_HOST: "postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "${POSTGRES_DB:-collector_db}"
+      POSTGRES_USER: "${POSTGRES_USER:-collector}"
+      RUSTFS_ENDPOINT: "http://rustfs:9000"
+      RUSTFS_BUCKET: "${RUSTFS_BUCKET:-collector-raw}"
+      NATS_URL: "nats://nats:4222"
+      UDC_OFFLOAD_THRESHOLD_MB: "${UDC_OFFLOAD_THRESHOLD_MB:-50}"
+      SFTP_HOST: "${SFTP_HOST:-}"
+      SFTP_PORT: "${SFTP_PORT:-22}"
+      INFRA_HTTP_ENDPOINT: "${INFRA_HTTP_ENDPOINT:-}"
+      LOKI_PUSH_URL: "http://loki:3100/loki/api/v1/push"
+    volumes:
+      - console_data:/app/data
+      - backups_data:/app/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    labels:
+      udc.env: "${COLLECTOR_ENV:-production}"
+      udc.service: "console"
+      udc.component: "web-api"
+    networks:
+      - udc-net
+
+volumes:
+  console_data:
+  backups_data:

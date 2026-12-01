@@ -1,0 +1,133 @@
+name: SiftLake CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-unit:
+    name: TypeScript Lint, Build & Unit/Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - run: npm run docs:sync -- --check
+
+  benchmark-smoke:
+    name: Streaming Performance Benchmark (100k rows)
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm run benchmark
+
+  go-and-rust-workers:
+    name: Go Collector & Rust Engine Build/Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Verify Go Collector
+        working-directory: go-collector
+        run: |
+          go mod tidy
+          go vet ./...
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify Rust Engine
+        working-directory: rust-engine
+        run: cargo test
+
+  real-containers-integration:
+    name: Real Containers Integration (PostgreSQL 16 + NATS JetStream)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: collector_db
+          POSTGRES_USER: collector
+          POSTGRES_PASSWORD: collector_dev_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      nats:
+        image: nats:2.10-alpine
+        ports:
+          - 4222:4222
+          - 8222:8222
+        options: --entrypoint nats-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Run Real Container Integration Tests
+        env:
+          RUN_CONTAINER_TESTS: "1"
+          POSTGRES_HOST: "127.0.0.1"
+          POSTGRES_PORT: "5432"
+          NATS_URL: "nats://127.0.0.1:4222"
+        run: npm run test:containers
+
+  playwright-e2e:
+    name: Playwright Browser E2E
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+
+  helm-validate:
+    name: Kubernetes Helm Chart Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/universal-data-collector
+      - run: helm template udc-release deploy/helm/universal-data-collector > /dev/null
+
+  docs-zensical:
+    name: Zensical Documentation Sync & Static Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm run docs:sync -- --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install zensical
+      - run: zensical build
+

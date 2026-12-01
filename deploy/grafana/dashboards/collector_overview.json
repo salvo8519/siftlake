@@ -1,0 +1,200 @@
+{
+  "uid": "udc-collector-overview",
+  "title": "Universal Data Collector - Overview",
+  "tags": ["collector", "loki", "ingestion"],
+  "timezone": "utc",
+  "schemaVersion": 40,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "type": "query",
+        "datasource": { "type": "loki", "uid": "udc-loki" },
+        "query": "label_values(env)",
+        "includeAll": true,
+        "multi": false,
+        "current": { "selected": true, "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "component",
+        "type": "query",
+        "datasource": { "type": "loki", "uid": "udc-loki" },
+        "query": "label_values(component)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "selected": true, "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Error Events (24h)",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({env=~\"$env\", component=~\"$component\", level=\"error\"}[$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          },
+          "unit": "short"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Warning Events (24h)",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({env=~\"$env\", component=~\"$component\", level=\"warn\"}[$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          },
+          "unit": "short"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Completed Runs (24h)",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({env=~\"$env\", component=\"go-collector\"} | json | msg=\"run completed\"[$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "unit": "short"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Quarantined Rows Reported",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum_over_time({env=~\"$env\", component=\"rust-engine\"} | json | msg=\"ingestion finished\" | unwrap rows_quarantined | __error__=\"\" [$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 50 }
+            ]
+          },
+          "unit": "short"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Runs by Source ID",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{source_id}}",
+          "expr": "sum by (source_id) (count_over_time({env=~\"$env\", component=\"go-collector\"} | json | msg=\"run completed\" | source_id != \"\" [$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Error & Warning Volume by Component",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{component}} / {{level}}",
+          "expr": "sum by (component, level) (count_over_time({env=~\"$env\", component=~\"$component\", level=~\"warn|error\"}[$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Quarantine & Error Log Stream",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 13 },
+      "datasource": { "type": "loki", "uid": "udc-loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{env=~\"$env\", component=~\"$component\"} | json | level=~\"warn|error\" or rows_quarantined > 0"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "sortOrder": "Descending",
+        "prettifyLogMessage": true,
+        "enableLogDetails": true
+      }
+    }
+  ]
+}
