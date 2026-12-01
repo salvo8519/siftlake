@@ -1,12 +1,12 @@
-<p align="left">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="public/brand/siftlake-logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="public/brand/siftlake-logo-light.svg" />
-    <img alt="SiftLake" src="public/brand/siftlake-logo-light.svg" height="46" />
+    <img alt="SiftLake" src="public/brand/siftlake-logo-light.svg" height="56" />
   </picture>
 </p>
 
-<p align="left">
+<p align="center">
   <img alt="Version" src="https://img.shields.io/badge/version-4.0.0-1d4ed8?style=flat-square" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Node%2022%20%2B%20React%2019-2563eb?style=flat-square" />
   <img alt="Go & Rust" src="https://img.shields.io/badge/Workers-Go%201.23%20%2B%20Rust-0f172a?style=flat-square" />
