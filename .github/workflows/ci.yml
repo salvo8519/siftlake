@@ -12,8 +12,8 @@ jobs:
     name: TypeScript Lint, Build & Unit/Integration Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-and-unit
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
@@ -40,10 +40,11 @@ jobs:
     name: Go Collector & Rust Engine Build/Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.23"
+          cache: false
       - name: Verify Go Collector
         working-directory: go-collector
         run: |
@@ -72,8 +73,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
@@ -104,13 +105,13 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-and-unit
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
       - run: bun install
-      - run: npm install --no-save @playwright/test
+      - run: bun add --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
 
@@ -118,8 +119,8 @@ jobs:
     name: Kubernetes Helm Chart Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - run: helm lint deploy/helm/universal-data-collector
       - run: helm template udc-release deploy/helm/universal-data-collector > /dev/null
 
@@ -127,14 +128,14 @@ jobs:
     name: Zensical Documentation Sync & Static Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
       - run: bun install
       - run: npm run docs:sync -- --check
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install zensical
