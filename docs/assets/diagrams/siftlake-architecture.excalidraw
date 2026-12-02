@@ -1,7 +1,7 @@
 {
   "type": "excalidraw",
   "version": 2,
-  "source": "https://siftlake.dev",
+  "source": "https://github.com/salvo8519/siftlake",
   "elements": [
     {
       "id": "rect_ext_src",
@@ -63,13 +63,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "EXTERNAL FEEDS\nUpstream Sources\nSFTP · HTTP · SQL · Webhook",
+      "text": "EXTERNAL FEEDS\nUpstream Sources\nSFTP · FTP/FTPS · S3\nHTTP (ETag · mTLS)",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_ext_src",
-      "originalText": "EXTERNAL FEEDS\nUpstream Sources\nSFTP · HTTP · SQL · Webhook",
+      "originalText": "EXTERNAL FEEDS\nUpstream Sources\nSFTP · FTP/FTPS · S3\nHTTP (ETag · mTLS)",
       "lineHeight": 1.3
     },
     {
@@ -132,13 +132,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "ACTORS & CLIENTS\nUsers & Consumers\nOIDC SSO · X-API-Key",
+      "text": "ACTORS & CLIENTS\nUsers & Consumers\nData Stewards & Admins\nOIDC SSO (PKCE/JWKS)",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_ext_usr",
-      "originalText": "ACTORS & CLIENTS\nUsers & Consumers\nOIDC SSO · X-API-Key",
+      "originalText": "ACTORS & CLIENTS\nUsers & Consumers\nData Stewards & Admins\nOIDC SSO (PKCE/JWKS)",
       "lineHeight": 1.3
     },
     {
@@ -201,13 +201,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Lock & SHA-256 Gate\nAtomic lease · SHA-256 dedup",
+      "text": "Lock & SHA-256 Gate\nAtomic source lease lock\nSingle-pass SHA-256 dedup",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_gate",
-      "originalText": "Lock & SHA-256 Gate\nAtomic lease · SHA-256 dedup",
+      "originalText": "Lock & SHA-256 Gate\nAtomic source lease lock\nSingle-pass SHA-256 dedup",
       "lineHeight": 1.3
     },
     {
@@ -270,13 +270,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Bronze Raw Archive\nRustFS / S3 immutable\nBit-exact lineage",
+      "text": "Bronze Raw Archive\nRustFS / S3 immutable\nraw/<src>/<date>/<run>",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_bronze",
-      "originalText": "Bronze Raw Archive\nRustFS / S3 immutable\nBit-exact lineage",
+      "originalText": "Bronze Raw Archive\nRustFS / S3 immutable\nraw/<src>/<date>/<run>",
       "lineHeight": 1.3
     },
     {
@@ -339,13 +339,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "3-Level Contract Engine\n8 formats · L1/L2/L3 Contract\n108k rows/sec · 43.9 MB heap",
+      "text": "3-Level Contract Engine\nL1 Field · L2 Drift · L3 Cross\n108k rows/sec · 43.9 MB heap",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_engine",
-      "originalText": "3-Level Contract Engine\n8 formats · L1/L2/L3 Contract\n108k rows/sec · 43.9 MB heap",
+      "originalText": "3-Level Contract Engine\nL1 Field · L2 Drift · L3 Cross\n108k rows/sec · 43.9 MB heap",
       "lineHeight": 1.3
     },
     {
@@ -477,13 +477,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Silver Datasets\nSQLite WAL / PG16\nComposite PK upsert",
+      "text": "Silver Datasets\nSQLite WAL (dev)\nPG 16 + RLS (prod)\nComposite PK upsert",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_silver",
-      "originalText": "Silver Datasets\nSQLite WAL / PG16\nComposite PK upsert",
+      "originalText": "Silver Datasets\nSQLite WAL (dev)\nPG 16 + RLS (prod)\nComposite PK upsert",
       "lineHeight": 1.3
     },
     {
@@ -546,13 +546,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Polyglot Workers (Opt)\ngo-collector + rust-engine\nNATS JetStream",
+      "text": "Polyglot Workers\ngo-collector + rust-engine\nJSON Contract v1.0",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_workers",
-      "originalText": "Polyglot Workers (Opt)\ngo-collector + rust-engine\nNATS JetStream",
+      "originalText": "Polyglot Workers\ngo-collector + rust-engine\nJSON Contract v1.0",
       "lineHeight": 1.3
     },
     {
@@ -615,13 +615,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Runs & Audit Ledger\ncollector_runs · SHA-256 chain",
+      "text": "Runs & Audit Ledger\ncollector_runs metrics\nSHA-256 hash-chained",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_audit",
-      "originalText": "Runs & Audit Ledger\ncollector_runs · SHA-256 chain",
+      "originalText": "Runs & Audit Ledger\ncollector_runs metrics\nSHA-256 hash-chained",
       "lineHeight": 1.3
     },
     {
@@ -684,13 +684,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Quarantine & Replay\nRow isolation (PARTIAL)\nInline JSON repair -> RESOLVED",
+      "text": "Quarantine & Replay\nRow-level isolation (PARTIAL)\nInline JSON repair -> RESOLVED",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_quarantine",
-      "originalText": "Quarantine & Replay\nRow isolation (PARTIAL)\nInline JSON repair -> RESOLVED",
+      "originalText": "Quarantine & Replay\nRow-level isolation (PARTIAL)\nInline JSON repair -> RESOLVED",
       "lineHeight": 1.3
     },
     {
@@ -753,13 +753,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Security, KMS & SSO\nAES-256-GCM · Vault/AWS/GCP\nmTLS · OIDC · UDCBK2",
+      "text": "Security, KMS & SSO\nAES-256-GCM key rotation\nVault · AWS / GCP KMS",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_kms",
-      "originalText": "Security, KMS & SSO\nAES-256-GCM · Vault/AWS/GCP\nmTLS · OIDC · UDCBK2",
+      "originalText": "Security, KMS & SSO\nAES-256-GCM key rotation\nVault · AWS / GCP KMS",
       "lineHeight": 1.3
     },
     {
@@ -822,13 +822,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Observability Stack\nGrafana Alloy · Loki\nPrometheus · Helm",
+      "text": "Observability Stack\nGrafana Alloy & Loki\nPrometheus /metrics",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_obs",
-      "originalText": "Observability Stack\nGrafana Alloy · Loki\nPrometheus · Helm",
+      "originalText": "Observability Stack\nGrafana Alloy & Loki\nPrometheus /metrics",
       "lineHeight": 1.3
     },
     {
@@ -891,13 +891,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Operational Console\nReact 19 · 16-perm RBAC\nCron · Schema Studio",
+      "text": "Operational Console\nReact 19 + TypeScript (IT/EN)\n16-perm RBAC (DB triggers)",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_console",
-      "originalText": "Operational Console\nReact 19 · 16-perm RBAC\nCron · Schema Studio",
+      "originalText": "Operational Console\nReact 19 + TypeScript (IT/EN)\n16-perm RBAC (DB triggers)",
       "lineHeight": 1.3
     },
     {
@@ -960,13 +960,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "REST API v1 & Alerts\n/api/v1/datasets · OpenAPI 3.1\nHMAC Webhooks · SSE",
+      "text": "REST API v1 & Alerts\nGET /api/v1/datasets/:id/records\nOpenAPI 3.1 + Scalar (/api/docs)",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_api",
-      "originalText": "REST API v1 & Alerts\n/api/v1/datasets · OpenAPI 3.1\nHMAC Webhooks · SSE",
+      "originalText": "REST API v1 & Alerts\nGET /api/v1/datasets/:id/records\nOpenAPI 3.1 + Scalar (/api/docs)",
       "lineHeight": 1.3
     },
     {

@@ -27,28 +27,28 @@
   <!-- Diagram Header -->
   <g transform="translate(28, 20)">
     <rect x="0" y="2" width="4" height="30" rx="2" fill="#1d4ed8" />
-    <text x="14" y="16" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.5" font-weight="700" fill="#0f172a" letter-spacing="-0.02em">SiftLake — System Architecture (C4 Container &amp; Data Flow)</text>
-    <text x="14" y="34" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#475569">Strict separation of High-Throughput Data Plane vs Control, Governance &amp; Observability Plane</text>
+    <text x="14" y="16" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#0f172a" letter-spacing="-0.02em">SiftLake — System Architecture (C4 Container &amp; Data Flow)</text>
+    <text x="14" y="34" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#475569">Strict separation of High-Throughput Data Plane vs Control, Governance &amp; Observability Plane</text>
   </g>
 
   <!-- Semantic Legend -->
-  <g transform="translate(850, 26)">
+  <g transform="translate(820, 26)">
     <rect x="0" y="1" width="16" height="12" rx="3" fill="#ffffff" stroke="#0284c7" stroke-width="1.2" stroke-dasharray="3 2" />
     <text x="22" y="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#475569">External Actor</text>
   </g>
-  <g transform="translate(972, 26)">
+  <g transform="translate(948, 26)">
     <rect x="0" y="1" width="16" height="12" rx="3" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4" />
     <text x="22" y="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#475569">Compute</text>
   </g>
-  <g transform="translate(1056, 26)">
+  <g transform="translate(1034, 26)">
     <path d="M1 4v7c0 1.4 3.1 2.4 7 2.4s7-1 7-2.4V4" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/><ellipse cx="8" cy="4" rx="7" ry="2.2" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
     <text x="22" y="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#475569">Data Store</text>
   </g>
-  <g transform="translate(1154, 26)">
+  <g transform="translate(1132, 26)">
     <polygon points="8,0 16,7 8,14 0,7" fill="#ecfdf5" stroke="#059669" stroke-width="1.2" />
     <text x="22" y="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#475569">Gate</text>
   </g>
-  <g transform="translate(1218, 26)">
+  <g transform="translate(1198, 26)">
     <line x1="0" y1="7" x2="16" y2="7" stroke="#64748b" stroke-width="1.4" stroke-dasharray="3 2" />
     <text x="22" y="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#475569">Control / Async</text>
   </g>
@@ -88,7 +88,7 @@
     <rect x="272" y="132" width="212" height="100" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4" />
     <rect x="273" y="133" width="4" height="98" rx="2" fill="#0284c7" />
     <g transform="translate(286, 143)"><rect x="3" y="7" width="10" height="7" rx="1.6" stroke="#0284c7" stroke-width="1.4"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" stroke="#0284c7" stroke-width="1.4"/></g>
-    <text x="307" y="155.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Lock &amp; SHA-256 Gate</text>
+    <text x="307" y="155.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Lock &amp; SHA-256 Gate</text>
 
     <text x="287" y="178" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Atomic source lease lock</text>
     <text x="287" y="195" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Single-pass SHA-256 dedup</text>
@@ -98,7 +98,7 @@
     <path d="M 522 139 L 522 225 A 97 11 0 0 0 716 225 L 716 139 Z" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" />
     <ellipse cx="619" cy="139" rx="97" ry="11" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" />
     <text x="619" y="142" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="700" fill="#0284c7" letter-spacing="0.06em">OBJECT STORE</text>
-    <text x="619" y="163" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Bronze Raw Archive</text>
+    <text x="619" y="163" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0f172a">Bronze Raw Archive</text>
     <text x="619" y="180" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">RustFS / S3 immutable</text>
     <text x="619" y="196" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">raw/&lt;src&gt;/&lt;date&gt;/&lt;run&gt;</text>
     <text x="619" y="212" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">Bit-exact audit lineage</text>
@@ -108,7 +108,7 @@
     <rect x="758" y="122" width="258" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.1" />
     <rect x="759" y="123" width="4" height="118" rx="2" fill="#1d4ed8" />
     <g transform="translate(772, 133)"><path d="M8 2.2L13.5 5.2L8 8.2L2.5 5.2Z" stroke="#1d4ed8" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.5 8.5L8 11.5L13.5 8.5" stroke="#1d4ed8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 11.4L8 14.2L13.5 11.4" stroke="#1d4ed8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/></g>
-    <text x="793" y="145.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">3-Level Contract Engine</text>
+    <text x="793" y="145.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">3-Level Contract Engine</text>
     <rect x="973.2" y="131" width="34.8" height="16" rx="4" fill="#f8fafc" stroke="#2563eb" stroke-width="0.9" />
     <text x="1003" y="142" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.8" font-weight="700" fill="#1d4ed8">CORE</text>
     <text x="773" y="168" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">8 formats: CSV · XLSX · JSON/L</text>
@@ -125,7 +125,7 @@
     <path d="M 1178 139 L 1178 225 A 69 11 0 0 0 1316 225 L 1316 139 Z" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
     <ellipse cx="1247" cy="139" rx="69" ry="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
     <text x="1247" y="142" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="700" fill="#059669" letter-spacing="0.06em">RELATIONAL DB</text>
-    <text x="1247" y="163" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Silver Datasets</text>
+    <text x="1247" y="163" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0f172a">Silver Datasets</text>
     <text x="1247" y="180" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">SQLite WAL (dev)</text>
     <text x="1247" y="196" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">PG 16 + RLS (prod)</text>
     <text x="1247" y="212" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">Composite PK upsert</text>
@@ -135,7 +135,7 @@
     <rect x="272" y="316" width="212" height="98" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="5 3" />
     <rect x="273" y="317" width="4" height="96" rx="2" fill="#475569" />
     <g transform="translate(286, 327)"><path d="M9.2 1.8L3.4 9h4.1l-.7 5.2L12.6 7H8.5z" stroke="#475569" stroke-width="1.4" stroke-linejoin="round"/></g>
-    <text x="307" y="339.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Polyglot Workers</text>
+    <text x="307" y="339.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Polyglot Workers</text>
     <rect x="447.4" y="325" width="28.6" height="16" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.9" />
     <text x="471" y="336" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.8" font-weight="700" fill="#475569">OPT</text>
     <text x="287" y="362" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">go-collector + rust-engine</text>
@@ -146,7 +146,7 @@
     <path d="M 522 323 L 522 405 A 97 11 0 0 0 716 405 L 716 323 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
     <ellipse cx="619" cy="323" rx="97" ry="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
     <text x="619" y="326" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="700" fill="#475569" letter-spacing="0.06em">AUDIT DB</text>
-    <text x="619" y="347" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Runs &amp; Audit Ledger</text>
+    <text x="619" y="347" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0f172a">Runs &amp; Audit Ledger</text>
     <text x="619" y="364" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">collector_runs metrics</text>
     <text x="619" y="380" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">SHA-256 hash-chained</text>
     <text x="619" y="396" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">Tamper-evident trail</text>
@@ -156,7 +156,7 @@
     <rect x="758" y="316" width="258" height="98" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" />
     <rect x="759" y="317" width="4" height="96" rx="2" fill="#d97706" />
     <g transform="translate(772, 327)"><path d="M8 2.2L14 13.2H2Z" stroke="#d97706" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.4v3.2" stroke="#d97706" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.4" r="0.8" fill="#d97706"/></g>
-    <text x="793" y="339.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Quarantine &amp; Replay</text>
+    <text x="793" y="339.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Quarantine &amp; Replay</text>
 
     <text x="773" y="362" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Row-level isolation (PARTIAL)</text>
     <text x="773" y="379" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Exact field &amp; rule error codes</text>
@@ -167,7 +167,7 @@
     <rect x="272" y="506" width="212" height="120" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
     <rect x="273" y="507" width="4" height="118" rx="2" fill="#475569" />
     <g transform="translate(286, 517)"><path d="M8 1.8l5.2 2v4.1c0 3.3-2.2 5.5-5.2 6.5-3-1-5.2-3.2-5.2-6.5V3.8z" stroke="#475569" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.6 8.2l1.6 1.6 3.2-3.4" stroke="#475569" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <text x="307" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Security, KMS &amp; SSO</text>
+    <text x="307" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Security, KMS &amp; SSO</text>
 
     <text x="287" y="552" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">AES-256-GCM key rotation</text>
     <text x="287" y="569" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Vault · AWS / GCP KMS</text>
@@ -179,7 +179,7 @@
     <rect x="522" y="506" width="194" height="120" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
     <rect x="523" y="507" width="4" height="118" rx="2" fill="#475569" />
     <g transform="translate(536, 517)"><path d="M1.8 8.5h3l1.7-4.5 2.4 7.6 1.8-4.2 1.2 1.1h2.3" stroke="#475569" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <text x="557" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Observability Stack</text>
+    <text x="557" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Observability Stack</text>
 
     <text x="537" y="552" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Grafana Alloy &amp; Loki</text>
     <text x="537" y="569" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">Prometheus /metrics</text>
@@ -191,7 +191,7 @@
     <rect x="758" y="506" width="258" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4" />
     <rect x="759" y="507" width="4" height="118" rx="2" fill="#1d4ed8" />
     <g transform="translate(772, 517)"><rect x="2" y="2.8" width="12" height="10.4" rx="1.8" stroke="#1d4ed8" stroke-width="1.4"/><path d="M2 5.6h12" stroke="#1d4ed8" stroke-width="1.2"/><path d="M5 8.4l1.6 1.4L5 11.2M8.2 11.2h2.8" stroke="#1d4ed8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <text x="793" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Operational Console</text>
+    <text x="793" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">Operational Console</text>
 
     <text x="773" y="552" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">React 19 + TypeScript (IT/EN)</text>
     <text x="773" y="569" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">16-perm RBAC (DB triggers)</text>
@@ -203,7 +203,7 @@
     <rect x="1040" y="506" width="276" height="120" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4" />
     <rect x="1041" y="507" width="4" height="118" rx="2" fill="#6d28d9" />
     <g transform="translate(1054, 517)"><path d="M5.2 5L2.2 8l3 3M10.8 5l3 3-3 3M8.9 3.6l-1.8 8.8" stroke="#6d28d9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <text x="1075" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">REST API v1 &amp; Alerts</text>
+    <text x="1075" y="529.5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.2" font-weight="700" fill="#0f172a">REST API v1 &amp; Alerts</text>
 
     <text x="1055" y="552" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">GET /api/v1/datasets/:id/records</text>
     <text x="1055" y="569" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#475569">OpenAPI 3.1 + Scalar (/api/docs)</text>

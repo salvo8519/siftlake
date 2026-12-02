@@ -2,6 +2,7 @@
 site_name = "SiftLake"
 site_description = "Config-driven multi-format data ingestion, dynamic Schema Registry, Quarantine workflows, RBAC governance, and versioned REST APIs."
 site_author = "Salvatore Miseo"
+site_url = "https://salvo8519.github.io/siftlake/"
 repo_url = "https://github.com/salvo8519/siftlake"
 repo_name = "salvo8519/siftlake"
 copyright = "Copyright &copy; SiftLake Contributors — MIT License"
@@ -10,27 +11,53 @@ site_dir = "site"
 extra_css = ["assets/siftlake.css"]
 
 nav = [
-  { "Overview" = "index.md" },
-  { "Getting Started" = [
-    { "Quick Start" = "getting-started/quickstart.md" },
-    { "Production Deployment" = "getting-started/deployment.md" },
+  { "English" = [
+    { "Overview" = "index.md" },
+    { "Getting Started" = [
+      { "Quick Start" = "getting-started/quickstart.md" },
+      { "Production Deployment" = "getting-started/deployment.md" },
+    ]},
+    { "Platform Guide" = [
+      { "Connectors, Parsers & Jobs" = "guide/connectors-and-jobs.md" },
+      { "Schemas, Contracts & Quarantine" = "guide/schemas-and-quarantine.md" },
+      { "RBAC, API Keys & Security" = "guide/rbac-and-security.md" },
+    ]},
+    { "Architecture" = [
+      { "System Architecture" = "architecture.md" },
+      { "Adding a YAML Source" = "adding_a_source.md" },
+      { "Go & Rust Contract (v1.0)" = "contract_go_rust.md" },
+      { "Installers & Auto-Updates" = "installers_and_updates.md" },
+    ]},
+    { "Reference (Auto-Synced)" = [
+      { "REST API v1 Endpoints" = "reference/api-endpoints.md" },
+      { "RBAC Matrix & API Tiers" = "reference/rbac-matrix.md" },
+      { "Connectors, Formats & Contracts" = "reference/connectors-formats.md" },
+      { "Environment Variables" = "reference/environment.md" },
+    ]},
   ]},
-  { "Platform Guide" = [
-    { "Connectors, Parsers & Jobs" = "guide/connectors-and-jobs.md" },
-    { "Schemas, Contracts & Quarantine" = "guide/schemas-and-quarantine.md" },
-    { "RBAC, API Keys & Security" = "guide/rbac-and-security.md" },
-  ]},
-  { "Architecture" = [
-    { "System Architecture" = "architecture.md" },
-    { "Adding a YAML Source" = "adding_a_source.md" },
-    { "Go & Rust Contract (v1.0)" = "contract_go_rust.md" },
-    { "Installers & Auto-Updates" = "installers_and_updates.md" },
-  ]},
-  { "Reference (Auto-Synced)" = [
-    { "REST API v1 Endpoints" = "reference/api-endpoints.md" },
-    { "RBAC Matrix & API Tiers" = "reference/rbac-matrix.md" },
-    { "Connectors, Formats & Contracts" = "reference/connectors-formats.md" },
-    { "Environment Variables" = "reference/environment.md" },
+  { "Italiano" = [
+    { "Panoramica" = "it/index.md" },
+    { "Iniziare" = [
+      { "Avvio Rapido" = "it/getting-started/quickstart.md" },
+      { "Deploy in Produzione" = "it/getting-started/deployment.md" },
+    ]},
+    { "Guida Piattaforma" = [
+      { "Connettori, Parser & Job" = "it/guide/connectors-and-jobs.md" },
+      { "Schemi, Contratti & Quarantena" = "it/guide/schemas-and-quarantine.md" },
+      { "RBAC, API Key & Sicurezza" = "it/guide/rbac-and-security.md" },
+    ]},
+    { "Architettura" = [
+      { "Architettura di Sistema" = "it/architecture.md" },
+      { "Aggiungere una Sorgente YAML" = "it/adding_a_source.md" },
+      { "Contratto Go & Rust (v1.0)" = "it/contract_go_rust.md" },
+      { "Installer & Auto-Update" = "it/installers_and_updates.md" },
+    ]},
+    { "Reference (Auto-Sincronizzati)" = [
+      { "Endpoint REST API v1" = "it/reference/api-endpoints.md" },
+      { "Matrice RBAC & Tier API" = "it/reference/rbac-matrix.md" },
+      { "Connettori, Formati & Contratti" = "it/reference/connectors-formats.md" },
+      { "Variabili d'Ambiente" = "it/reference/environment.md" },
+    ]},
   ]},
 ]
 

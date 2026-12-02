@@ -1,16 +1,15 @@
 /**
- * SiftLake C4 Precision Architecture Diagram Generator
+ * SiftLake C4 Precision Architecture Diagram Generator (Bilingual EN + IT)
  *
  * Produces the flagship SiftLake System Architecture diagram following international
  * C4 & data platform visual standards (strict Data Plane vs Control & Governance Plane,
  * semantic shapes for External Actors / Object Storage / Relational Cylinders / Decision
- * Diamond, zero edge crossings, protocol-labeled connectors) in three synced formats:
- *   - Adaptive Dark SVG  (siftlake-architecture-dark.svg)
- *   - Adaptive Light SVG (siftlake-architecture-light.svg)
- *   - Editable Excalidraw v2 JSON (siftlake-architecture.excalidraw)
+ * Diamond, zero edge crossings, protocol-labeled connectors) in both English and Italian:
+ *   - EN: siftlake-architecture-{dark,light}.svg + siftlake-architecture.excalidraw
+ *   - IT: siftlake-architecture-it-{dark,light}.svg + siftlake-architecture-it.excalidraw
  *
  * Usage:
- *   node scripts/generate-diagrams.mjs
+ *   npm run docs:diagrams
  */
 
 import fs from 'node:fs';
@@ -37,7 +36,6 @@ const PALETTES = {
     blue: '#3b82f6',
     blueFill: '#152548',
     blueStroke: '#3b82f6',
-    heroGlow: '#1d4ed8',
     cyan: '#38bdf8',
     cyanFill: '#0d2636',
     cyanStroke: '#0284c7',
@@ -72,7 +70,6 @@ const PALETTES = {
     blue: '#1d4ed8',
     blueFill: '#eff6ff',
     blueStroke: '#2563eb',
-    heroGlow: '#2563eb',
     cyan: '#0284c7',
     cyanFill: '#f0f9ff',
     cyanStroke: '#0284c7',
@@ -92,6 +89,215 @@ const PALETTES = {
     arrowAmber: '#d97706',
     arrowRose: '#e11d48',
     labelBg: '#f8fafc',
+  },
+};
+
+const COPY = {
+  en: {
+    aria: 'SiftLake System Architecture — C4 Data Plane and Control Plane',
+    title: 'SiftLake — System Architecture (C4 Container & Data Flow)',
+    subtitle: 'Strict separation of High-Throughput Data Plane vs Control, Governance & Observability Plane',
+    legend: {
+      actor: 'External Actor',
+      compute: 'Compute',
+      store: 'Data Store',
+      gate: 'Gate',
+      control: 'Control / Async',
+    },
+    planes: {
+      data: 'DATA PLANE — INGESTION, IMMUTABLE BRONZE, CONTRACT ENGINE & REMEDIATION',
+      control: 'CONTROL, GOVERNANCE & OBSERVABILITY PLANE',
+    },
+    nodes: {
+      extSrc: {
+        tag: 'EXTERNAL FEEDS',
+        title: 'Upstream Sources',
+        lines: ['SFTP · FTP/FTPS · S3', 'HTTP (ETag · mTLS)', 'PostgreSQL / MySQL', 'Webhook Push (HMAC)'],
+      },
+      extUsr: {
+        tag: 'ACTORS & CLIENTS',
+        title: 'Users & Consumers',
+        lines: ['Data Stewards & Admins', 'OIDC SSO (PKCE/JWKS)', 'BI & Downstream Apps', 'Scoped X-API-Key'],
+      },
+      gate: {
+        title: 'Lock & SHA-256 Gate',
+        lines: ['Atomic source lease lock', 'Single-pass SHA-256 dedup', 'Duplicate -> SKIPPED'],
+      },
+      bronze: {
+        tag: 'OBJECT STORE',
+        title: 'Bronze Raw Archive',
+        lines: ['RustFS / S3 immutable', 'raw/<src>/<date>/<run>', 'Bit-exact audit lineage'],
+      },
+      engine: {
+        title: '3-Level Contract Engine',
+        badge: 'CORE',
+        lines: [
+          '8 formats: CSV · XLSX · JSON/L',
+          'XML · TXT · ZIP · PDF streaming',
+          'L1 Field · L2 Drift · L3 Cross',
+          '108k rows/sec · 43.9 MB heap',
+        ],
+      },
+      qgate: { line1: 'Quality', line2: 'Gate' },
+      silver: {
+        tag: 'RELATIONAL DB',
+        title: 'Silver Datasets',
+        lines: ['SQLite WAL (dev)', 'PG 16 + RLS (prod)', 'Composite PK upsert'],
+      },
+      workers: {
+        title: 'Polyglot Workers',
+        badge: 'OPT',
+        lines: ['go-collector + rust-engine', 'JSON Contract v1.0', 'NATS JetStream queue'],
+      },
+      audit: {
+        tag: 'AUDIT DB',
+        title: 'Runs & Audit Ledger',
+        lines: ['collector_runs metrics', 'SHA-256 hash-chained', 'Tamper-evident trail'],
+      },
+      quarantine: {
+        title: 'Quarantine & Replay',
+        lines: ['Row-level isolation (PARTIAL)', 'Exact field & rule error codes', 'Inline JSON repair -> RESOLVED'],
+      },
+      kms: {
+        title: 'Security, KMS & SSO',
+        lines: ['AES-256-GCM key rotation', 'Vault · AWS / GCP KMS', 'X.509 mTLS · OIDC PKCE', 'Encrypted backups UDCBK2'],
+      },
+      obs: {
+        title: 'Observability Stack',
+        lines: ['Grafana Alloy & Loki', 'Prometheus /metrics', 'SHA-256 chain verifier', 'Docker · Helm · Zensical'],
+      },
+      console: {
+        title: 'Operational Console',
+        lines: ['React 19 + TypeScript (IT/EN)', '16-perm RBAC (DB triggers)', 'Cron Scheduler & Job triggers', 'Dynamic Schema Registry UI'],
+      },
+      api: {
+        title: 'REST API v1 & Alerts',
+        lines: [
+          'GET /api/v1/datasets/:id/records',
+          'OpenAPI 3.1 + Scalar (/api/docs)',
+          'Tiered API keys & CSV/JSON export',
+          'HMAC-SHA256 webhooks + SSE',
+        ],
+      },
+    },
+    arrows: {
+      ingest: { text: 'ingest', w: 46 },
+      raw: { text: 'raw', w: 34 },
+      stream: { text: 'stream', w: 44 },
+      pass: { text: 'pass', w: 34 },
+      invalid: { text: 'invalid', w: 58 },
+      replay: { text: 'replay', w: 52 },
+      offload: { text: 'offload', w: 56 },
+      lineage: { text: 'lineage', w: 58 },
+      failAlert: { text: 'fail -> alert', w: 78 },
+      queryExport: { text: 'query / export', w: 86 },
+      kms: { text: 'KMS / mTLS', w: 74 },
+      verify: { text: 'verify / logs', w: 76 },
+      govern: { text: 'repair / govern', w: 94 },
+    },
+  },
+  it: {
+    aria: 'SiftLake Architettura di Sistema — C4 Data Plane e Control Plane',
+    title: 'SiftLake — Architettura di Sistema (C4 Container & Data Flow)',
+    subtitle: 'Separazione netta tra Data Plane ad alto throughput e Control, Governance & Observability Plane',
+    legend: {
+      actor: 'Attore Esterno',
+      compute: 'Compute',
+      store: 'Data Store',
+      gate: 'Gate',
+      control: 'Controllo / Async',
+    },
+    planes: {
+      data: 'DATA PLANE — INGESTION, BRONZE IMMUTABILE, MOTORE CONTRATTI & RIMEDIO',
+      control: 'CONTROL, GOVERNANCE & OBSERVABILITY PLANE',
+    },
+    nodes: {
+      extSrc: {
+        tag: 'FEED ESTERNI',
+        title: 'Sorgenti Upstream',
+        lines: ['SFTP · FTP/FTPS · S3', 'HTTP (ETag · mTLS)', 'PostgreSQL / MySQL', 'Webhook Push (HMAC)'],
+      },
+      extUsr: {
+        tag: 'ATTORI & CLIENT',
+        title: 'Utenti & Consumer',
+        lines: ['Data Steward & Admin', 'SSO OIDC (PKCE/JWKS)', 'BI & App Downstream', 'X-API-Key con scope'],
+      },
+      gate: {
+        title: 'Gate Lock & SHA-256',
+        lines: ['Lock atomico per sorgente', 'Dedup SHA-256 in streaming', 'Duplicato -> SKIPPED'],
+      },
+      bronze: {
+        tag: 'OBJECT STORE',
+        title: 'Archivio Raw Bronze',
+        lines: ['RustFS / S3 immutabile', 'raw/<src>/<date>/<run>', 'Lineage audit bit-esatto'],
+      },
+      engine: {
+        title: 'Motore Contratti 3-Livelli',
+        badge: 'CORE',
+        lines: [
+          '8 formati: CSV · XLSX · JSON/L',
+          'XML · TXT · ZIP · PDF streaming',
+          'L1 Campi · L2 Drift · L3 Cross',
+          '108k righe/sec · 43.9 MB heap',
+        ],
+      },
+      qgate: { line1: 'Quality', line2: 'Gate' },
+      silver: {
+        tag: 'DB RELAZIONALE',
+        title: 'Dataset Silver',
+        lines: ['SQLite WAL (dev)', 'PG 16 + RLS (prod)', 'Upsert PK idempotente'],
+      },
+      workers: {
+        title: 'Worker Poliglotti',
+        badge: 'OPT',
+        lines: ['go-collector + rust-engine', 'Contratto JSON v1.0', 'Coda NATS JetStream'],
+      },
+      audit: {
+        tag: 'AUDIT DB',
+        title: 'Registro Run & Audit',
+        lines: ['Metriche collector_runs', 'Catena hash SHA-256', 'Traccia anti-manomissione'],
+      },
+      quarantine: {
+        title: 'Quarantena & Replay',
+        lines: ['Isolamento righe (PARTIAL)', 'Codici errore esatti per campo', 'Fix JSON inline -> RESOLVED'],
+      },
+      kms: {
+        title: 'Sicurezza, KMS & SSO',
+        lines: ['Rotazione chiavi AES-256', 'Vault · AWS / GCP KMS', 'X.509 mTLS · OIDC PKCE', 'Backup cifrati UDCBK2'],
+      },
+      obs: {
+        title: 'Stack Osservabilità',
+        lines: ['Grafana Alloy & Loki', 'Prometheus /metrics', 'Verifica catena SHA-256', 'Docker · Helm · Zensical'],
+      },
+      console: {
+        title: 'Console Operativa',
+        lines: ['React 19 + TypeScript (IT/EN)', 'RBAC 16 permessi (trigger DB)', 'Scheduler Cron & Trigger Job', 'UI Schema Registry Dinamico'],
+      },
+      api: {
+        title: 'REST API v1 & Alerting',
+        lines: [
+          'GET /api/v1/datasets/:id/records',
+          'OpenAPI 3.1 + Scalar (/api/docs)',
+          'API Key a tier & export CSV/JSON',
+          'Webhook HMAC-SHA256 + SSE',
+        ],
+      },
+    },
+    arrows: {
+      ingest: { text: 'ingest', w: 46 },
+      raw: { text: 'raw', w: 34 },
+      stream: { text: 'stream', w: 44 },
+      pass: { text: 'pass', w: 34 },
+      invalid: { text: 'invalide', w: 58 },
+      replay: { text: 'replay', w: 52 },
+      offload: { text: 'offload', w: 56 },
+      lineage: { text: 'lineage', w: 58 },
+      failAlert: { text: 'fail -> alert', w: 78 },
+      queryExport: { text: 'query / export', w: 86 },
+      kms: { text: 'KMS / mTLS', w: 74 },
+      verify: { text: 'verifica / log', w: 82 },
+      govern: { text: 'rimedio / RBAC', w: 94 },
+    },
   },
 };
 
@@ -118,13 +324,11 @@ function toneColors(tone, p) {
   return map[tone] ?? map.neutral;
 }
 
-// Micro vector icons (16x16 viewBox anchored at x, y)
 function iconGlyph(type, x, y, color) {
   const paths = {
     globe: `<circle cx="8" cy="8" r="6.2" stroke="${color}" stroke-width="1.4"/><path d="M2.2 8h11.6M8 1.8c2 1.8 2 10.6 0 12.4M8 1.8c-2 1.8-2 10.6 0 12.4" stroke="${color}" stroke-width="1.2"/>`,
     users: `<circle cx="6.2" cy="5.5" r="2.4" stroke="${color}" stroke-width="1.4"/><path d="M1.8 13.5c.6-2.4 2.3-3.5 4.4-3.5s3.8 1.1 4.4 3.5" stroke="${color}" stroke-width="1.4" stroke-linecap="round"/><circle cx="11.5" cy="6.2" r="1.8" stroke="${color}" stroke-width="1.2"/><path d="M11.6 10.2c1.4.2 2.4 1.1 2.8 2.8" stroke="${color}" stroke-width="1.2" stroke-linecap="round"/>`,
     lock: `<rect x="3" y="7" width="10" height="7" rx="1.6" stroke="${color}" stroke-width="1.4"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" stroke="${color}" stroke-width="1.4"/>`,
-    bucket: `<ellipse cx="8" cy="4" rx="5.5" ry="2" stroke="${color}" stroke-width="1.4"/><path d="M2.5 4v7.5c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V4" stroke="${color}" stroke-width="1.4"/><path d="M2.5 7.8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" stroke="${color}" stroke-width="1.1" opacity="0.7"/>`,
     engine: `<path d="M8 2.2L13.5 5.2L8 8.2L2.5 5.2Z" stroke="${color}" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.5 8.5L8 11.5L13.5 8.5" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 11.4L8 14.2L13.5 11.4" stroke="${color}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>`,
     quarantine: `<path d="M8 2.2L14 13.2H2Z" stroke="${color}" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.4v3.2" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.4" r="0.8" fill="${color}"/>`,
     bolt: `<path d="M9.2 1.8L3.4 9h4.1l-.7 5.2L12.6 7H8.5z" stroke="${color}" stroke-width="1.4" stroke-linejoin="round"/>`,
@@ -184,13 +388,12 @@ ${heroOutline}
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}" stroke="${c.stroke}" stroke-width="${strokeW}"${dash} />
     <rect x="${x + 1}" y="${y + 1}" width="4" height="${h - 2}" rx="2" fill="${c.accent}" />
     ${iconGlyph(icon, x + 14, y + 11, c.accent)}
-    <text x="${x + 35}" y="${y + 23.5}" font-family="${FONT_SANS}" font-size="12.5" font-weight="700" fill="${p.ink}">${esc(title)}</text>
+    <text x="${x + 35}" y="${y + 23.5}" font-family="${FONT_SANS}" font-size="12.2" font-weight="700" fill="${p.ink}">${esc(title)}</text>
 ${tagBadge}
 ${textLines}
   </g>`;
 }
 
-// Semantic Object Storage / Relational Database Cylinder shape
 function cylinderNode(x, y, w, h, title, lines, tone, p, subTag = '') {
   const c = toneColors(tone, p);
   const ry = 11;
@@ -211,12 +414,11 @@ function cylinderNode(x, y, w, h, title, lines, tone, p, subTag = '') {
     <path d="M ${x} ${topY} L ${x} ${botY} A ${w / 2} ${ry} 0 0 0 ${x + w} ${botY} L ${x + w} ${topY} Z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5" />
     <ellipse cx="${cx}" cy="${topY}" rx="${w / 2}" ry="${ry}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5" />
 ${tagEl}
-    <text x="${cx}" y="${y + 35}" text-anchor="middle" font-family="${FONT_SANS}" font-size="12.2" font-weight="700" fill="${p.ink}">${esc(title)}</text>
+    <text x="${cx}" y="${y + 35}" text-anchor="middle" font-family="${FONT_SANS}" font-size="12" font-weight="700" fill="${p.ink}">${esc(title)}</text>
 ${textLines}
   </g>`;
 }
 
-// Semantic Decision Gate Diamond
 function diamondNode(cx, cy, rx, ry, line1, line2, tone, p) {
   const c = toneColors(tone, p);
   const pts = `${cx},${cy - ry} ${cx + rx},${cy} ${cx},${cy + ry} ${cx - rx},${cy}`;
@@ -229,13 +431,12 @@ function diamondNode(cx, cy, rx, ry, line1, line2, tone, p) {
 
 function arrow(d, color, markerId, opts = {}) {
   const dash = opts.dashed ? ' stroke-dasharray="4.5 3.5"' : '';
-  const startMarker = opts.startMarker ? ` marker-start="url(#${opts.startMarker})"` : '';
   const lbl = opts.label
     ? `    <rect x="${opts.label.x - opts.label.w / 2}" y="${opts.label.y - 8.5}" width="${opts.label.w}" height="17" rx="4" fill="${opts.label.bg}" stroke="${color}" stroke-width="0.85" />
     <text x="${opts.label.x}" y="${opts.label.y + 3.2}" text-anchor="middle" font-family="${FONT_MONO}" font-size="9" font-weight="600" fill="${color}">${esc(opts.label.text)}</text>`
     : '';
   return `  <g>
-    <path d="${d}" stroke="${color}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"${dash}${startMarker} marker-end="url(#${markerId})" />
+    <path d="${d}" stroke="${color}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"${dash} marker-end="url(#${markerId})" />
 ${lbl}
   </g>`;
 }
@@ -247,295 +448,99 @@ function legendItem(x, y, shapeSvg, label, p) {
   </g>`;
 }
 
-function renderArchitectureSvg(theme) {
+function renderArchitectureSvg(theme, locale) {
   const p = PALETTES[theme];
+  const t = COPY[locale];
   const W = 1360;
   const H = 688;
 
   const legend = [
     legendItem(
-      850,
+      820,
       26,
       `<rect x="0" y="1" width="16" height="12" rx="3" fill="${p.actorBg}" stroke="${p.cyanStroke}" stroke-width="1.2" stroke-dasharray="3 2" />`,
-      'External Actor',
+      t.legend.actor,
       p,
     ),
     legendItem(
-      972,
+      948,
       26,
       `<rect x="0" y="1" width="16" height="12" rx="3" fill="${p.blueFill}" stroke="${p.blueStroke}" stroke-width="1.4" />`,
-      'Compute',
+      t.legend.compute,
       p,
     ),
     legendItem(
-      1056,
+      1034,
       26,
       `<path d="M1 4v7c0 1.4 3.1 2.4 7 2.4s7-1 7-2.4V4" fill="${p.emeraldFill}" stroke="${p.emeraldStroke}" stroke-width="1.2"/><ellipse cx="8" cy="4" rx="7" ry="2.2" fill="${p.emeraldFill}" stroke="${p.emeraldStroke}" stroke-width="1.2"/>`,
-      'Data Store',
+      t.legend.store,
       p,
     ),
     legendItem(
-      1154,
+      1132,
       26,
       `<polygon points="8,0 16,7 8,14 0,7" fill="${p.emeraldFill}" stroke="${p.emeraldStroke}" stroke-width="1.2" />`,
-      'Gate',
+      t.legend.gate,
       p,
     ),
     legendItem(
-      1218,
+      1198,
       26,
       `<line x1="0" y1="7" x2="16" y2="7" stroke="${p.arrow}" stroke-width="1.4" stroke-dasharray="3 2" />`,
-      'Control / Async',
+      t.legend.control,
       p,
     ),
   ].join('\n');
 
+  const n = t.nodes;
+  const a = t.arrows;
+
   const body = [
-    // Two Clear Architectural Planes (Data Plane vs Control & Governance Plane)
-    planeBox(248, 92, 1084, 344, 'DATA PLANE — INGESTION, IMMUTABLE BRONZE, CONTRACT ENGINE & REMEDIATION', p.blue, p),
-    planeBox(248, 474, 1084, 184, 'CONTROL, GOVERNANCE & OBSERVABILITY PLANE', p.violet, p),
+    planeBox(248, 92, 1084, 344, t.planes.data, p.blue, p),
+    planeBox(248, 474, 1084, 184, t.planes.control, p.violet, p),
 
-    // External Actors (Left Rail)
-    actorCard(
-      28,
-      124,
-      188,
-      122,
-      'EXTERNAL FEEDS',
-      'Upstream Sources',
-      ['SFTP · FTP/FTPS · S3', 'HTTP (ETag · mTLS)', 'PostgreSQL / MySQL', 'Webhook Push (HMAC)'],
-      'globe',
-      p,
-    ),
-    actorCard(
-      28,
-      504,
-      188,
-      124,
-      'ACTORS & CLIENTS',
-      'Users & Consumers',
-      ['Data Stewards & Admins', 'OIDC SSO (PKCE/JWKS)', 'BI & Downstream Apps', 'Scoped X-API-Key'],
-      'users',
-      p,
-    ),
+    actorCard(28, 124, 188, 122, n.extSrc.tag, n.extSrc.title, n.extSrc.lines, 'globe', p),
+    actorCard(28, 504, 188, 124, n.extUsr.tag, n.extUsr.title, n.extUsr.lines, 'users', p),
 
-    // -------------------------------------------------------------------------
-    // DATA PLANE — ROW 1A: Primary Linear Hot Path (Left -> Right, y=182 axis)
-    // -------------------------------------------------------------------------
-    serviceCard(
-      272,
-      132,
-      212,
-      100,
-      'Lock & SHA-256 Gate',
-      ['Atomic source lease lock', 'Single-pass SHA-256 dedup', 'Duplicate -> SKIPPED'],
-      'cyan',
-      'lock',
-      p,
-    ),
+    serviceCard(272, 132, 212, 100, n.gate.title, n.gate.lines, 'cyan', 'lock', p),
+    cylinderNode(522, 128, 194, 108, n.bronze.title, n.bronze.lines, 'cyan', p, n.bronze.tag),
+    serviceCard(758, 122, 258, 120, n.engine.title, n.engine.lines, 'blue', 'engine', p, { hero: true, badge: n.engine.badge }),
+    diamondNode(1092, 182, 50, 46, n.qgate.line1, n.qgate.line2, 'emerald', p),
+    cylinderNode(1178, 128, 138, 108, n.silver.title, n.silver.lines, 'emerald', p, n.silver.tag),
 
-    cylinderNode(
-      522,
-      128,
-      194,
-      108,
-      'Bronze Raw Archive',
-      ['RustFS / S3 immutable', 'raw/<src>/<date>/<run>', 'Bit-exact audit lineage'],
-      'cyan',
-      p,
-      'OBJECT STORE',
-    ),
+    serviceCard(272, 316, 212, 98, n.workers.title, n.workers.lines, 'neutral', 'bolt', p, { dashed: true, badge: n.workers.badge }),
+    cylinderNode(522, 312, 194, 104, n.audit.title, n.audit.lines, 'neutral', p, n.audit.tag),
+    serviceCard(758, 316, 258, 98, n.quarantine.title, n.quarantine.lines, 'amber', 'quarantine', p),
 
-    serviceCard(
-      758,
-      122,
-      258,
-      120,
-      '3-Level Contract Engine',
-      ['8 formats: CSV · XLSX · JSON/L', 'XML · TXT · ZIP · PDF streaming', 'L1 Field · L2 Drift · L3 Cross', '108k rows/sec · 43.9 MB heap'],
-      'blue',
-      'engine',
-      p,
-      { hero: true, badge: 'CORE' },
-    ),
+    serviceCard(272, 506, 212, 120, n.kms.title, n.kms.lines, 'neutral', 'shield', p),
+    serviceCard(522, 506, 194, 120, n.obs.title, n.obs.lines, 'neutral', 'pulse', p),
+    serviceCard(758, 506, 258, 120, n.console.title, n.console.lines, 'blue', 'console', p),
+    serviceCard(1040, 506, 276, 120, n.api.title, n.api.lines, 'violet', 'api', p),
 
-    diamondNode(1092, 182, 50, 46, 'Quality', 'Gate', 'emerald', p),
-
-    cylinderNode(
-      1178,
-      128,
-      138,
-      108,
-      'Silver Datasets',
-      ['SQLite WAL (dev)', 'PG 16 + RLS (prod)', 'Composite PK upsert'],
-      'emerald',
-      p,
-      'RELATIONAL DB',
-    ),
-
-    // -------------------------------------------------------------------------
-    // DATA PLANE — ROW 1B: Remediation, Audit & Optional Workers (Zero Crossings)
-    // -------------------------------------------------------------------------
-    serviceCard(
-      272,
-      316,
-      212,
-      98,
-      'Polyglot Workers',
-      ['go-collector + rust-engine', 'JSON Contract v1.0', 'NATS JetStream queue'],
-      'neutral',
-      'bolt',
-      p,
-      { dashed: true, badge: 'OPT' },
-    ),
-
-    cylinderNode(
-      522,
-      312,
-      194,
-      104,
-      'Runs & Audit Ledger',
-      ['collector_runs metrics', 'SHA-256 hash-chained', 'Tamper-evident trail'],
-      'neutral',
-      p,
-      'AUDIT DB',
-    ),
-
-    serviceCard(
-      758,
-      316,
-      258,
-      98,
-      'Quarantine & Replay',
-      ['Row-level isolation (PARTIAL)', 'Exact field & rule error codes', 'Inline JSON repair -> RESOLVED'],
-      'amber',
-      'quarantine',
-      p,
-    ),
-
-    // -------------------------------------------------------------------------
-    // CONTROL, GOVERNANCE & OBSERVABILITY PLANE (4 Aligned Columns)
-    // -------------------------------------------------------------------------
-    serviceCard(
-      272,
-      506,
-      212,
-      120,
-      'Security, KMS & SSO',
-      ['AES-256-GCM key rotation', 'Vault · AWS / GCP KMS', 'X.509 mTLS · OIDC PKCE', 'Encrypted backups UDCBK2'],
-      'neutral',
-      'shield',
-      p,
-    ),
-
-    serviceCard(
-      522,
-      506,
-      194,
-      120,
-      'Observability Stack',
-      ['Grafana Alloy & Loki', 'Prometheus /metrics', 'SHA-256 chain verifier', 'Docker · Helm · Zensical'],
-      'neutral',
-      'pulse',
-      p,
-    ),
-
-    serviceCard(
-      758,
-      506,
-      258,
-      120,
-      'Operational Console',
-      ['React 19 + TypeScript (IT/EN)', '16-perm RBAC (DB triggers)', 'Cron Scheduler & Job triggers', 'Dynamic Schema Registry UI'],
-      'blue',
-      'console',
-      p,
-    ),
-
-    serviceCard(
-      1040,
-      506,
-      276,
-      120,
-      'REST API v1 & Alerts',
-      ['GET /api/v1/datasets/:id/records', 'OpenAPI 3.1 + Scalar (/api/docs)', 'Tiered API keys & CSV/JSON export', 'HMAC-SHA256 webhooks + SSE'],
-      'violet',
-      'api',
-      p,
-    ),
-
-    // =========================================================================
-    // CONNECTORS — STRICTLY ORTHOGONAL, ZERO CROSSINGS, PROTOCOL-LABELED
-    // =========================================================================
-
-    // Hot Path (Horizontal y=182)
-    arrow('M 216 182 L 270 182', p.arrowBlue, 'arr-blue', {
-      label: { x: 243, y: 166, w: 46, text: 'ingest', bg: p.labelBg },
-    }),
-    arrow('M 484 182 L 520 182', p.arrowBlue, 'arr-blue', {
-      label: { x: 502, y: 166, w: 34, text: 'raw', bg: p.labelBg },
-    }),
-    arrow('M 716 182 L 756 182', p.arrowBlue, 'arr-blue', {
-      label: { x: 736, y: 166, w: 44, text: 'stream', bg: p.labelBg },
-    }),
+    arrow('M 216 182 L 270 182', p.arrowBlue, 'arr-blue', { label: { x: 243, y: 166, w: a.ingest.w, text: a.ingest.text, bg: p.labelBg } }),
+    arrow('M 484 182 L 520 182', p.arrowBlue, 'arr-blue', { label: { x: 502, y: 166, w: a.raw.w, text: a.raw.text, bg: p.labelBg } }),
+    arrow('M 716 182 L 756 182', p.arrowBlue, 'arr-blue', { label: { x: 736, y: 166, w: a.stream.w, text: a.stream.text, bg: p.labelBg } }),
     arrow('M 1016 182 L 1040 182', p.arrowEmerald, 'arr-emerald'),
-    arrow('M 1142 182 L 1176 182', p.arrowEmerald, 'arr-emerald', {
-      label: { x: 1159, y: 166, w: 34, text: 'pass', bg: p.labelBg },
-    }),
+    arrow('M 1142 182 L 1176 182', p.arrowEmerald, 'arr-emerald', { label: { x: 1159, y: 166, w: a.pass.w, text: a.pass.text, bg: p.labelBg } }),
 
-    // Contract Engine <-> Quarantine (Clean parallel vertical tracks, ZERO crossing)
-    arrow('M 946 242 L 946 314', p.arrowAmber, 'arr-amber', {
-      label: { x: 946, y: 278, w: 58, text: 'invalid', bg: p.labelBg },
-    }),
-    arrow('M 828 316 L 828 244', p.arrowAmber, 'arr-amber', {
-      dashed: true,
-      label: { x: 828, y: 278, w: 52, text: 'replay', bg: p.labelBg },
-    }),
+    arrow('M 946 242 L 946 314', p.arrowAmber, 'arr-amber', { label: { x: 946, y: 278, w: a.invalid.w, text: a.invalid.text, bg: p.labelBg } }),
+    arrow('M 828 316 L 828 244', p.arrowAmber, 'arr-amber', { dashed: true, label: { x: 828, y: 278, w: a.replay.w, text: a.replay.text, bg: p.labelBg } }),
 
-    // Optional Polyglot Worker offload -> Lock Gate (straight up x=378)
-    arrow('M 378 316 L 378 234', p.arrow, 'arr-default', {
-      dashed: true,
-      label: { x: 378, y: 278, w: 56, text: 'offload', bg: p.labelBg },
-    }),
-
-    // Bronze Archive -> Runs & Audit Ledger (straight down x=619)
-    arrow('M 619 236 L 619 310', p.arrow, 'arr-default', {
-      label: { x: 619, y: 278, w: 58, text: 'lineage', bg: p.labelBg },
-    }),
-
-    // Contract Engine -> Runs & Audit Ledger (clean L-elbow in open gap x=736 below y=182)
+    arrow('M 378 316 L 378 234', p.arrow, 'arr-default', { dashed: true, label: { x: 378, y: 278, w: a.offload.w, text: a.offload.text, bg: p.labelBg } }),
+    arrow('M 619 236 L 619 310', p.arrow, 'arr-default', { label: { x: 619, y: 278, w: a.lineage.w, text: a.lineage.text, bg: p.labelBg } }),
     arrow('M 758 214 L 736 214 L 736 364 L 718 364', p.arrow, 'arr-default'),
 
-    // Quality Gate FAIL -> REST API v1 & Alerts (straight down x=1092, zero crossings!)
-    arrow('M 1092 228 L 1092 504', p.arrowRose, 'arr-rose', {
-      dashed: true,
-      label: { x: 1092, y: 364, w: 78, text: 'fail -> alert', bg: p.labelBg },
-    }),
+    arrow('M 1092 228 L 1092 504', p.arrowRose, 'arr-rose', { dashed: true, label: { x: 1092, y: 364, w: a.failAlert.w, text: a.failAlert.text, bg: p.labelBg } }),
+    arrow('M 1247 236 L 1247 504', p.arrowEmerald, 'arr-emerald', { label: { x: 1247, y: 364, w: a.queryExport.w, text: a.queryExport.text, bg: p.labelBg } }),
 
-    // Silver Datasets -> REST API v1 (straight down x=1247, zero crossings!)
-    arrow('M 1247 236 L 1247 504', p.arrowEmerald, 'arr-emerald', {
-      label: { x: 1247, y: 364, w: 86, text: 'query / export', bg: p.labelBg },
-    }),
+    arrow('M 378 506 L 378 416', p.arrow, 'arr-default', { dashed: true, label: { x: 378, y: 455, w: a.kms.w, text: a.kms.text, bg: p.labelBg } }),
+    arrow('M 619 506 L 619 418', p.arrow, 'arr-default', { dashed: true, label: { x: 619, y: 455, w: a.verify.w, text: a.verify.text, bg: p.labelBg } }),
+    arrow('M 887 506 L 887 416', p.arrowBlue, 'arr-blue', { dashed: true, label: { x: 887, y: 455, w: a.govern.w, text: a.govern.text, bg: p.labelBg } }),
 
-    // Control Plane Vertical Governance Connectors (100% straight, zero crossings!)
-    arrow('M 378 506 L 378 416', p.arrow, 'arr-default', {
-      dashed: true,
-      label: { x: 378, y: 455, w: 74, text: 'KMS / mTLS', bg: p.labelBg },
-    }),
-    arrow('M 619 506 L 619 418', p.arrow, 'arr-default', {
-      dashed: true,
-      label: { x: 619, y: 455, w: 76, text: 'verify / logs', bg: p.labelBg },
-    }),
-    arrow('M 887 506 L 887 416', p.arrowBlue, 'arr-blue', {
-      dashed: true,
-      label: { x: 887, y: 455, w: 94, text: 'repair / govern', bg: p.labelBg },
-    }),
-
-    // External Users & Consumers -> Control Plane
     arrow('M 216 566 L 246 566', p.arrowBlue, 'arr-blue'),
   ].join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" fill="none" role="img" aria-label="SiftLake System Architecture — C4 Data Plane and Control Plane">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" fill="none" role="img" aria-label="${esc(t.aria)}">
   <defs>
     <pattern id="grid-dots" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1" fill="${p.dot}" />
@@ -564,8 +569,8 @@ function renderArchitectureSvg(theme) {
   <!-- Diagram Header -->
   <g transform="translate(28, 20)">
     <rect x="0" y="2" width="4" height="30" rx="2" fill="${p.blue}" />
-    <text x="14" y="16" font-family="${FONT_SANS}" font-size="16.5" font-weight="700" fill="${p.ink}" letter-spacing="-0.02em">SiftLake — System Architecture (C4 Container &amp; Data Flow)</text>
-    <text x="14" y="34" font-family="${FONT_MONO}" font-size="10.8" fill="${p.muted}">Strict separation of High-Throughput Data Plane vs Control, Governance &amp; Observability Plane</text>
+    <text x="14" y="16" font-family="${FONT_SANS}" font-size="16" font-weight="700" fill="${p.ink}" letter-spacing="-0.02em">${esc(t.title)}</text>
+    <text x="14" y="34" font-family="${FONT_MONO}" font-size="10.5" fill="${p.muted}">${esc(t.subtitle)}</text>
   </g>
 
   <!-- Semantic Legend -->
@@ -576,29 +581,27 @@ ${body}
 `;
 }
 
-// ---------------------------------------------------------------------------
-// Synchronized Excalidraw v2 JSON (roughness: 0 — clean architectural style)
-// ---------------------------------------------------------------------------
-function makeExcalidrawArchitecture() {
-  let seed = 2001;
+function makeExcalidrawArchitecture(locale) {
+  const n = COPY[locale].nodes;
+  let seed = locale === 'en' ? 2001 : 5001;
   const elements = [];
   const nextSeed = () => (seed += 137);
 
   const boxes = [
-    { id: 'ext_src', x: 28, y: 124, w: 188, h: 122, stroke: '#0284c7', fill: '#f0f9ff', dashed: true, text: 'EXTERNAL FEEDS\nUpstream Sources\nSFTP · HTTP · SQL · Webhook' },
-    { id: 'ext_usr', x: 28, y: 504, w: 188, h: 124, stroke: '#0284c7', fill: '#f0f9ff', dashed: true, text: 'ACTORS & CLIENTS\nUsers & Consumers\nOIDC SSO · X-API-Key' },
-    { id: 'gate', x: 272, y: 132, w: 212, h: 100, stroke: '#0284c7', fill: '#f0f9ff', text: 'Lock & SHA-256 Gate\nAtomic lease · SHA-256 dedup' },
-    { id: 'bronze', x: 522, y: 128, w: 194, h: 108, stroke: '#0284c7', fill: '#f0f9ff', text: 'Bronze Raw Archive\nRustFS / S3 immutable\nBit-exact lineage' },
-    { id: 'engine', x: 758, y: 122, w: 258, h: 120, stroke: '#1d4ed8', fill: '#eff6ff', text: '3-Level Contract Engine\n8 formats · L1/L2/L3 Contract\n108k rows/sec · 43.9 MB heap' },
-    { id: 'qgate', x: 1044, y: 140, w: 96, h: 84, stroke: '#059669', fill: '#ecfdf5', text: 'Quality Gate\nmaxQ% · minRows' },
-    { id: 'silver', x: 1178, y: 128, w: 138, h: 108, stroke: '#059669', fill: '#ecfdf5', text: 'Silver Datasets\nSQLite WAL / PG16\nComposite PK upsert' },
-    { id: 'workers', x: 272, y: 316, w: 212, h: 98, stroke: '#64748b', fill: '#f8fafc', dashed: true, text: 'Polyglot Workers (Opt)\ngo-collector + rust-engine\nNATS JetStream' },
-    { id: 'audit', x: 522, y: 312, w: 194, h: 104, stroke: '#64748b', fill: '#f8fafc', text: 'Runs & Audit Ledger\ncollector_runs · SHA-256 chain' },
-    { id: 'quarantine', x: 758, y: 316, w: 258, h: 98, stroke: '#d97706', fill: '#fffbeb', text: 'Quarantine & Replay\nRow isolation (PARTIAL)\nInline JSON repair -> RESOLVED' },
-    { id: 'kms', x: 272, y: 506, w: 212, h: 120, stroke: '#64748b', fill: '#f8fafc', text: 'Security, KMS & SSO\nAES-256-GCM · Vault/AWS/GCP\nmTLS · OIDC · UDCBK2' },
-    { id: 'obs', x: 522, y: 506, w: 194, h: 120, stroke: '#64748b', fill: '#f8fafc', text: 'Observability Stack\nGrafana Alloy · Loki\nPrometheus · Helm' },
-    { id: 'console', x: 758, y: 506, w: 258, h: 120, stroke: '#1d4ed8', fill: '#eff6ff', text: 'Operational Console\nReact 19 · 16-perm RBAC\nCron · Schema Studio' },
-    { id: 'api', x: 1040, y: 506, w: 276, h: 120, stroke: '#7c3aed', fill: '#f5f3ff', text: 'REST API v1 & Alerts\n/api/v1/datasets · OpenAPI 3.1\nHMAC Webhooks · SSE' },
+    { id: 'ext_src', x: 28, y: 124, w: 188, h: 122, stroke: '#0284c7', fill: '#f0f9ff', dashed: true, text: `${n.extSrc.tag}\n${n.extSrc.title}\n${n.extSrc.lines.slice(0, 2).join('\n')}` },
+    { id: 'ext_usr', x: 28, y: 504, w: 188, h: 124, stroke: '#0284c7', fill: '#f0f9ff', dashed: true, text: `${n.extUsr.tag}\n${n.extUsr.title}\n${n.extUsr.lines.slice(0, 2).join('\n')}` },
+    { id: 'gate', x: 272, y: 132, w: 212, h: 100, stroke: '#0284c7', fill: '#f0f9ff', text: `${n.gate.title}\n${n.gate.lines.slice(0, 2).join('\n')}` },
+    { id: 'bronze', x: 522, y: 128, w: 194, h: 108, stroke: '#0284c7', fill: '#f0f9ff', text: `${n.bronze.title}\n${n.bronze.lines.slice(0, 2).join('\n')}` },
+    { id: 'engine', x: 758, y: 122, w: 258, h: 120, stroke: '#1d4ed8', fill: '#eff6ff', text: `${n.engine.title}\n${n.engine.lines[2]}\n${n.engine.lines[3]}` },
+    { id: 'qgate', x: 1044, y: 140, w: 96, h: 84, stroke: '#059669', fill: '#ecfdf5', text: `${n.qgate.line1} ${n.qgate.line2}\nmaxQ% · minRows` },
+    { id: 'silver', x: 1178, y: 128, w: 138, h: 108, stroke: '#059669', fill: '#ecfdf5', text: `${n.silver.title}\n${n.silver.lines.join('\n')}` },
+    { id: 'workers', x: 272, y: 316, w: 212, h: 98, stroke: '#64748b', fill: '#f8fafc', dashed: true, text: `${n.workers.title}\n${n.workers.lines.slice(0, 2).join('\n')}` },
+    { id: 'audit', x: 522, y: 312, w: 194, h: 104, stroke: '#64748b', fill: '#f8fafc', text: `${n.audit.title}\n${n.audit.lines.slice(0, 2).join('\n')}` },
+    { id: 'quarantine', x: 758, y: 316, w: 258, h: 98, stroke: '#d97706', fill: '#fffbeb', text: `${n.quarantine.title}\n${n.quarantine.lines[0]}\n${n.quarantine.lines[2]}` },
+    { id: 'kms', x: 272, y: 506, w: 212, h: 120, stroke: '#64748b', fill: '#f8fafc', text: `${n.kms.title}\n${n.kms.lines.slice(0, 2).join('\n')}` },
+    { id: 'obs', x: 522, y: 506, w: 194, h: 120, stroke: '#64748b', fill: '#f8fafc', text: `${n.obs.title}\n${n.obs.lines.slice(0, 2).join('\n')}` },
+    { id: 'console', x: 758, y: 506, w: 258, h: 120, stroke: '#1d4ed8', fill: '#eff6ff', text: `${n.console.title}\n${n.console.lines.slice(0, 2).join('\n')}` },
+    { id: 'api', x: 1040, y: 506, w: 276, h: 120, stroke: '#7c3aed', fill: '#f5f3ff', text: `${n.api.title}\n${n.api.lines.slice(0, 2).join('\n')}` },
   ];
 
   const arrows = [
@@ -728,7 +731,7 @@ function makeExcalidrawArchitecture() {
     {
       type: 'excalidraw',
       version: 2,
-      source: 'https://siftlake.dev',
+      source: 'https://github.com/salvo8519/siftlake',
       elements,
       appState: { gridSize: 20, viewBackgroundColor: '#ffffff' },
       files: {},
@@ -739,8 +742,11 @@ function makeExcalidrawArchitecture() {
 }
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.writeFileSync(path.join(OUT_DIR, 'siftlake-architecture-dark.svg'), renderArchitectureSvg('dark'), 'utf8');
-fs.writeFileSync(path.join(OUT_DIR, 'siftlake-architecture-light.svg'), renderArchitectureSvg('light'), 'utf8');
-fs.writeFileSync(path.join(OUT_DIR, 'siftlake-architecture.excalidraw'), makeExcalidrawArchitecture() + '\n', 'utf8');
+for (const locale of ['en', 'it']) {
+  const suffix = locale === 'en' ? '' : '-it';
+  fs.writeFileSync(path.join(OUT_DIR, `siftlake-architecture${suffix}-dark.svg`), renderArchitectureSvg('dark', locale), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, `siftlake-architecture${suffix}-light.svg`), renderArchitectureSvg('light', locale), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, `siftlake-architecture${suffix}.excalidraw`), makeExcalidrawArchitecture(locale) + '\n', 'utf8');
+}
 
-console.log('[diagrams] Generated C4 SiftLake Architecture SVG (dark/light) + Excalidraw in docs/assets/diagrams/');
+console.log('[diagrams] Generated bilingual EN + IT C4 SiftLake Architecture SVGs (dark/light) + Excalidraw in docs/assets/diagrams/');

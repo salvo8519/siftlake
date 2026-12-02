@@ -1,16 +1,18 @@
 /**
- * SiftLake Automated Visual Showcase & Live Job Demo Capture
+ * SiftLake Automated Visual Showcase & Live Job Demo Capture (Bilingual EN + IT)
  *
- * Uses the environment's Chromium headless shell over Chrome DevTools Protocol
- * (Node 22 native WebSocket + fetch — zero extra npm packages) and FFmpeg to:
- *   1. Ensure realistic seeded operational runs exist on http://127.0.0.1:3000
- *   2. Capture 13 crisp Retina Dark-Mode (EN) screenshots into docs/assets/screenshots/
- *   3. Record a live end-to-end Job Execution simulation into:
- *        - docs/assets/demo/siftlake-job-demo.mp4 (HD 1440x900 H.264 for Zensical)
- *        - docs/assets/demo/siftlake-job-demo.gif (2-pass palette GIF for README autoplay)
+ * Uses Chromium headless shell over Chrome DevTools Protocol (Node 22 native
+ * WebSocket + fetch — zero extra npm packages) and FFmpeg to capture:
+ *   - 13 Retina Dark-Mode screenshots in English (docs/assets/screenshots/)
+ *   - 13 Retina Dark-Mode screenshots in Italian (docs/assets/screenshots/it/)
+ *   - Live end-to-end Job Execution simulation in EN and IT:
+ *       docs/assets/demo/siftlake-job-demo.{mp4,gif}
+ *       docs/assets/demo/siftlake-job-demo-it.{mp4,gif}
  *
  * Usage:
- *   npm run docs:media
+ *   npm run docs:media                  # captures both EN and IT
+ *   node scripts/capture-showcase.mjs --lang=it
+ *   node scripts/capture-showcase.mjs --lang=en
  */
 
 import { spawn, execFileSync } from 'node:child_process';
@@ -27,8 +29,95 @@ const CHROME_BIN =
   process.env.CHROME_BIN || '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
 const FFMPEG_BIN = process.env.FFMPEG_BIN || 'ffmpeg';
 
-const SHOTS_DIR = path.join(ROOT, 'docs', 'assets', 'screenshots');
 const DEMO_DIR = path.join(ROOT, 'docs', 'assets', 'demo');
+
+const langArg = process.argv.find((a) => a.startsWith('--lang='))?.split('=')[1] || 'all';
+const TARGET_LOCALES = langArg === 'en' ? ['en'] : langArg === 'it' ? ['it'] : ['en', 'it'];
+
+const LOCALE_CONFIG = {
+  en: {
+    shotsDir: path.join(ROOT, 'docs', 'assets', 'screenshots'),
+    mp4Name: 'siftlake-job-demo.mp4',
+    gifName: 'siftlake-job-demo.gif',
+    verifySourceLabel: 'Sources',
+    switchBtnRegex: '^\\s*English\\s*$',
+    kmsTabRegex: 'Keys\\s*&\\s*KMS',
+    verifyChainRegex: 'Verify Hash Chain',
+    runBtnRegex: 'run',
+    sections: [
+      { nav: 'Dashboard', file: '00-dashboard-hero.png' },
+      { nav: 'Sources', file: '01-sources.png' },
+      { nav: 'Jobs', file: '02-jobs.png' },
+      { nav: 'Scheduler', file: '03-scheduler.png' },
+      { nav: 'Executions', file: '04-executions.png' },
+      { nav: 'Schemas', file: '05-schemas.png' },
+      { nav: 'Datasets', file: '06-datasets.png' },
+      { nav: 'Quarantine', file: '07-quarantine.png' },
+      { nav: 'Connections', file: '08-connections.png' },
+      { nav: 'API', file: '09-api-management.png' },
+      { nav: 'Roles', file: '10-rbac-matrix.png' },
+      { nav: 'Security', file: '11-enterprise-security.png' },
+      { nav: 'Audit Log', file: '12-audit-log.png' },
+    ],
+    demoNav: {
+      jobs: 'Jobs',
+      executions: 'Executions',
+      datasets: 'Datasets',
+      quarantine: 'Quarantine',
+      dashboard: 'Dashboard',
+    },
+    hud: {
+      init: 'SiftLake Live Simulation',
+      s1Start: '1/5 · Extraction Jobs — Triggering live ingestion job',
+      s1Run: '1/5 · Executing Job — Parsing, SHA-256 Gate & Contract Validation',
+      s2: '2/5 · Executions Ledger — Immutable run history & RustFS raw archive',
+      s3: '3/5 · Validated Datasets — Contract-compliant Silver records',
+      s4: '4/5 · Quarantine Queue — Isolated anomalies ready for inline replay',
+      s5: '5/5 · Operations Dashboard — Live KPIs, execution chart & audit stream',
+    },
+  },
+  it: {
+    shotsDir: path.join(ROOT, 'docs', 'assets', 'screenshots', 'it'),
+    mp4Name: 'siftlake-job-demo-it.mp4',
+    gifName: 'siftlake-job-demo-it.gif',
+    verifySourceLabel: 'Sorgenti',
+    switchBtnRegex: '^\\s*Italiano\\s*$',
+    kmsTabRegex: 'Chiavi\\s*&\\s*KMS',
+    verifyChainRegex: 'Verifica Catena Hash',
+    runBtnRegex: 'esegui|run',
+    sections: [
+      { nav: 'Dashboard', file: '00-dashboard-hero.png' },
+      { nav: 'Sorgenti', file: '01-sources.png' },
+      { nav: 'Job', file: '02-jobs.png' },
+      { nav: 'Scheduler', file: '03-scheduler.png' },
+      { nav: 'Esecuzioni', file: '04-executions.png' },
+      { nav: 'Schemi', file: '05-schemas.png' },
+      { nav: 'Dataset', file: '06-datasets.png' },
+      { nav: 'Quarantena', file: '07-quarantine.png' },
+      { nav: 'Connessioni', file: '08-connections.png' },
+      { nav: 'API', file: '09-api-management.png' },
+      { nav: 'Ruoli', file: '10-rbac-matrix.png' },
+      { nav: 'Sicurezza', file: '11-enterprise-security.png' },
+      { nav: 'Audit Log', file: '12-audit-log.png' },
+    ],
+    demoNav: {
+      jobs: 'Job',
+      executions: 'Esecuzioni',
+      datasets: 'Dataset',
+      quarantine: 'Quarantena',
+      dashboard: 'Dashboard',
+    },
+    hud: {
+      init: 'SiftLake Simulazione Live',
+      s1Start: '1/5 · Job di Estrazione — Avvio esecuzione pipeline in diretta',
+      s1Run: '1/5 · Esecuzione Job — Parsing, Gate SHA-256 & Validazione Contratti',
+      s2: '2/5 · Monitor Esecuzioni — Registro immutabile & archivio raw RustFS',
+      s3: '3/5 · Dataset Validati — Record Silver conformi al contratto di schema',
+      s4: '4/5 · Coda Quarantena — Anomalie isolate pronte per il replay inline',
+      s5: '5/5 · Dashboard Operativa — KPI live, andamento esecuzioni & audit',
+    },
+  },
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -61,14 +150,12 @@ async function seedRealisticState() {
   }
   const token = login.data.token;
 
-  // Ensure realistic runs exist across seeded sources
   const summary = await apiFetch('/api/dashboard/summary', { token });
   const totalRuns = summary.data?.kpis?.totalRuns ?? 0;
   if (totalRuns < 3) {
     await apiFetch('/api/sources/run-all', { method: 'POST', token });
   }
 
-  // Ensure realistic scoped API keys exist so API Management looks populated
   const keys = await apiFetch('/api/admin/api-keys', { token });
   const activeKeys = (keys.data?.keys ?? keys.data?.apiKeys ?? []).filter((k) => !k.revoked);
   if (activeKeys.length === 0) {
@@ -92,7 +179,6 @@ async function seedRealisticState() {
     });
   }
 
-  // Ensure at least one Extraction Job exists for the live job video demo
   const jobsRes = await apiFetch('/api/jobs', { token });
   const existingJobs = jobsRes.data?.jobs ?? [];
   if (existingJobs.length === 0) {
@@ -240,21 +326,9 @@ async function launchBrowser(port = 9224) {
   return {
     cdp,
     cleanup: () => {
-      try {
-        cdp.close();
-      } catch {
-        // ignore
-      }
-      try {
-        proc.kill('SIGTERM');
-      } catch {
-        // ignore
-      }
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {
-        // ignore
-      }
+      try { cdp.close(); } catch {}
+      try { proc.kill('SIGTERM'); } catch {}
+      try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
     },
   };
 }
@@ -274,25 +348,25 @@ async function clickSidebarNav(cdp, label) {
   await sleep(650);
 }
 
-async function waitForConsoleReady(cdp) {
+async function waitForConsoleReady(cdp, cfg) {
   for (let i = 0; i < 40; i++) {
     const ready = await cdp.eval(`Boolean(document.querySelector('aside nav button[aria-label="Dashboard"]'))`);
     if (ready) {
       await sleep(500);
-      // Verify English locale; if Italian is shown, switch via Settings drawer cleanly
-      const hasEnglishSources = await cdp.eval(
-        `Boolean(document.querySelector('aside nav button[aria-label="Sources"]'))`,
+      const hasTargetLocale = await cdp.eval(
+        `Boolean(document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.verifySourceLabel)}]'))`,
       );
-      if (!hasEnglishSources) {
+      if (!hasTargetLocale) {
         await cdp.eval(`(() => {
           const gear = document.querySelector('header button[aria-label="Apri impostazioni"], header button[aria-label="Open settings"]');
           if (gear) gear.click();
         })()`);
         await sleep(350);
         await cdp.eval(`(() => {
+          const re = new RegExp(${JSON.stringify(cfg.switchBtnRegex)}, 'i');
           const btns = Array.from(document.querySelectorAll('button'));
-          const enBtn = btns.find((b) => /^\\s*English\\s*$/i.test(b.textContent || ''));
-          if (enBtn) enBtn.click();
+          const langBtn = btns.find((b) => re.test(b.textContent || ''));
+          if (langBtn) langBtn.click();
         })()`);
         await sleep(300);
         await cdp.eval(`(() => {
@@ -306,24 +380,19 @@ async function waitForConsoleReady(cdp) {
     }
     await sleep(200);
   }
-  throw new Error('Timed out waiting for authenticated SiftLake Console in English.');
+  throw new Error('Timed out waiting for authenticated SiftLake Console.');
 }
 
-async function main() {
-  fs.mkdirSync(SHOTS_DIR, { recursive: true });
+async function captureLocale(locale, port) {
+  const cfg = LOCALE_CONFIG[locale];
+  fs.mkdirSync(cfg.shotsDir, { recursive: true });
   fs.mkdirSync(DEMO_DIR, { recursive: true });
 
-  console.log('[showcase] Seeding realistic operational state...');
-  await seedRealisticState();
-  // Pre-warm Vite HTML response before launching browser
-  await fetch(BASE_URL).catch(() => {});
-
-  console.log('[showcase] Launching Chromium headless shell via CDP...');
-  const browser = await launchBrowser(9224);
+  console.log(`[showcase:${locale}] Launching Chromium headless shell via CDP...`);
+  const browser = await launchBrowser(port);
   const { cdp } = browser;
 
   try {
-    // High-DPI 1440x900 for crisp Retina documentation screenshots
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 900,
@@ -336,10 +405,9 @@ async function main() {
     await firstLoad;
     await sleep(600);
 
-    // Configure Dark Mode + English locale + Pinned sidebar, then sign in via live HttpOnly cookie
     await cdp.eval(`(async () => {
       localStorage.setItem('udc_theme', 'dark');
-      localStorage.setItem('udc_locale', 'en');
+      localStorage.setItem('udc_locale', ${JSON.stringify(locale)});
       localStorage.setItem('udc_sidebar_pinned', '1');
       document.documentElement.classList.add('dark');
       document.documentElement.style.colorScheme = 'dark';
@@ -354,55 +422,36 @@ async function main() {
     const secondLoad = cdp.once('Page.loadEventFired', 20000);
     await cdp.send('Page.reload', { ignoreCache: true });
     await secondLoad;
-    await waitForConsoleReady(cdp);
+    await waitForConsoleReady(cdp, cfg);
 
-    // Wait for fonts to finish loading
     await cdp.eval('document.fonts ? document.fonts.ready.then(() => true) : true');
     await sleep(400);
 
-    const sections = [
-      { nav: 'Dashboard', file: '00-dashboard-hero.png' },
-      { nav: 'Sources', file: '01-sources.png' },
-      { nav: 'Jobs', file: '02-jobs.png' },
-      { nav: 'Scheduler', file: '03-scheduler.png' },
-      { nav: 'Executions', file: '04-executions.png' },
-      { nav: 'Schemas', file: '05-schemas.png' },
-      { nav: 'Datasets', file: '06-datasets.png' },
-      { nav: 'Quarantine', file: '07-quarantine.png' },
-      { nav: 'Connections', file: '08-connections.png' },
-      { nav: 'API', file: '09-api-management.png' },
-      { nav: 'Roles', file: '10-rbac-matrix.png' },
-      { nav: 'Security', file: '11-enterprise-security.png' },
-      { nav: 'Audit Log', file: '12-audit-log.png' },
-    ];
-
-    for (const s of sections) {
+    for (const s of cfg.sections) {
       await clickSidebarNav(cdp, s.nav);
-      if (s.nav === 'Security') {
-        // Show Keys & KMS tab (clean AES-256-GCM & KMS rotation panel without temp preview callback URL)
+      if (s.file === '11-enterprise-security.png') {
         await cdp.eval(`(() => {
-          const btn = Array.from(document.querySelectorAll('main button')).find((b) => /Keys\\s*&\\s*KMS/i.test(b.textContent || ''));
+          const re = new RegExp(${JSON.stringify(cfg.kmsTabRegex)}, 'i');
+          const btn = Array.from(document.querySelectorAll('main button')).find((b) => re.test(b.textContent || ''));
           if (btn) btn.click();
         })()`);
         await sleep(350);
       }
-      if (s.nav === 'Audit Log') {
-        // Trigger live cryptographic hash-chain verification badge before capturing
+      if (s.file === '12-audit-log.png') {
         await cdp.eval(`(() => {
-          const btn = Array.from(document.querySelectorAll('main button')).find((b) => /Verify Hash Chain/i.test(b.textContent || ''));
+          const re = new RegExp(${JSON.stringify(cfg.verifyChainRegex)}, 'i');
+          const btn = Array.from(document.querySelectorAll('main button')).find((b) => re.test(b.textContent || ''));
           if (btn) btn.click();
         })()`);
         await sleep(500);
       }
       await sleep(450);
-      await cdp.screenshotPng(path.join(SHOTS_DIR, s.file));
-      console.log(`[showcase] Captured ${s.file}`);
+      await cdp.screenshotPng(path.join(cfg.shotsDir, s.file));
+      console.log(`[showcase:${locale}] Captured ${s.file}`);
     }
 
-    // -----------------------------------------------------------------------
-    // Part 2: Record Live Job Execution Simulation (HD MP4 + Autoplay GIF)
-    // -----------------------------------------------------------------------
-    console.log('[showcase] Recording live job execution demo...');
+    // Part 2: Live Job Execution Simulation (HD MP4 + Autoplay GIF)
+    console.log(`[showcase:${locale}] Recording live job execution demo...`);
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 900,
@@ -410,16 +459,15 @@ async function main() {
       mobile: false,
     });
 
-    const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'siftlake-frames-'));
+    const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), `siftlake-frames-${locale}-`));
     let frameIdx = 0;
 
-    // Inject subtle visual demo banner + animated pointer ring so viewers can follow clicks clearly
     await cdp.eval(`(() => {
       if (!document.getElementById('sl-demo-hud')) {
         const hud = document.createElement('div');
         hud.id = 'sl-demo-hud';
         hud.style.cssText = 'position:fixed;bottom:18px;right:22px;z-index:9999;background:rgba(15,20,26,0.92);border:1px solid #3b82f6;color:#f1f5f9;font-family:"Plus Jakarta Sans",sans-serif;font-size:12px;font-weight:600;padding:7px 13px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.45);display:flex;align-items:center;gap:8px;pointer-events:none;';
-        hud.innerHTML = '<span style="width:8px;height:8px;border-radius:99px;background:#3b82f6;display:inline-block;"></span><span id="sl-demo-hud-text">SiftLake Live Simulation</span>';
+        hud.innerHTML = '<span style="width:8px;height:8px;border-radius:99px;background:#3b82f6;display:inline-block;"></span><span id="sl-demo-hud-text">${cfg.hud.init}</span>';
         document.body.appendChild(hud);
       }
       if (!document.getElementById('sl-demo-ring')) {
@@ -465,15 +513,14 @@ async function main() {
       }
     };
 
-    // Scene 1: Jobs view -> locate & trigger an extraction job live
-    await clickSidebarNav(cdp, 'Jobs');
-    await setHud('1/5 · Extraction Jobs — Triggering live ingestion job');
+    await clickSidebarNav(cdp, cfg.demoNav.jobs);
+    await setHud(cfg.hud.s1Start);
     await captureFrames(8, 130);
 
-    // Highlight & click the first job's Run button (or Source Run Now if needed)
     const triggered = await cdp.eval(`(() => {
+      const re = new RegExp(${JSON.stringify(cfg.runBtnRegex)}, 'i');
       const buttons = Array.from(document.querySelectorAll('main button'));
-      const runBtn = buttons.find((b) => /run/i.test((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')) && !b.disabled);
+      const runBtn = buttons.find((b) => re.test((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')) && !b.disabled);
       if (runBtn) {
         const r = runBtn.getBoundingClientRect();
         const ring = document.getElementById('sl-demo-ring');
@@ -491,54 +538,49 @@ async function main() {
 
     if (triggered) {
       await cdp.eval(`(() => {
+        const re = new RegExp(${JSON.stringify(cfg.runBtnRegex)}, 'i');
         const buttons = Array.from(document.querySelectorAll('main button'));
-        const runBtn = buttons.find((b) => /run/i.test((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')) && !b.disabled);
+        const runBtn = buttons.find((b) => re.test((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')) && !b.disabled);
         if (runBtn) runBtn.click();
       })()`);
-      await setHud('1/5 · Executing Job — Parsing, SHA-256 Gate & Contract Validation');
+      await setHud(cfg.hud.s1Run);
       await captureFrames(10, 140);
     } else {
-      // Fallback: trigger via API and refresh view
       await cdp.eval(`fetch('/api/sources/run-all', { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'UDC-Console' } })`);
       await captureFrames(8, 140);
     }
     await hideRing();
 
-    // Scene 2: Executions Ledger
-    await pulseElement(`document.querySelector('aside nav button[aria-label="Executions"]')`);
+    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.executions)}]')`);
     await captureFrames(3, 120);
-    await clickSidebarNav(cdp, 'Executions');
+    await clickSidebarNav(cdp, cfg.demoNav.executions);
     await hideRing();
-    await setHud('2/5 · Executions Ledger — Immutable run history & RustFS raw archive');
+    await setHud(cfg.hud.s2);
     await captureFrames(12, 140);
 
-    // Scene 3: Validated Datasets
-    await pulseElement(`document.querySelector('aside nav button[aria-label="Datasets"]')`);
+    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.datasets)}]')`);
     await captureFrames(3, 120);
-    await clickSidebarNav(cdp, 'Datasets');
+    await clickSidebarNav(cdp, cfg.demoNav.datasets);
     await hideRing();
-    await setHud('3/5 · Validated Datasets — Contract-compliant Silver records');
+    await setHud(cfg.hud.s3);
     await captureFrames(12, 140);
 
-    // Scene 4: Quarantine Remediation
-    await pulseElement(`document.querySelector('aside nav button[aria-label="Quarantine"]')`);
+    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.quarantine)}]')`);
     await captureFrames(3, 120);
-    await clickSidebarNav(cdp, 'Quarantine');
+    await clickSidebarNav(cdp, cfg.demoNav.quarantine);
     await hideRing();
-    await setHud('4/5 · Quarantine Queue — Isolated anomalies ready for inline replay');
+    await setHud(cfg.hud.s4);
     await captureFrames(12, 140);
 
-    // Scene 5: Operations Dashboard
-    await pulseElement(`document.querySelector('aside nav button[aria-label="Dashboard"]')`);
+    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.dashboard)}]')`);
     await captureFrames(3, 120);
-    await clickSidebarNav(cdp, 'Dashboard');
+    await clickSidebarNav(cdp, cfg.demoNav.dashboard);
     await hideRing();
-    await setHud('5/5 · Operations Dashboard — Live KPIs, execution chart & audit stream');
+    await setHud(cfg.hud.s5);
     await captureFrames(14, 140);
 
-    // Encode HD MP4 (1440x900) and lightweight 2-pass palette GIF (1080px wide)
-    const mp4Path = path.join(DEMO_DIR, 'siftlake-job-demo.mp4');
-    const gifPath = path.join(DEMO_DIR, 'siftlake-job-demo.gif');
+    const mp4Path = path.join(DEMO_DIR, cfg.mp4Name);
+    const gifPath = path.join(DEMO_DIR, cfg.gifName);
     const palettePath = path.join(frameDir, 'palette.png');
 
     execFileSync(
@@ -598,9 +640,20 @@ async function main() {
 
     const mp4Kb = Math.round(fs.statSync(mp4Path).size / 1024);
     const gifKb = Math.round(fs.statSync(gifPath).size / 1024);
-    console.log(`[showcase] Done! Recorded ${frameIdx} frames -> MP4 (${mp4Kb} KB) + GIF (${gifKb} KB).`);
+    console.log(`[showcase:${locale}] Done! Recorded ${frameIdx} frames -> ${cfg.mp4Name} (${mp4Kb} KB) + ${cfg.gifName} (${gifKb} KB).`);
   } finally {
     browser.cleanup();
+  }
+}
+
+async function main() {
+  console.log('[showcase] Seeding realistic operational state...');
+  await seedRealisticState();
+  await fetch(BASE_URL).catch(() => {});
+
+  let port = 9224;
+  for (const locale of TARGET_LOCALES) {
+    await captureLocale(locale, port++);
   }
 }
 

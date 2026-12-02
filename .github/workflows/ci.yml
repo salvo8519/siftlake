@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   lint-and-unit:
@@ -70,12 +71,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      nats:
-        image: nats:2.10-alpine
-        ports:
-          - 4222:4222
-          - 8222:8222
-        options: --entrypoint nats-server
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,6 +78,16 @@ jobs:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - name: Start NATS JetStream Container (-js)
+        run: |
+          docker run -d --name nats-ci -p 4222:4222 -p 8222:8222 nats:2.10-alpine -js
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:8222/varz > /dev/null; then
+              echo "NATS JetStream ready"
+              break
+            fi
+            sleep 1
+          done
       - name: Run Real Container Integration Tests
         env:
           RUN_CONTAINER_TESTS: "1"
@@ -90,6 +95,9 @@ jobs:
           POSTGRES_PORT: "5432"
           NATS_URL: "nats://127.0.0.1:4222"
         run: npm run test:containers
+      - name: Cleanup NATS Container
+        if: always()
+        run: docker rm -f nats-ci || true
 
   playwright-e2e:
     name: Playwright Browser E2E
@@ -102,6 +110,7 @@ jobs:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
 
@@ -130,4 +139,3 @@ jobs:
           python-version: "3.12"
       - run: pip install zensical
       - run: zensical build
-

@@ -1,13 +1,13 @@
 /**
- * SiftLake Code-to-Docs Synchronizer
+ * SiftLake Code-to-Docs Synchronizer (Bilingual EN + IT)
  *
  * Extracts live metadata directly from the TypeScript codebase (OpenAPI 3.1 spec,
  * RBAC permissions, system roles, API key tiers, connectors, parser formats,
  * data-contract unions, and .env.example) and writes deterministic Markdown & JSON
- * into docs/reference/ for the Zensical static documentation site.
+ * into docs/reference/ (EN) and docs/it/reference/ (IT) for the Zensical static site.
  *
  * Usage:
- *   npm run docs:sync           # regenerate all reference files
+ *   npm run docs:sync           # regenerate all EN + IT reference files
  *   npm run docs:sync -- --check  # exit 1 if any generated doc is out of date (for CI)
  */
 
@@ -28,7 +28,8 @@ import { ALL_CONNECTOR_TYPES, ALL_SOURCE_FORMATS } from '../server/tenantStore.t
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const REF_DIR = path.join(ROOT, 'docs', 'reference');
+const REF_DIR_EN = path.join(ROOT, 'docs', 'reference');
+const REF_DIR_IT = path.join(ROOT, 'docs', 'it', 'reference');
 const CHECK_MODE = process.argv.includes('--check');
 
 const GENERATED_BANNER =
@@ -112,20 +113,25 @@ function parseEnvExample(envPath) {
   return sections;
 }
 
-function buildApiEndpointsMarkdown(spec) {
+function buildApiEndpointsMarkdown(spec, locale) {
+  const isIt = locale === 'it';
   const lines = [
-    GENERATED_BANNER + `# REST API v1 Reference`,
+    GENERATED_BANNER + (isIt ? `# Riferimento REST API v1` : `# REST API v1 Reference`),
     '',
-    `- **Platform Version**: \`${APP_VERSION}\``,
-    `- **API Contract Version**: \`${API_VERSION}\``,
-    `- **OpenAPI Spec**: \`GET /api/v1/openapi.json\` (also exported to \`docs/reference/openapi.json\`)`,
-    `- **Interactive Scalar UI**: \`/api/docs\``,
+    `- **${isIt ? 'Versione Piattaforma' : 'Platform Version'}**: \`${APP_VERSION}\``,
+    `- **${isIt ? 'Versione Contratto API' : 'API Contract Version'}**: \`${API_VERSION}\``,
+    `- **${isIt ? 'Specifica OpenAPI' : 'OpenAPI Spec'}**: \`GET /api/v1/openapi.json\` (${isIt ? 'esportata anche in' : 'also exported to'} \`docs/reference/openapi.json\`)`,
+    `- **${isIt ? 'UI Interattiva Scalar' : 'Interactive Scalar UI'}**: \`/api/docs\``,
     '',
-    spec.info.description,
+    isIt
+      ? 'Tutti gli endpoint `/api/v1` restituiscono un envelope JSON uniforme (`data`, `meta`, `error`) con header `X-API-Version` e `X-Request-Id`.'
+      : spec.info.description,
     '',
-    '## Authentication Schemes',
+    isIt ? '## Schemi di Autenticazione' : '## Authentication Schemes',
     '',
-    '| Scheme | Type | Header / Format | Description |',
+    isIt
+      ? '| Schema | Tipo | Header / Formato | Descrizione |'
+      : '| Scheme | Type | Header / Format | Description |',
     '| ------ | ---- | --------------- | ----------- |',
   ];
 
@@ -135,7 +141,15 @@ function buildApiEndpointsMarkdown(spec) {
     lines.push(`| \`${name}\` | \`${cfg.type}\` | ${location} | ${cfg.description ?? ''} |`);
   }
 
-  lines.push('', '## Endpoints', '', '| Method | Path | Tag | Summary | Auth |', '| ------ | ---- | --- | ------- | ---- |');
+  lines.push(
+    '',
+    '## Endpoints',
+    '',
+    isIt
+      ? '| Metodo | Percorso | Tag | Riepilogo | Auth |'
+      : '| Method | Path | Tag | Summary | Auth |',
+    '| ------ | ---- | --- | ------- | ---- |',
+  );
 
   const paths = spec.paths ?? {};
   const methodsOrder = ['get', 'post', 'put', 'patch', 'delete'];
@@ -146,56 +160,70 @@ function buildApiEndpointsMarkdown(spec) {
       const tag = Array.isArray(op.tags) && op.tags.length > 0 ? op.tags.join(', ') : 'General';
       const summary = (op.summary ?? '').replace(/\|/g, '\\|');
       const isPublic = Array.isArray(op.security) && op.security.length === 0;
-      const auth = isPublic ? 'Public' : 'API Key / Bearer';
+      const auth = isPublic ? (isIt ? 'Pubblico' : 'Public') : 'API Key / Bearer';
       lines.push(`| \`${method.toUpperCase()}\` | \`${routePath}\` | ${tag} | ${summary} | ${auth} |`);
     }
   }
 
-  lines.push('', '## Core Schemas', '', '| Schema | Required Fields |', '| ------ | --------------- |');
+  lines.push(
+    '',
+    isIt ? '## Schemi Principali (OpenAPI)' : '## Core Schemas',
+    '',
+    isIt ? '| Schema | Campi Obbligatori |' : '| Schema | Required Fields |',
+    '| ------ | --------------- |',
+  );
   const schemas = spec.components?.schemas ?? {};
   for (const [name, schema] of Object.entries(schemas)) {
-    const req = Array.isArray(schema.required) && schema.required.length > 0
-      ? schema.required.map((f) => `\`${f}\``).join(', ')
-      : '_none_';
+    const req =
+      Array.isArray(schema.required) && schema.required.length > 0
+        ? schema.required.map((f) => `\`${f}\``).join(', ')
+        : isIt
+          ? '_nessuno_'
+          : '_none_';
     lines.push(`| \`${name}\` | ${req} |`);
   }
 
   return lines.join('\n') + '\n';
 }
 
-function buildRbacMatrixMarkdown() {
+function buildRbacMatrixMarkdown(locale) {
+  const isIt = locale === 'it';
   const dbPath = path.join(ROOT, 'server', 'db.ts');
   const platformPath = path.join(ROOT, 'server', 'platform.ts');
   const roles = extractSystemRolesFromDb(dbPath);
   const apiScopes = extractUnionLiterals(platformPath, 'ApiKeyScope');
 
   const lines = [
-    GENERATED_BANNER + '# RBAC Matrix & API Key Tiers',
+    GENERATED_BANNER + (isIt ? '# Matrice RBAC & Tier API Key' : '# RBAC Matrix & API Key Tiers'),
     '',
-    'Generated directly from `server/platform.ts` and system role seeds in `server/db.ts`.',
+    isIt
+      ? 'Generato automaticamente da `server/platform.ts` e dai ruoli di sistema definiti in `server/db.ts`.'
+      : 'Generated directly from `server/platform.ts` and system role seeds in `server/db.ts`.',
     '',
-    '## Built-in System Roles',
+    isIt ? '## Ruoli di Sistema Integrati' : '## Built-in System Roles',
     '',
-    '| Permission | ' + roles.map((r) => `${r.name} (\`${r.code}\`)`).join(' | ') + ' |',
+    `| ${isIt ? 'Permesso' : 'Permission'} | ` + roles.map((r) => `${r.name} (\`${r.code}\`)`).join(' | ') + ' |',
     '| --- | ' + roles.map(() => ':---:').join(' | ') + ' |',
   ];
 
   for (const perm of ALL_PERMISSIONS) {
-    const cells = roles.map((r) => (r.permissions.includes(perm) ? 'Yes' : '—'));
+    const cells = roles.map((r) => (r.permissions.includes(perm) ? (isIt ? 'Sì' : 'Yes') : '—'));
     lines.push(`| \`${perm}\` | ${cells.join(' | ')} |`);
   }
 
   lines.push(
     '',
-    '> Custom roles can be created and edited interactively from **Roles** in the SiftLake Console. Database triggers enforce that system roles cannot be deleted and `platform_admin` always retains `roles:manage` and `users:manage`.',
+    isIt
+      ? '> È possibile creare e modificare ruoli personalizzati in modo interattivo dalla sezione **Ruoli** della Console SiftLake. I trigger di database impediscono l\'eliminazione dei ruoli di sistema e garantiscono che `platform_admin` mantenga sempre `roles:manage` e `users:manage`.'
+      : '> Custom roles can be created and edited interactively from **Roles** in the SiftLake Console. Database triggers enforce that system roles cannot be deleted and `platform_admin` always retains `roles:manage` and `users:manage`.',
     '',
-    '## API Key Scopes',
+    isIt ? '## Scope delle API Key' : '## API Key Scopes',
     '',
     ...apiScopes.map((scope) => `- \`${scope}\``),
     '',
-    '## API Key Rate-Limit Tiers',
+    isIt ? '## Tier di Rate-Limit API Key' : '## API Key Rate-Limit Tiers',
     '',
-    '| Tier | Requests / Minute | Daily Quota |',
+    isIt ? '| Tier | Richieste / Minuto | Quota Giornaliera |' : '| Tier | Requests / Minute | Daily Quota |',
     '| ---- | ----------------: | ----------: |',
   );
 
@@ -207,14 +235,19 @@ function buildRbacMatrixMarkdown() {
 
   lines.push(
     '',
-    `- **Allowed custom rate-limit range**: \`${MIN_API_KEY_RATE_LIMIT}\` to \`${MAX_API_KEY_RATE_LIMIT.toLocaleString('en-US')}\` req/min`,
-    `- **Allowed custom daily quota range**: \`${MIN_API_KEY_DAILY_QUOTA}\` to \`${MAX_API_KEY_DAILY_QUOTA.toLocaleString('en-US')}\` req/day`,
+    isIt
+      ? `- **Intervallo rate-limit personalizzato consentito**: da \`${MIN_API_KEY_RATE_LIMIT}\` a \`${MAX_API_KEY_RATE_LIMIT.toLocaleString('en-US')}\` req/min`
+      : `- **Allowed custom rate-limit range**: \`${MIN_API_KEY_RATE_LIMIT}\` to \`${MAX_API_KEY_RATE_LIMIT.toLocaleString('en-US')}\` req/min`,
+    isIt
+      ? `- **Intervallo quota giornaliera personalizzata consentita**: da \`${MIN_API_KEY_DAILY_QUOTA}\` a \`${MAX_API_KEY_DAILY_QUOTA.toLocaleString('en-US')}\` req/giorno`
+      : `- **Allowed custom daily quota range**: \`${MIN_API_KEY_DAILY_QUOTA}\` to \`${MAX_API_KEY_DAILY_QUOTA.toLocaleString('en-US')}\` req/day`,
   );
 
   return lines.join('\n') + '\n';
 }
 
-function buildConnectorsFormatsMarkdown() {
+function buildConnectorsFormatsMarkdown(locale) {
+  const isIt = locale === 'it';
   const contractsPath = path.join(ROOT, 'server', 'contracts.ts');
   const fieldTypes = extractUnionLiterals(contractsPath, 'SchemaFieldType');
   const driftPolicies = extractUnionLiterals(contractsPath, 'DriftPolicy');
@@ -222,69 +255,98 @@ function buildConnectorsFormatsMarkdown() {
   const transformOps = extractUnionLiterals(contractsPath, 'TransformOp');
   const crossFieldOps = extractUnionLiterals(contractsPath, 'CrossFieldOp');
 
-  const connectorNotes = {
-    sftp: 'SSH File Transfer Protocol (password or PEM/OpenSSH private key)',
-    ftp: 'FTP / FTPS (explicit TLS support)',
-    http_get: 'HTTP/HTTPS GET with conditional ETag / Last-Modified and optional mTLS',
-    s3_bucket: 'S3-compatible object storage (RustFS, MinIO, AWS S3)',
-    sql_query: 'Read-only SQL query connector (PostgreSQL / MySQL) with optional mTLS',
-    local_dir: 'Workspace-contained local directory polling (symlink & path-traversal guarded)',
-    webhook_push: 'Inbound HTTP push via `POST /api/v1/ingest/:sourceId` with optional HMAC-SHA256',
-  };
+  const connectorNotes = isIt
+    ? {
+        sftp: 'SSH File Transfer Protocol (password o chiave privata PEM/OpenSSH)',
+        ftp: 'FTP / FTPS (con supporto TLS esplicito)',
+        http_get: 'HTTP/HTTPS GET con ETag / Last-Modified condizionale e mTLS opzionale',
+        s3_bucket: 'Object storage compatibile S3 (RustFS, MinIO, AWS S3)',
+        sql_query: 'Connettore SQL in sola lettura (PostgreSQL / MySQL) con mTLS opzionale',
+        local_dir: 'Polling su directory locale confinata nel workspace (protezione symlink e path-traversal)',
+        webhook_push: 'Push HTTP in ingresso su `POST /api/v1/ingest/:sourceId` con firma HMAC-SHA256 opzionale',
+      }
+    : {
+        sftp: 'SSH File Transfer Protocol (password or PEM/OpenSSH private key)',
+        ftp: 'FTP / FTPS (explicit TLS support)',
+        http_get: 'HTTP/HTTPS GET with conditional ETag / Last-Modified and optional mTLS',
+        s3_bucket: 'S3-compatible object storage (RustFS, MinIO, AWS S3)',
+        sql_query: 'Read-only SQL query connector (PostgreSQL / MySQL) with optional mTLS',
+        local_dir: 'Workspace-contained local directory polling (symlink & path-traversal guarded)',
+        webhook_push: 'Inbound HTTP push via `POST /api/v1/ingest/:sourceId` with optional HMAC-SHA256',
+      };
 
-  const formatNotes = {
-    csv: 'Auto-delimiter (`,`, `;`, `\\t`, `|`) and RFC-4180 quote handling',
-    xlsx: 'Zero-dependency OOXML spreadsheet parser with sheet selection',
-    json: 'JSON object/array payloads with nested array extraction',
-    jsonl: 'Newline-delimited JSON streaming records',
-    xml: 'Structured XML record extraction',
-    txt: 'Delimited / tabular plain-text feeds',
-    zip: 'Archive unpacking with regex include/exclude filters and Zip-Slip protection',
-    pdf: 'Tabular text extraction from PDF payloads',
-  };
+  const formatNotes = isIt
+    ? {
+        csv: 'Rilevamento automatico delimitatore (`,`, `;`, `\\t`, `|`) e gestione quote RFC-4180',
+        xlsx: 'Parser fogli Excel OOXML zero-dipendenze con selezione foglio',
+        json: 'Payload JSON oggetti/array con estrazione array annidati',
+        jsonl: 'Record JSON delimitati da newline in streaming',
+        xml: 'Estrazione strutturata di record XML',
+        txt: 'Feed di testo tabellari/delimitati',
+        zip: 'Decompressione archivi con filtri regex include/exclude e guardia Zip-Slip',
+        pdf: 'Estrazione tabellare da documenti PDF',
+      }
+    : {
+        csv: 'Auto-delimiter (`,`, `;`, `\\t`, `|`) and RFC-4180 quote handling',
+        xlsx: 'Zero-dependency OOXML spreadsheet parser with sheet selection',
+        json: 'JSON object/array payloads with nested array extraction',
+        jsonl: 'Newline-delimited JSON streaming records',
+        xml: 'Structured XML record extraction',
+        txt: 'Delimited / tabular plain-text feeds',
+        zip: 'Archive unpacking with regex include/exclude filters and Zip-Slip protection',
+        pdf: 'Tabular text extraction from PDF payloads',
+      };
 
-  const driftNotes = {
-    STRICT: 'Rejects any record containing columns not declared in the schema contract.',
-    IGNORE_EXTRA: 'Silently drops undeclared columns while persisting validated contract fields.',
-    FLEX: 'Preserves undeclared columns inside the record `extra` JSON envelope without failing.',
-  };
+  const driftNotes = isIt
+    ? {
+        STRICT: 'Mette in quarantena ogni record contenente colonne non dichiarate nel contratto di schema.',
+        IGNORE_EXTRA: 'Scarta silenziosamente le colonne non dichiarate persistendo solo i campi del contratto.',
+        FLEX: 'Preserva le colonne extra nell\'oggetto JSON `extra` del record senza respingere la riga.',
+      }
+    : {
+        STRICT: 'Rejects any record containing columns not declared in the schema contract.',
+        IGNORE_EXTRA: 'Silently drops undeclared columns while persisting validated contract fields.',
+        FLEX: 'Preserves undeclared columns inside the record `extra` JSON envelope without failing.',
+      };
 
   const lines = [
-    GENERATED_BANNER + '# Connectors, Formats & Data Contracts',
+    GENERATED_BANNER + (isIt ? '# Connettori, Formati & Contratti Dati' : '# Connectors, Formats & Data Contracts'),
     '',
-    'Generated directly from `server/tenantStore.ts`, `server/parsers.ts`, and `server/contracts.ts`.',
+    isIt
+      ? 'Generato automaticamente da `server/tenantStore.ts`, `server/parsers.ts` e `server/contracts.ts`.'
+      : 'Generated directly from `server/tenantStore.ts`, `server/parsers.ts`, and `server/contracts.ts`.',
     '',
-    `## Supported Connectors (${ALL_CONNECTOR_TYPES.length})`,
+    isIt ? `## Connettori Supportati (${ALL_CONNECTOR_TYPES.length})` : `## Supported Connectors (${ALL_CONNECTOR_TYPES.length})`,
     '',
-    '| Connector ID | Description |',
+    isIt ? '| ID Connettore | Descrizione |' : '| Connector ID | Description |',
     '| ------------ | ----------- |',
     ...ALL_CONNECTOR_TYPES.map((c) => `| \`${c}\` | ${connectorNotes[c] ?? ''} |`),
     '',
-    `## Supported Parser Formats (${ALL_SOURCE_FORMATS.length})`,
+    isIt ? `## Formati Parser Supportati (${ALL_SOURCE_FORMATS.length})` : `## Supported Parser Formats (${ALL_SOURCE_FORMATS.length})`,
     '',
-    '| Format ID | Capabilities |',
+    isIt ? '| ID Formato | Capacità |' : '| Format ID | Capabilities |',
     '| --------- | ------------ |',
     ...ALL_SOURCE_FORMATS.map((f) => `| \`${f}\` | ${formatNotes[f] ?? ''} |`),
     '',
-    '## Schema Contract Drift Policies',
+    isIt ? '## Policy di Gestione Drift' : '## Schema Contract Drift Policies',
     '',
-    '| Policy | Behavior |',
+    isIt ? '| Policy | Comportamento |' : '| Policy | Behavior |',
     '| ------ | -------- |',
     ...driftPolicies.map((p) => `| \`${p}\` | ${driftNotes[p] ?? ''} |`),
     '',
-    '## Supported Field Types',
+    isIt ? '## Tipi di Campo Supportati' : '## Supported Field Types',
     '',
     fieldTypes.map((t) => `\`${t}\``).join(' · '),
     '',
-    '## Column Mapping Transforms',
+    isIt ? '## Trasformazioni di Mapping Colonne' : '## Column Mapping Transforms',
     '',
     transformOps.map((t) => `\`${t}\``).join(' · '),
     '',
-    '## Duplicate Handling Strategies',
+    isIt ? '## Strategie Gestione Duplicati' : '## Duplicate Handling Strategies',
     '',
     dupStrategies.map((d) => `\`${d}\``).join(' · '),
     '',
-    '## Cross-Field Validation Operators',
+    isIt ? '## Operatori Regole Cross-Field' : '## Cross-Field Validation Operators',
     '',
     crossFieldOps.map((op) => `\`${op}\``).join(' · '),
   ];
@@ -292,21 +354,30 @@ function buildConnectorsFormatsMarkdown() {
   return lines.join('\n') + '\n';
 }
 
-function buildEnvironmentMarkdown() {
+function buildEnvironmentMarkdown(locale) {
+  const isIt = locale === 'it';
   const envPath = path.join(ROOT, '.env.example');
   const sections = parseEnvExample(envPath);
 
   const lines = [
-    GENERATED_BANNER + '# Environment Variables',
+    GENERATED_BANNER + (isIt ? '# Variabili d\'Ambiente' : '# Environment Variables'),
     '',
-    'Generated directly from `.env.example`. Copy `.env.example` to `.env` before starting SiftLake.',
+    isIt
+      ? 'Generato automaticamente da `.env.example`. Copia `.env.example` in `.env` prima di avviare SiftLake.'
+      : 'Generated directly from `.env.example`. Copy `.env.example` to `.env` before starting SiftLake.',
     '',
   ];
 
   for (const section of sections) {
-    lines.push(`## ${section.title}`, '', '| Variable | Default / Example | Notes |', '| -------- | ----------------- | ----- |');
+    lines.push(
+      `## ${section.title}`,
+      '',
+      isIt ? '| Variabile | Default / Esempio | Note |' : '| Variable | Default / Example | Notes |',
+      '| -------- | ----------------- | ----- |',
+    );
     for (const v of section.vars) {
-      lines.push(`| \`${v.key}\` | ${v.defaultValue} | ${v.note.replace(/\|/g, '\\|')} |`);
+      const defVal = isIt && v.defaultValue === '_(empty)_' ? '_(vuoto)_' : v.defaultValue;
+      lines.push(`| \`${v.key}\` | ${defVal} | ${v.note.replace(/\|/g, '\\|')} |`);
     }
     lines.push('');
   }
@@ -330,24 +401,41 @@ function syncFile(filePath, content) {
 const openApiSpec = buildOpenApiSpec();
 const targets = [
   {
-    file: path.join(REF_DIR, 'openapi.json'),
+    file: path.join(REF_DIR_EN, 'openapi.json'),
     content: JSON.stringify(openApiSpec, null, 2) + '\n',
   },
   {
-    file: path.join(REF_DIR, 'api-endpoints.md'),
-    content: buildApiEndpointsMarkdown(openApiSpec),
+    file: path.join(REF_DIR_EN, 'api-endpoints.md'),
+    content: buildApiEndpointsMarkdown(openApiSpec, 'en'),
   },
   {
-    file: path.join(REF_DIR, 'rbac-matrix.md'),
-    content: buildRbacMatrixMarkdown(),
+    file: path.join(REF_DIR_EN, 'rbac-matrix.md'),
+    content: buildRbacMatrixMarkdown('en'),
   },
   {
-    file: path.join(REF_DIR, 'connectors-formats.md'),
-    content: buildConnectorsFormatsMarkdown(),
+    file: path.join(REF_DIR_EN, 'connectors-formats.md'),
+    content: buildConnectorsFormatsMarkdown('en'),
   },
   {
-    file: path.join(REF_DIR, 'environment.md'),
-    content: buildEnvironmentMarkdown(),
+    file: path.join(REF_DIR_EN, 'environment.md'),
+    content: buildEnvironmentMarkdown('en'),
+  },
+  // Bilingual Italian Reference (auto-synced & CI-enforced)
+  {
+    file: path.join(REF_DIR_IT, 'api-endpoints.md'),
+    content: buildApiEndpointsMarkdown(openApiSpec, 'it'),
+  },
+  {
+    file: path.join(REF_DIR_IT, 'rbac-matrix.md'),
+    content: buildRbacMatrixMarkdown('it'),
+  },
+  {
+    file: path.join(REF_DIR_IT, 'connectors-formats.md'),
+    content: buildConnectorsFormatsMarkdown('it'),
+  },
+  {
+    file: path.join(REF_DIR_IT, 'environment.md'),
+    content: buildEnvironmentMarkdown('it'),
   },
 ];
 
@@ -365,9 +453,9 @@ if (CHECK_MODE) {
     console.error('Run `npm run docs:sync` and commit the updated files.');
     process.exit(1);
   }
-  console.log('[docs:sync --check] All generated reference docs are up to date.');
+  console.log('[docs:sync --check] All generated EN + IT reference docs are up to date.');
 } else {
   console.log(
-    `[docs:sync] Synced ${targets.length} reference files for SiftLake v${APP_VERSION} (API ${API_VERSION}). Changed: ${changed.length}.`,
+    `[docs:sync] Synced ${targets.length} bilingual EN + IT reference files for SiftLake v${APP_VERSION} (API ${API_VERSION}). Changed: ${changed.length}.`,
   );
 }

@@ -1,5 +1,7 @@
 # SiftLake
 
+> **English** · [Italiano](it/index.md)
+
 **SiftLake** is a config-driven, schema-agnostic data ingestion, contract validation, and operational governance platform. Upstream feeds from any protocol or file format are **sifted** through deterministic Data Contracts, idempotency gates, and Quarantine workflows before landing in validated datasets exposed via a versioned REST API (`/api/v1`).
 
 ![SiftLake Operations Dashboard](assets/screenshots/00-dashboard-hero.png)

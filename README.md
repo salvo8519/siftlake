@@ -15,6 +15,10 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" />
 </p>
 
+<p align="center">
+  <strong>English</strong> &nbsp;·&nbsp; <a href="README.it.md">Italiano</a> &nbsp;·&nbsp; <a href="https://salvo8519.github.io/siftlake/">Documentation Portal</a>
+</p>
+
 **SiftLake** is a config-driven, schema-agnostic **data ingestion, contract validation, and operational governance platform**. Upstream feeds from any protocol or file format are **sifted** through deterministic Data Contracts, idempotency gates, and Quarantine workflows before landing in validated datasets exposed via a versioned REST API (`/api/v1`).
 
 > **Core architectural thesis**: Ingestion pipelines fail in production not because parsing a CSV is hard, but because of **silent schema drift**, **partial batch corruption**, **duplicate deliveries**, **untracked credentials**, and **tight coupling between ingestion code and business tables**. SiftLake eliminates those failure modes with a single declarative control plane and zero hardcoded domain models.
