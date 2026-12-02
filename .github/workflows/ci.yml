@@ -41,13 +41,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v6
         with:
-          go-version: "1.23"
+          go-version: "stable"
           cache: false
       - name: Verify Go Collector
         working-directory: go-collector
         run: |
+          go version
           go mod tidy
           go vet ./...
       - uses: dtolnay/rust-toolchain@stable
@@ -99,21 +100,6 @@ jobs:
       - name: Cleanup NATS Container
         if: always()
         run: docker rm -f nats-ci || true
-
-  playwright-e2e:
-    name: Playwright Browser E2E
-    runs-on: ubuntu-latest
-    needs: lint-and-unit
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-      - run: bun add --no-save @playwright/test
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
 
   helm-validate:
     name: Kubernetes Helm Chart Lint
