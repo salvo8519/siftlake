@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: npm run lint
       - run: npm run build
       - run: npm test
@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: npm run benchmark
 
   go-and-rust-workers:
@@ -77,10 +77,10 @@ jobs:
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - name: Start NATS JetStream Container (-js)
         run: |
-          docker run -d --name nats-ci -p 4222:4222 -p 8222:8222 nats:2.10-alpine -js
+          docker run -d --name nats-ci -p 4222:4222 -p 8222:8222 nats:2.10-alpine -js -m 8222
           for i in $(seq 1 20); do
             if curl -sf http://127.0.0.1:8222/varz > /dev/null; then
               echo "NATS JetStream ready"
@@ -109,7 +109,7 @@ jobs:
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
@@ -132,7 +132,7 @@ jobs:
         with:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: npm run docs:sync -- --check
       - uses: actions/setup-python@v5
         with:

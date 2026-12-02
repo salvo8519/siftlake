@@ -248,6 +248,8 @@ mod tests {
                 "quote_date".to_string(),
             ],
             column_mapping: mapping,
+            drift_policy: None,
+            quality_gate: None,
             rules: vec![
                 FieldRule {
                     field: "asset_code".to_string(),

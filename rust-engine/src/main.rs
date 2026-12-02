@@ -421,6 +421,8 @@ mod tests {
                     "quote_date".into(),
                 ],
                 column_mapping: mapping,
+                drift_policy: None,
+                quality_gate: None,
                 rules: vec![
                     FieldRule { field: "asset_code".into(), field_type: FieldType::String, min_len: Some(1), max_len: None, gt: None, gte: None, lt: None, lte: None, format: None },
                     FieldRule { field: "municipality_code".into(), field_type: FieldType::String, min_len: Some(1), max_len: None, gt: None, gte: None, lt: None, lte: None, format: None },

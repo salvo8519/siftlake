@@ -47,8 +47,8 @@ test.describe('SiftLake v4 — End-to-End Console Flows', () => {
     await page.getByRole('button', { name: /Ruota chiave master|Rotate Master Key/i }).click();
     await expect(page.getByText(/v2|ruotat|rotated/i).first()).toBeVisible({ timeout: 10000 });
 
-    await page.getByRole('button', { name: /Backup & Ripristino|Backup & Restore/i }).click();
-    await page.getByRole('button', { name: /Crea Backup Cifrato|Create Encrypted Backup|Esegui Backup Cifrato|Run Encrypted Backup/i }).click();
+    await page.getByRole('button', { name: /Backup & Ripristino|Backups & Restore/i }).click();
+    await page.getByRole('button', { name: /Crea Backup Cifrato|Create Encrypted Backup|Esegui backup cifrato|Run Encrypted Backup/i }).click();
     await expect(page.getByText(/UDCBK2|backup|Backup/i).first()).toBeVisible({ timeout: 10000 });
   });
 });
