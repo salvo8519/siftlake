@@ -9,6 +9,7 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  LogOut,
   Menu,
   Search,
   Settings,
@@ -68,7 +69,7 @@ const NAV_CONFIG: NavEntry[] = [
 ];
 
 function AuthenticatedConsole() {
-  const { workspace, hasPermission, authFetch } = useAuth();
+  const { workspace, hasPermission, authFetch, logout } = useAuth();
   const { locale, t } = useI18n();
   const { pushToast } = useToast();
   const { eventTick } = useEventStream();
@@ -216,6 +217,16 @@ function AuthenticatedConsole() {
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#dde3ec] bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-[#293545] dark:bg-[#1e2733] dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-[#253040] dark:hover:text-slate-100"
             >
               <Settings className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void logout()}
+              title={locale === 'it' ? 'Esci' : 'Sign out'}
+              aria-label={locale === 'it' ? 'Esci dalla sessione' : 'Sign out'}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#dde3ec] bg-white text-slate-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-[#293545] dark:bg-[#1e2733] dark:text-slate-300 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+            >
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </header>
