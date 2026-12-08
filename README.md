@@ -28,7 +28,7 @@
 ## Core Platform Console
 
 <p align="center">
-  <img src="docs/assets/screenshots/00-dashboard-hero.png" alt="SiftLake Operations Dashboard — real-time source health, execution trends, quarantine metrics, and audit stream" width="100%" />
+  <img src="docs/assets/showcase.png" alt="SiftLake Operations Dashboard — real-time source health, execution trends, quarantine metrics, and audit stream" width="100%" />
 </p>
 
 ---
