@@ -5,6 +5,9 @@
  * WebSocket + fetch — zero extra npm packages) and FFmpeg to capture:
  *   - 13 Retina Dark-Mode screenshots in English (docs/assets/screenshots/)
  *   - 13 Retina Dark-Mode screenshots in Italian (docs/assets/screenshots/it/)
+ *   - The portfolio showcase image docs/assets/showcase.png (English dashboard,
+ *     PNG 1920 x 1200, under 1 MB). Its path is a public contract: see the
+ *     "Showcase image" section of AGENTS.md before changing it.
  *   - Live end-to-end Job Execution simulation in EN and IT:
  *       docs/assets/demo/siftlake-job-demo.{mp4,gif}
  *       docs/assets/demo/siftlake-job-demo-it.{mp4,gif}
@@ -31,6 +34,14 @@ const FFMPEG_BIN = process.env.FFMPEG_BIN || 'ffmpeg';
 
 const DEMO_DIR = path.join(ROOT, 'docs', 'assets', 'demo');
 
+// Fixed public path read by the profile README and the portfolio site.
+const SHOWCASE = {
+  path: path.join(ROOT, 'docs', 'assets', 'showcase.png'),
+  width: 1920,
+  height: 1200,
+  maxBytes: 1024 * 1024,
+};
+
 const langArg = process.argv.find((a) => a.startsWith('--lang='))?.split('=')[1] || 'all';
 const TARGET_LOCALES = langArg === 'en' ? ['en'] : langArg === 'it' ? ['it'] : ['en', 'it'];
 
@@ -41,11 +52,10 @@ const LOCALE_CONFIG = {
     gifName: 'siftlake-job-demo.gif',
     verifySourceLabel: 'Sources',
     switchBtnRegex: '^\\s*English\\s*$',
-    kmsTabRegex: 'Keys\\s*&\\s*KMS',
     verifyChainRegex: 'Verify Hash Chain',
     runBtnRegex: 'run',
     sections: [
-      { nav: 'Dashboard', file: '00-dashboard-hero.png' },
+      { nav: 'Dashboard', file: '00-dashboard-hero.png', showcase: true },
       { nav: 'Sources', file: '01-sources.png' },
       { nav: 'Jobs', file: '02-jobs.png' },
       { nav: 'Scheduler', file: '03-scheduler.png' },
@@ -56,7 +66,7 @@ const LOCALE_CONFIG = {
       { nav: 'Connections', file: '08-connections.png' },
       { nav: 'API', file: '09-api-management.png' },
       { nav: 'Roles', file: '10-rbac-matrix.png' },
-      { nav: 'Security', file: '11-enterprise-security.png' },
+      { nav: 'Keys & KMS', file: '11-enterprise-security.png' },
       { nav: 'Audit Log', file: '12-audit-log.png' },
     ],
     demoNav: {
@@ -82,7 +92,6 @@ const LOCALE_CONFIG = {
     gifName: 'siftlake-job-demo-it.gif',
     verifySourceLabel: 'Sorgenti',
     switchBtnRegex: '^\\s*Italiano\\s*$',
-    kmsTabRegex: 'Chiavi\\s*&\\s*KMS',
     verifyChainRegex: 'Verifica Catena Hash',
     runBtnRegex: 'esegui|run',
     sections: [
@@ -97,7 +106,7 @@ const LOCALE_CONFIG = {
       { nav: 'Connessioni', file: '08-connections.png' },
       { nav: 'API', file: '09-api-management.png' },
       { nav: 'Ruoli', file: '10-rbac-matrix.png' },
-      { nav: 'Sicurezza', file: '11-enterprise-security.png' },
+      { nav: 'Chiavi & KMS', file: '11-enterprise-security.png' },
       { nav: 'Audit Log', file: '12-audit-log.png' },
     ],
     demoNav: {
@@ -383,6 +392,40 @@ async function waitForConsoleReady(cdp, cfg) {
   throw new Error('Timed out waiting for authenticated SiftLake Console.');
 }
 
+/**
+ * Derives docs/assets/showcase.png from a 16:10 Retina screenshot by scaling it
+ * to the fixed showcase size, overwriting the same file on every capture.
+ * Fails the capture when the result breaks the size rule, so a stale or
+ * oversized image never ships silently.
+ */
+function writeShowcase(sourcePng) {
+  execFileSync(
+    FFMPEG_BIN,
+    [
+      '-y',
+      '-loglevel',
+      'error',
+      '-i',
+      sourcePng,
+      '-vf',
+      `scale=${SHOWCASE.width}:${SHOWCASE.height}:flags=lanczos`,
+      '-frames:v',
+      '1',
+      '-compression_level',
+      '100',
+      SHOWCASE.path,
+    ],
+    { stdio: 'pipe' },
+  );
+  const bytes = fs.statSync(SHOWCASE.path).size;
+  if (bytes > SHOWCASE.maxBytes) {
+    throw new Error(
+      `${path.relative(ROOT, SHOWCASE.path)} is ${Math.round(bytes / 1024)} KB, over the ${SHOWCASE.maxBytes / 1024} KB limit.`,
+    );
+  }
+  console.log(`[showcase] Wrote ${path.relative(ROOT, SHOWCASE.path)} (${Math.round(bytes / 1024)} KB)`);
+}
+
 async function captureLocale(locale, port) {
   const cfg = LOCALE_CONFIG[locale];
   fs.mkdirSync(cfg.shotsDir, { recursive: true });
@@ -429,14 +472,6 @@ async function captureLocale(locale, port) {
 
     for (const s of cfg.sections) {
       await clickSidebarNav(cdp, s.nav);
-      if (s.file === '11-enterprise-security.png') {
-        await cdp.eval(`(() => {
-          const re = new RegExp(${JSON.stringify(cfg.kmsTabRegex)}, 'i');
-          const btn = Array.from(document.querySelectorAll('main button')).find((b) => re.test(b.textContent || ''));
-          if (btn) btn.click();
-        })()`);
-        await sleep(350);
-      }
       if (s.file === '12-audit-log.png') {
         await cdp.eval(`(() => {
           const re = new RegExp(${JSON.stringify(cfg.verifyChainRegex)}, 'i');
@@ -446,8 +481,10 @@ async function captureLocale(locale, port) {
         await sleep(500);
       }
       await sleep(450);
-      await cdp.screenshotPng(path.join(cfg.shotsDir, s.file));
+      const shotPath = path.join(cfg.shotsDir, s.file);
+      await cdp.screenshotPng(shotPath);
       console.log(`[showcase:${locale}] Captured ${s.file}`);
+      if (s.showcase) writeShowcase(shotPath);
     }
 
     // Part 2: Live Job Execution Simulation (HD MP4 + Autoplay GIF)

@@ -28,7 +28,7 @@
 ## Console Operativa Principale
 
 <p align="center">
-  <img src="docs/assets/screenshots/it/00-dashboard-hero.png" alt="SiftLake Dashboard Operativa — stato sorgenti in tempo reale, andamento esecuzioni, metriche quarantena e flusso audit" width="100%" />
+  <img src="docs/assets/showcase.png" alt="SiftLake Dashboard Operativa — stato sorgenti in tempo reale, andamento esecuzioni, metriche quarantena e flusso audit" width="100%" />
 </p>
 
 ---
