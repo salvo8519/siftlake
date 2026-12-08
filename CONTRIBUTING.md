@@ -2,6 +2,8 @@
 
 Thank you for your interest in contributing to **SiftLake**!
 
+Coding agents (Claude Code, Codex, Copilot and others) follow [AGENTS.md](AGENTS.md), which holds the verified commands and the project's hard rules.
+
 ## Development Workflow
 
 1. Fork the repository and create a feature branch from `main`:
