@@ -7,6 +7,7 @@ export type ServerEventType =
   | 'source:changed'
   | 'quarantine:changed'
   | 'scheduler:updated'
+  | 'scheduler:skipped'
   | 'audit:recorded'
   | 'webhook:delivered'
   | 'worker_queue_updated';

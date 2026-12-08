@@ -1,3 +1,4 @@
+import { calendarManager, evaluateSchedule, type JobScheduleConfig, matchesJobScheduleAt } from './calendars.js';
 import { DEFAULT_WORKSPACE_ID, getConsoleDb } from './db.js';
 import { eventBus } from './eventBus.js';
 import type { CollectorSourceRecord, DemoExecution } from './tenantStore.js';
@@ -130,13 +131,27 @@ export class CollectorCronScheduler {
   private running = false;
   private getSourcesFn: (tenantId: string) => CollectorSourceRecord[];
   private runSourceFn: (tenantId: string, sourceId: string, triggeredBy: string) => Promise<DemoExecution>;
-  private getJobsFn?: (tenantId: string) => Array<{ id: string; name: string; sourceId: string; cronExpression: string; enabled: boolean }>;
+  private getJobsFn?: (tenantId: string) => Array<{
+    id: string;
+    name: string;
+    sourceId: string;
+    cronExpression: string;
+    scheduleConfig?: JobScheduleConfig;
+    enabled: boolean;
+  }>;
   private runJobFn?: (tenantId: string, jobId: string, triggeredBy: string) => Promise<unknown>;
 
   constructor(
     getSourcesFn: (tenantId: string) => CollectorSourceRecord[],
     runSourceFn: (tenantId: string, sourceId: string, triggeredBy: string) => Promise<DemoExecution>,
-    getJobsFn?: (tenantId: string) => Array<{ id: string; name: string; sourceId: string; cronExpression: string; enabled: boolean }>,
+    getJobsFn?: (tenantId: string) => Array<{
+      id: string;
+      name: string;
+      sourceId: string;
+      cronExpression: string;
+      scheduleConfig?: JobScheduleConfig;
+      enabled: boolean;
+    }>,
     runJobFn?: (tenantId: string, jobId: string, triggeredBy: string) => Promise<unknown>,
   ) {
     this.getSourcesFn = getSourcesFn;
@@ -221,14 +236,23 @@ export class CollectorCronScheduler {
       };
     });
 
+    const allCalendars = calendarManager.listCalendars(tenantId);
+    const calMap = new Map(allCalendars.map((c) => [c.id, c]));
+
     const jobUpcoming = jobs
       .filter((j) => j.enabled && Boolean(parseCronExpression(j.cronExpression)))
-      .map((j) => ({
-        sourceId: j.sourceId,
-        sourceName: j.name,
-        schedule: j.cronExpression,
-        nextRunAt: computeNextRunAt(j.cronExpression, now),
-      }))
+      .map((j) => {
+        const linked = (j.scheduleConfig?.calendarIds ?? [])
+          .map((id) => calMap.get(id))
+          .filter((c): c is NonNullable<typeof c> => Boolean(c));
+        const evalRes = evaluateSchedule(j.cronExpression, j.scheduleConfig, linked, { fromDate: now, count: 1 });
+        return {
+          sourceId: j.sourceId,
+          sourceName: j.name,
+          schedule: j.cronExpression,
+          nextRunAt: evalRes.nextRunAt,
+        };
+      })
       .filter((j): j is typeof j & { nextRunAt: string } => Boolean(j.nextRunAt));
 
     const sourceUpcoming = schedules
@@ -273,14 +297,30 @@ export class CollectorCronScheduler {
     try {
       const db = getConsoleDb();
 
-      // 1. Evaluate dedicated collector_jobs first
+      // 1. Evaluate dedicated collector_jobs first (timezone + calendars + exceptions aware)
       if (this.getJobsFn && this.runJobFn) {
+        const calMap = new Map(calendarManager.listCalendars(tenantId).map((c) => [c.id, c]));
         const jobs = this.getJobsFn(tenantId).filter((j) => j.enabled);
         for (const job of jobs) {
           coveredSourceIds.add(job.sourceId);
-          if (matchesCron(job.cronExpression, now)) {
+          const linked = (job.scheduleConfig?.calendarIds ?? [])
+            .map((id) => calMap.get(id))
+            .filter((c): c is NonNullable<typeof c> => Boolean(c));
+          const verdict = matchesJobScheduleAt(job.cronExpression, job.scheduleConfig, linked, now);
+          if (verdict.blocked) {
+            eventBus.publish(tenantId, 'scheduler:skipped', {
+              jobId: job.id,
+              jobName: job.name,
+              reason: verdict.blockReason ?? 'Excluded by operational calendar',
+              calendarName: verdict.calendarName ?? null,
+              at: now.toISOString(),
+            });
+            continue;
+          }
+          if (verdict.shouldRun) {
             try {
-              await this.runJobFn(tenantId, job.id, 'cron-scheduler');
+              const triggerLabel = verdict.triggerSource === 'extra_exception' ? 'cron-scheduler-exception' : 'cron-scheduler';
+              await this.runJobFn(tenantId, job.id, triggerLabel);
               triggered.push(job.id);
             } catch {
               // Logged by job/pipeline runner

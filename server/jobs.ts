@@ -11,7 +11,16 @@ import {
   ParserOptions,
   UniversalFormat,
 } from './parsers.js';
-import { computeNextRunAt, parseCronExpression } from './scheduler.js';
+import {
+  calendarManager,
+  cronToVisualConfig,
+  evaluateSchedule,
+  type JobScheduleConfig,
+  sanitizeScheduleConfig,
+  type ScheduleCalendarRecord,
+  type SchedulePreviewRun,
+} from './calendars.js';
+import { parseCronExpression } from './scheduler.js';
 import type { VirtualFile } from './tenantStore.js';
 import type { RemoteFileDescriptor, RemoteFileOrigin } from './adapters/types.js';
 
@@ -24,6 +33,9 @@ export interface CollectorJobRecord {
   description: string;
   sourceId: string;
   cronExpression: string;
+  scheduleConfig: JobScheduleConfig;
+  scheduleSummaryIt: string;
+  scheduleSummaryEn: string;
   mode: JobExtractionMode;
   basePath: string;
   recursive: boolean;
@@ -38,6 +50,8 @@ export interface CollectorJobRecord {
   lastStatus: string | null;
   lastMatchedCount: number;
   nextRunAt: string | null;
+  upcomingRuns: SchedulePreviewRun[];
+  skippedRunsCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -66,7 +80,7 @@ export interface JobMatchPreviewResult {
   matches: JobMatchCandidate[];
 }
 
-function mapJobRow(row: Record<string, unknown>): CollectorJobRecord {
+function mapJobRow(row: Record<string, unknown>, calendarMap?: Map<string, ScheduleCalendarRecord>): CollectorJobRecord {
   const cronExpression = String(row.cron_expression ?? '0 */6 * * *');
   const enabled = Number(row.enabled ?? 1) === 1;
   let fileFormats: UniversalFormat[] = ['csv'];
@@ -86,6 +100,28 @@ function mapJobRow(row: Record<string, unknown>): CollectorJobRecord {
     parserOptions = {};
   }
 
+  let scheduleConfig: JobScheduleConfig;
+  if (row.schedule_config_json) {
+    try {
+      const parsedCfg = JSON.parse(String(row.schedule_config_json)) as Partial<JobScheduleConfig>;
+      scheduleConfig = sanitizeScheduleConfig(parsedCfg, cronExpression).scheduleConfig;
+    } catch {
+      scheduleConfig = cronToVisualConfig(cronExpression).config;
+    }
+  } else {
+    scheduleConfig = cronToVisualConfig(cronExpression).config;
+  }
+
+  const linkedCalendars: ScheduleCalendarRecord[] = [];
+  if (calendarMap) {
+    for (const cid of scheduleConfig.calendarIds) {
+      const cal = calendarMap.get(cid);
+      if (cal) linkedCalendars.push(cal);
+    }
+  }
+
+  const evaluation = evaluateSchedule(cronExpression, scheduleConfig, linkedCalendars, { count: 5 });
+
   return {
     id: String(row.id),
     tenantId: String(row.tenant_id),
@@ -93,6 +129,9 @@ function mapJobRow(row: Record<string, unknown>): CollectorJobRecord {
     description: String(row.description ?? ''),
     sourceId: String(row.source_id),
     cronExpression,
+    scheduleConfig,
+    scheduleSummaryIt: evaluation.summaryIt,
+    scheduleSummaryEn: evaluation.summaryEn,
     mode: (['latest', 'incremental', 'aggregate'].includes(String(row.mode))
       ? String(row.mode)
       : 'latest') as JobExtractionMode,
@@ -108,7 +147,9 @@ function mapJobRow(row: Record<string, unknown>): CollectorJobRecord {
     lastRunAt: row.last_run_at ? String(row.last_run_at) : null,
     lastStatus: row.last_status ? String(row.last_status) : null,
     lastMatchedCount: Number(row.last_matched_count ?? 0),
-    nextRunAt: enabled ? computeNextRunAt(cronExpression) : null,
+    nextRunAt: enabled ? evaluation.nextRunAt : null,
+    upcomingRuns: enabled ? evaluation.upcomingRuns : [],
+    skippedRunsCount: enabled ? evaluation.skippedRuns.length : 0,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -260,13 +301,22 @@ class CollectorJobManager {
     }
   }
 
+  private buildCalendarMap(tenantId: string): Map<string, ScheduleCalendarRecord> {
+    const map = new Map<string, ScheduleCalendarRecord>();
+    for (const cal of calendarManager.listCalendars(tenantId)) {
+      map.set(cal.id, cal);
+    }
+    return map;
+  }
+
   public listJobs(tenantId: string): CollectorJobRecord[] {
     this.ensureDefaultJobs(tenantId);
+    const calMap = this.buildCalendarMap(tenantId);
     const db = getConsoleDb();
     const rows = db
       .prepare('SELECT * FROM collector_jobs WHERE tenant_id = ? ORDER BY created_at ASC')
       .all(tenantId) as Array<Record<string, unknown>>;
-    return rows.map(mapJobRow);
+    return rows.map((r) => mapJobRow(r, calMap));
   }
 
   public getJob(tenantId: string, id: string): CollectorJobRecord | null {
@@ -275,7 +325,8 @@ class CollectorJobManager {
     const row = db
       .prepare('SELECT * FROM collector_jobs WHERE tenant_id = ? AND id = ?')
       .get(tenantId, id) as Record<string, unknown> | undefined;
-    return row ? mapJobRow(row) : null;
+    if (!row) return null;
+    return mapJobRow(row, this.buildCalendarMap(tenantId));
   }
 
   public createJob(
@@ -285,6 +336,7 @@ class CollectorJobManager {
       description?: string;
       sourceId: string;
       cronExpression: string;
+      scheduleConfig?: Partial<JobScheduleConfig>;
       mode: JobExtractionMode;
       basePath?: string;
       recursive?: boolean;
@@ -300,8 +352,13 @@ class CollectorJobManager {
     const name = input.name.trim();
     if (!name) throw new Error('Job name is required.');
     if (!input.sourceId.trim()) throw new Error('Target source is required.');
-    if (!parseCronExpression(input.cronExpression)) {
-      throw new Error(`Invalid 5-field cron expression: '${input.cronExpression}'`);
+
+    const { cronExpression: resolvedCron, scheduleConfig } = sanitizeScheduleConfig(
+      input.scheduleConfig,
+      input.cronExpression,
+    );
+    if (!parseCronExpression(resolvedCron)) {
+      throw new Error(`Invalid 5-field cron expression: '${resolvedCron}'`);
     }
     const incCheck = compileSafeRegex(input.includeRegex);
     if (!incCheck.ok) throw new Error(`Include regex invalid: ${incCheck.error}`);
@@ -317,19 +374,20 @@ class CollectorJobManager {
 
     db.prepare(
       `INSERT INTO collector_jobs (
-        id, tenant_id, name, description, source_id, cron_expression, mode, base_path,
+        id, tenant_id, name, description, source_id, cron_expression, schedule_config_json, mode, base_path,
         recursive, include_regex, exclude_regex, file_formats_json, parser_options_json,
         retry_max, timeout_seconds, enabled, last_run_at, last_status, last_matched_count,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?)`,
     ).run(
       id,
       tenantId,
       name,
       (input.description ?? '').trim(),
       input.sourceId.trim(),
-      input.cronExpression.trim(),
-      input.mode,
+      resolvedCron,
+      JSON.stringify(scheduleConfig),
+      input.mode ?? 'incremental',
       (input.basePath ?? '/').trim() || '/',
       input.recursive === false ? 0 : 1,
       (input.includeRegex ?? '').trim(),
@@ -354,6 +412,7 @@ class CollectorJobManager {
       description: string;
       sourceId: string;
       cronExpression: string;
+      scheduleConfig: Partial<JobScheduleConfig>;
       mode: JobExtractionMode;
       basePath: string;
       recursive: boolean;
@@ -369,7 +428,22 @@ class CollectorJobManager {
     const current = this.getJob(tenantId, id);
     if (!current) return null;
 
-    const nextCron = patch.cronExpression !== undefined ? patch.cronExpression.trim() : current.cronExpression;
+    const rawCron = patch.cronExpression !== undefined ? patch.cronExpression.trim() : current.cronExpression;
+    let nextCron = rawCron;
+    let nextScheduleConfig = current.scheduleConfig;
+
+    if (patch.scheduleConfig !== undefined) {
+      const sanitized = sanitizeScheduleConfig(
+        { ...current.scheduleConfig, ...patch.scheduleConfig },
+        rawCron,
+      );
+      nextCron = sanitized.cronExpression;
+      nextScheduleConfig = sanitized.scheduleConfig;
+    } else if (patch.cronExpression !== undefined) {
+      const reparsed = cronToVisualConfig(rawCron, current.scheduleConfig);
+      nextScheduleConfig = reparsed.config;
+    }
+
     if (!parseCronExpression(nextCron)) {
       throw new Error(`Invalid 5-field cron expression: '${nextCron}'`);
     }
@@ -390,7 +464,7 @@ class CollectorJobManager {
     const db = getConsoleDb();
     db.prepare(
       `UPDATE collector_jobs
-       SET name = ?, description = ?, source_id = ?, cron_expression = ?, mode = ?, base_path = ?,
+       SET name = ?, description = ?, source_id = ?, cron_expression = ?, schedule_config_json = ?, mode = ?, base_path = ?,
            recursive = ?, include_regex = ?, exclude_regex = ?, file_formats_json = ?,
            parser_options_json = ?, retry_max = ?, timeout_seconds = ?, enabled = ?, updated_at = ?
        WHERE tenant_id = ? AND id = ?`,
@@ -399,6 +473,7 @@ class CollectorJobManager {
       patch.description !== undefined ? patch.description.trim() : current.description,
       patch.sourceId !== undefined ? patch.sourceId.trim() : current.sourceId,
       nextCron,
+      JSON.stringify(nextScheduleConfig),
       patch.mode ?? current.mode,
       patch.basePath !== undefined ? patch.basePath.trim() || '/' : current.basePath,
       (patch.recursive ?? current.recursive) ? 1 : 0,

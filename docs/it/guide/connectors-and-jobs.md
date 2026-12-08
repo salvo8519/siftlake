@@ -45,12 +45,15 @@ I payload vengono convertiti in record normalizzati su `csv`, `xlsx`, `json`, `j
 - **Archivi (`zip`)**: supporta filtri `includeRegex` / `excludeRegex` (protetti da guardia ReDoS) e blocca attacchi Zip-Slip.
 - **Modalità di Raccolta**: configura policy `INCREMENTAL` (deduplicata via SHA-256), `AGGREGATE` (scansione multi-file) o `LATEST` per ciascun job.
 
-## Scheduler Cron & Monitor Esecuzioni
+## Builder Visuale di Schedulazione, Calendari Operativi & Monitor Esecuzioni
 
-- **Scheduler Cron**: definisci espressioni cron standard a 5 campi e controlla le prossime esecuzioni live nella sezione **Scheduler**.
+- **Builder Visuale (`Visuale | Cron avanzato`)**: disponibile sia in **Job di Estrazione** sia in **Scheduler**. Configura la frequenza senza scrivere cron a mano (ogni N minuti/ore, giornaliero, settimanale con selettore giorni, mensile) con fuso orario esplicito (`Europe/Rome`, `UTC`, ecc.), oppure passa a **Cron avanzato** per espressioni a 5 campi personalizzate.
+- **Calendari Operativi Riutilizzabili**: crea e gestisci calendari condivisi per festività aziendali, finestre di manutenzione o giorni non operativi in **Scheduler → Calendari Operativi** (pre-popolati con *Festività Nazionali Italia* e *Manutenzione Domenicale 02:00–04:00*) e collegali a più job.
+- **Eccezioni Locali & Anteprima Live**: aggiungi eccezioni dedicate al singolo job (`exclude_date`, `exclude_range`, `blackout_window` o `include_date` per run extra forzate) e simula in tempo reale le prossime 5 esecuzioni valide e le occorrenze escluse tramite `POST /api/v1/schedule/preview`.
 
 ![SiftLake Scheduler Cron](../../assets/screenshots/it/03-scheduler.png)
 
 - **Monitor Esecuzioni**: ispeziona il registro immutabile `collector_runs`, gli oggetti raw Bronze archiviati su RustFS/S3 e i log JSON strutturati nella sezione **Esecuzioni**.
 
 ![SiftLake Monitor Esecuzioni](../../assets/screenshots/it/04-executions.png)
+

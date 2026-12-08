@@ -43,14 +43,20 @@ import {
   useToast,
 } from './ui';
 
-type SecurityTab = 'oidc' | 'kms' | 'mtls' | 'queue' | 'backups';
+export type SecurityTab = 'oidc' | 'kms' | 'mtls' | 'queue' | 'backups';
 
 interface RoleMapEntry {
   group: string;
   role: string;
 }
 
-export function EnterpriseSecurityView({ refreshSignal }: { refreshSignal: number }) {
+export function EnterpriseSecurityView({
+  section,
+  refreshSignal,
+}: {
+  section: SecurityTab;
+  refreshSignal: number;
+}) {
   const { authFetch, hasPermission } = useAuth();
   const { locale } = useI18n();
   const { pushToast } = useToast();
@@ -61,7 +67,7 @@ export function EnterpriseSecurityView({ refreshSignal }: { refreshSignal: numbe
   const canManageConnections = hasPermission('connections:manage');
   const canRun = hasPermission('pipeline:run');
 
-  const [tab, setTab] = useState<SecurityTab>('oidc');
+  const tab = section;
   const [loading, setLoading] = useState(false);
 
   // OIDC state
@@ -524,23 +530,46 @@ export function EnterpriseSecurityView({ refreshSignal }: { refreshSignal: numbe
     }
   };
 
-  const tabs: Array<{ id: SecurityTab; label: string; icon: typeof ShieldCheck }> = [
-    { id: 'oidc', label: 'SSO / OIDC', icon: ShieldCheck },
-    { id: 'kms', label: isIt ? 'Chiavi & KMS' : 'Keys & KMS', icon: KeyRound },
-    { id: 'mtls', label: isIt ? 'Certificati mTLS' : 'mTLS Certificates', icon: Lock },
-    { id: 'queue', label: isIt ? 'Coda Asincrona' : 'Async Queue', icon: Layers },
-    { id: 'backups', label: isIt ? 'Backup & Ripristino' : 'Backups & Restore', icon: Archive },
-  ];
+  const sectionMeta: Record<SecurityTab, { title: string; subtitle: string }> = {
+    oidc: {
+      title: 'SSO / OIDC',
+      subtitle: isIt
+        ? 'Configura autenticazione aziendale OpenID Connect (Keycloak, Microsoft Entra ID, Okta) e mappatura automatica dei ruoli.'
+        : 'Configure enterprise OpenID Connect SSO (Keycloak, Microsoft Entra ID, Okta) and automatic group-to-role mapping.',
+    },
+    kms: {
+      title: isIt ? 'Chiavi & KMS' : 'Keys & KMS',
+      subtitle: isIt
+        ? 'Gestisci il provider di cifratura (Locale, HashiCorp Vault, AWS KMS, GCP KMS) e la rotazione delle chiavi senza downtime.'
+        : 'Manage the encryption key provider (Local Key Ring, HashiCorp Vault, AWS KMS, GCP KMS) and zero-downtime key rotation.',
+    },
+    mtls: {
+      title: isIt ? 'Certificati mTLS' : 'mTLS Certificates',
+      subtitle: isIt
+        ? 'Carica e monitora certificati X.509 client e CA bundle per connettori con autenticazione TLS mutua.'
+        : 'Upload and monitor client X.509 certificates and CA bundles for mutual-TLS authenticated connectors.',
+    },
+    queue: {
+      title: isIt ? 'Coda Asincrona' : 'Async Queue',
+      subtitle: isIt
+        ? 'Configura NATS JetStream per l’offload asincrono di payload pesanti, monitora i worker e rigioca i job in Dead Letter Queue.'
+        : 'Configure NATS JetStream for async heavy payload offload, monitor workers, and replay Dead Letter Queue jobs.',
+    },
+    backups: {
+      title: isIt ? 'Backup & Ripristino' : 'Backups & Restore',
+      subtitle: isIt
+        ? 'Crea snapshot cifrati AES-256-GCM con checksum SHA-256 e verifica l’integrità reale del ripristino.'
+        : 'Create AES-256-GCM encrypted snapshots with SHA-256 checksums and verify end-to-end restore integrity.',
+    },
+  };
+
+  const currentMeta = sectionMeta[tab];
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isIt ? 'Sicurezza' : 'Security'}
-        subtitle={
-          isIt
-            ? 'Gestione accesso SSO, chiavi di cifratura, certificati mTLS, coda asincrona e backup verificabili.'
-            : 'Manage SSO access, encryption keys, mTLS certificates, async worker queue, and verified backups.'
-        }
+        title={currentMeta.title}
+        subtitle={currentMeta.subtitle}
         actions={
           <Button
             type="button"
@@ -555,31 +584,9 @@ export function EnterpriseSecurityView({ refreshSignal }: { refreshSignal: numbe
         }
       />
 
-      {/* Tabs */}
       <SectionCard noPadding>
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-[#dde3ec] dark:border-[#293545] px-4">
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-3 text-xs font-medium whitespace-nowrap transition-colors ${
-                  tab === item.id
-                    ? 'border-blue-700 dark:border-blue-400 font-semibold text-blue-700 dark:text-blue-400'
-                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
         <div className="p-5">
-          {/* TAB 1: SSO / OIDC */}
+          {/* SECTION: SSO / OIDC */}
           {tab === 'oidc' && (
             !canManageRoles ? (
               <p className="text-xs text-slate-500 dark:text-slate-400">

@@ -39,16 +39,23 @@ test.describe('SiftLake v4 — End-to-End Console Flows', () => {
     await page.locator('aside nav button[aria-label="Dataset"], aside nav button[aria-label="Datasets"]').first().click();
     await expect(page.getByRole('heading', { name: /Dataset|Datasets/i }).first()).toBeVisible();
 
-    // 5. Navigate to Enterprise Security: OIDC, KMS Rotation & Encrypted Backups
-    await page.locator('aside nav button[aria-label="Sicurezza"], aside nav button[aria-label="Security"]').first().click();
-    await expect(page.getByText(/SSO \/ OIDC/i).first()).toBeVisible();
+    // 5. Navigate directly to promoted Security sidebar items: SSO / OIDC, Keys & KMS, Backups & Restore
+    await page.locator('aside nav button[aria-label="SSO / OIDC"]').first().click();
+    await expect(page.getByRole('heading', { name: /SSO \/ OIDC/i }).first()).toBeVisible();
 
-    await page.getByRole('button', { name: /Chiavi & KMS|Keys & KMS/i }).click();
+    await page
+      .locator('aside nav button[aria-label="Chiavi & KMS"], aside nav button[aria-label="Keys & KMS"]')
+      .first()
+      .click();
     await page.getByRole('button', { name: /Ruota chiave master|Rotate Master Key/i }).click();
     await expect(page.getByText(/v2|ruotat|rotated/i).first()).toBeVisible({ timeout: 10000 });
 
-    await page.getByRole('button', { name: /Backup & Ripristino|Backups & Restore/i }).click();
+    await page
+      .locator('aside nav button[aria-label="Backup & Ripristino"], aside nav button[aria-label="Backups & Restore"]')
+      .first()
+      .click();
     await page.getByRole('button', { name: /Crea Backup Cifrato|Create Encrypted Backup|Esegui backup cifrato|Run Encrypted Backup/i }).click();
     await expect(page.getByText(/UDCBK2|backup|Backup/i).first()).toBeVisible({ timeout: 10000 });
   });
 });
+

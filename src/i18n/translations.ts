@@ -24,7 +24,8 @@ export interface TranslationDictionary {
   };
   nav: {
     operationsGroup: string;
-    accessGroup: string;
+    governanceGroup: string;
+    securityGroup: string;
     dashboard: string;
     sources: string;
     jobs: string;
@@ -38,7 +39,11 @@ export interface TranslationDictionary {
     users: string;
     roles: string;
     audit: string;
-    enterprise_security: string;
+    security_oidc: string;
+    security_kms: string;
+    security_mtls: string;
+    security_queue: string;
+    security_backups: string;
   };
   titles: {
     dashboard: string;
@@ -54,7 +59,11 @@ export interface TranslationDictionary {
     users: string;
     roles: string;
     audit: string;
-    enterprise_security: string;
+    security_oidc: string;
+    security_kms: string;
+    security_mtls: string;
+    security_queue: string;
+    security_backups: string;
   };
   shell: {
     languageLabel: string;
@@ -571,7 +580,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     nav: {
       operationsGroup: 'Operazioni',
-      accessGroup: 'Governance & Accessi',
+      governanceGroup: 'Governance',
+      securityGroup: 'Sicurezza',
       dashboard: 'Dashboard',
       sources: 'Sorgenti',
       jobs: 'Job',
@@ -585,7 +595,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       users: 'Utenti',
       roles: 'Ruoli',
       audit: 'Audit Log',
-      enterprise_security: 'Sicurezza',
+      security_oidc: 'SSO / OIDC',
+      security_kms: 'Chiavi & KMS',
+      security_mtls: 'Certificati mTLS',
+      security_queue: 'Coda Asincrona',
+      security_backups: 'Backup & Ripristino',
     },
     titles: {
       dashboard: 'Dashboard Operativa',
@@ -601,7 +615,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       users: 'Gestione Utenti',
       roles: 'Ruoli',
       audit: 'Audit Log',
-      enterprise_security: 'Sicurezza',
+      security_oidc: 'SSO / OIDC',
+      security_kms: 'Chiavi & KMS',
+      security_mtls: 'Certificati mTLS',
+      security_queue: 'Coda Asincrona',
+      security_backups: 'Backup & Ripristino',
     },
     shell: {
       languageLabel: 'Lingua',
@@ -1116,7 +1134,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     nav: {
       operationsGroup: 'Operations',
-      accessGroup: 'Governance & Access',
+      governanceGroup: 'Governance',
+      securityGroup: 'Security',
       dashboard: 'Dashboard',
       sources: 'Sources',
       jobs: 'Jobs',
@@ -1130,7 +1149,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       users: 'Users',
       roles: 'Roles',
       audit: 'Audit Log',
-      enterprise_security: 'Security',
+      security_oidc: 'SSO / OIDC',
+      security_kms: 'Keys & KMS',
+      security_mtls: 'mTLS Certificates',
+      security_queue: 'Async Queue',
+      security_backups: 'Backups & Restore',
     },
     titles: {
       dashboard: 'Operations Dashboard',
@@ -1146,7 +1169,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       users: 'User Management',
       roles: 'Roles',
       audit: 'Audit Log',
-      enterprise_security: 'Security',
+      security_oidc: 'SSO / OIDC',
+      security_kms: 'Keys & KMS',
+      security_mtls: 'mTLS Certificates',
+      security_queue: 'Async Queue',
+      security_backups: 'Backups & Restore',
     },
     shell: {
       languageLabel: 'Language',

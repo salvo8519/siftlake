@@ -1,23 +1,27 @@
 import { ComponentType, useEffect, useState } from 'react';
-import { Pin, PinOff, X } from 'lucide-react';
+import { ChevronDown, Pin, PinOff, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 
 const SIDEBAR_PIN_STORAGE_KEY = 'udc_sidebar_pinned';
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'udc_sidebar_collapsed_sections';
 
 export interface SidebarNavItem<T extends string = string> {
   id: T;
   icon: ComponentType<{ className?: string }>;
 }
 
+export interface SidebarSection<T extends string = string> {
+  id: string;
+  label: string;
+  items: SidebarNavItem<T>[];
+}
+
 interface PinnableSidebarProps<T extends string> {
   brand: string;
   activeId: T;
   onSelect: (id: T) => void;
-  opsItems: SidebarNavItem<T>[];
-  accessItems: SidebarNavItem<T>[];
+  sections: SidebarSection<T>[];
   getLabel: (id: T) => string;
-  opsGroupLabel: string;
-  accessGroupLabel: string;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -33,23 +37,49 @@ function readInitialPinned(): boolean {
   return true;
 }
 
+function readInitialCollapsedSections(): Record<string, boolean> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const next: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof v === 'boolean') next[k] = v;
+      }
+      return next;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
 export function PinnableSidebar<T extends string>({
   brand,
   activeId,
   onSelect,
-  opsItems,
-  accessItems,
+  sections,
   getLabel,
-  opsGroupLabel,
-  accessGroupLabel,
   mobileOpen,
   onCloseMobile,
 }: PinnableSidebarProps<T>) {
   const { locale, t } = useI18n();
   const isIt = locale === 'it';
 
+  const visibleSections = sections.filter((s) => s.items.length > 0);
+  const activeSectionId =
+    visibleSections.find((s) => s.items.some((item) => item.id === activeId))?.id ??
+    visibleSections[0]?.id ??
+    '';
+
   const [pinned, setPinned] = useState<boolean>(readInitialPinned);
   const [hoverExpanded, setHoverExpanded] = useState<boolean>(false);
+  // Desktop: all sections expanded by default; user can collapse/expand and preference persists
+  const [desktopCollapsed, setDesktopCollapsed] = useState<Record<string, boolean>>(readInitialCollapsedSections);
+  // Mobile drawer: collapsible accordion — only active section expanded by default
+  const [mobileExpandedSection, setMobileExpandedSection] = useState<string>(activeSectionId);
 
   useEffect(() => {
     try {
@@ -59,6 +89,20 @@ export function PinnableSidebar<T extends string>({
     }
   }, [pinned]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, JSON.stringify(desktopCollapsed));
+    } catch {
+      // ignore
+    }
+  }, [desktopCollapsed]);
+
+  useEffect(() => {
+    if (activeSectionId) {
+      setMobileExpandedSection(activeSectionId);
+    }
+  }, [activeSectionId, mobileOpen]);
+
   const togglePinned = () => {
     setPinned((prev) => {
       const next = !prev;
@@ -67,6 +111,17 @@ export function PinnableSidebar<T extends string>({
       }
       return next;
     });
+  };
+
+  const toggleSection = (sectionId: string, isMobileDrawer: boolean) => {
+    if (isMobileDrawer) {
+      setMobileExpandedSection((prev) => (prev === sectionId ? '' : sectionId));
+    } else {
+      setDesktopCollapsed((prev) => ({
+        ...prev,
+        [sectionId]: !prev[sectionId],
+      }));
+    }
   };
 
   const brandLabel = brand || 'SiftLake';
@@ -149,21 +204,51 @@ export function PinnableSidebar<T extends string>({
         )}
       </div>
 
-      {/* Navigation Groups */}
-      <nav className="flex-1 overflow-y-auto p-3" aria-label="Main navigation">
-        <p className="px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-          {opsGroupLabel}
-        </p>
-        {renderNavList(opsItems, false)}
+      {/* Collapsible ERP Navigation Sections */}
+      <nav className="flex-1 overflow-y-auto p-3 space-y-3" aria-label="Main navigation">
+        {visibleSections.map((section, index) => {
+          const isExpanded = isMobileDrawer
+            ? mobileExpandedSection === section.id
+            : !desktopCollapsed[section.id];
+          const hasActiveChild = section.items.some((item) => item.id === activeId);
 
-        {accessItems.length > 0 && (
-          <>
-            <p className="mt-5 px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              {accessGroupLabel}
-            </p>
-            {renderNavList(accessItems, false)}
-          </>
-        )}
+          return (
+            <div
+              key={section.id}
+              className={index > 0 ? 'border-t border-[#eef2f6] pt-3 dark:border-[#1e2836]' : ''}
+            >
+              <button
+                type="button"
+                onClick={() => toggleSection(section.id, isMobileDrawer)}
+                aria-expanded={isExpanded}
+                className="group mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-[#1e2733]/70"
+              >
+                <span
+                  className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${
+                    hasActiveChild && !isExpanded
+                      ? 'text-blue-700 dark:text-blue-400'
+                      : 'text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300'
+                  }`}
+                >
+                  <span>{section.label}</span>
+                  {!isExpanded && hasActiveChild && (
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 dark:text-slate-500 ${
+                    isExpanded ? 'rotate-0' : '-rotate-90'
+                  }`}
+                />
+              </button>
+
+              {isExpanded && renderNavList(section.items, false)}
+            </div>
+          );
+        })}
       </nav>
 
       {/* Bottom Footer: Pin / Unpin Control Only (Desktop) */}
@@ -205,13 +290,12 @@ export function PinnableSidebar<T extends string>({
       </div>
 
       <nav className="flex-1 w-full overflow-y-auto px-2 py-3" aria-label="Compact navigation">
-        {renderNavList(opsItems, true)}
-        {accessItems.length > 0 && (
-          <>
-            <div className="my-3 border-t border-[#e9eef5] dark:border-[#1e2836]" />
-            {renderNavList(accessItems, true)}
-          </>
-        )}
+        {visibleSections.map((section, index) => (
+          <div key={section.id}>
+            {index > 0 && <div className="my-2.5 border-t border-[#e9eef5] dark:border-[#1e2836]" />}
+            {renderNavList(section.items, true)}
+          </div>
+        ))}
       </nav>
 
       {/* Bottom Pin Button */}

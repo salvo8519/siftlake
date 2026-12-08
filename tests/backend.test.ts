@@ -823,7 +823,173 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('Visual Schedule Builder codec, Reusable Operational Calendars CRUD, and blackout/exception evaluation', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'udc-calendars-'));
+    const prevPath = process.env.CONSOLE_SQLITE_PATH;
+    process.env.CONSOLE_SQLITE_PATH = path.join(tmpDir, 'calendars.sqlite');
+
+    try {
+      const { closeConsoleDb, DEFAULT_WORKSPACE_ID } = await import('../server/db.js');
+      closeConsoleDb();
+      const {
+        calendarManager,
+        cronToVisualConfig,
+        evaluateSchedule,
+        matchesJobScheduleAt,
+        visualConfigToCron,
+      } = await import('../server/calendars.js');
+      const { jobManager } = await import('../server/jobs.js');
+      const { TenantDataStore } = await import('../server/tenantStore.js');
+
+      const tenantId = DEFAULT_WORKSPACE_ID;
+      const store = new TenantDataStore(process.cwd());
+      store.ensureTenantSeeded(tenantId);
+
+      // 1. Visual <-> Cron round-trip across frequencies
+      const weeklyParsed = cronToVisualConfig('30 8 * * 1-5');
+      assert.equal(weeklyParsed.compatible, true);
+      assert.equal(weeklyParsed.config.mode, 'visual');
+      assert.equal(weeklyParsed.config.frequency, 'weekly');
+      assert.equal(weeklyParsed.config.hour, 8);
+      assert.equal(weeklyParsed.config.minute, 30);
+      assert.deepEqual(weeklyParsed.config.daysOfWeek, [1, 2, 3, 4, 5]);
+      assert.equal(visualConfigToCron(weeklyParsed.config), '30 8 * * 1-5');
+
+      const minParsed = cronToVisualConfig('*/15 * * * *');
+      assert.equal(minParsed.compatible, true);
+      assert.equal(minParsed.config.frequency, 'minutes');
+      assert.equal(minParsed.config.interval, 15);
+      assert.equal(visualConfigToCron(minParsed.config), '*/15 * * * *');
+
+      const monthlyParsed = cronToVisualConfig('0 6 15 * *');
+      assert.equal(monthlyParsed.compatible, true);
+      assert.equal(monthlyParsed.config.frequency, 'monthly');
+      assert.equal(monthlyParsed.config.dayOfMonth, 15);
+      assert.equal(visualConfigToCron(monthlyParsed.config), '0 6 15 * *');
+
+      // 2. Seeded calendars exist (Italy holidays + Sunday maintenance)
+      const initialCals = calendarManager.listCalendars(tenantId);
+      assert.ok(initialCals.some((c) => c.id === 'cal_italy_holidays'));
+      assert.ok(initialCals.some((c) => c.id === 'cal_sunday_maintenance'));
+
+      // 3. Create custom calendar with Christmas blackout and evaluate schedule skipping it + honoring include_date
+      const customCal = calendarManager.createCalendar(tenantId, {
+        name: 'Chiusura Dicembre Test',
+        kind: 'holidays',
+        timezone: 'Europe/Rome',
+        rules: [
+          { id: 'r_xmas', type: 'date', date: '2026-12-25', label: 'Natale' },
+          {
+            id: 'r_blackout',
+            type: 'time_window',
+            startTime: '08:00',
+            endTime: '10:00',
+            daysOfWeek: [6],
+            label: 'Manutenzione Sabato',
+          },
+        ],
+      });
+
+      const evalResult = evaluateSchedule(
+        '0 9 * * *',
+        {
+          mode: 'visual',
+          timezone: 'Europe/Rome',
+          frequency: 'daily',
+          interval: 1,
+          hour: 9,
+          minute: 0,
+          daysOfWeek: [1, 2, 3, 4, 5],
+          dayOfMonth: 1,
+          calendarIds: [customCal.id],
+          exceptions: [
+            { id: 'ex_extra', type: 'include_date', date: '2026-12-25', time: '14:30', reason: 'Chiusura fiscale extra' },
+          ],
+        },
+        [customCal],
+        { fromDate: new Date('2026-12-24T12:00:00Z'), count: 4 },
+      );
+
+      assert.equal(evalResult.valid, true);
+      // 2026-12-25 09:00 skipped due to Natale; 2026-12-26 09:00 (Saturday) skipped due to Manutenzione Sabato
+      assert.ok(evalResult.skippedRuns.some((s) => s.localLabel.includes('2026-12-25') && s.reason.includes('Natale')));
+      assert.ok(
+        evalResult.skippedRuns.some(
+          (s) => s.localLabel.includes('2026-12-26') && s.reason.includes('Manutenzione Sabato'),
+        ),
+      );
+      // Extra forced run on 2026-12-25 14:30 is present
+      assert.ok(
+        evalResult.upcomingRuns.some(
+          (r) => r.localLabel.includes('2026-12-25') && r.localLabel.includes('14:30') && r.source === 'extra_exception',
+        ),
+      );
+      // Regular valid run on Sunday 2026-12-27 09:00 is present
+      assert.ok(
+        evalResult.upcomingRuns.some(
+          (r) => r.localLabel.includes('2026-12-27') && r.localLabel.includes('09:00') && r.source === 'cron',
+        ),
+      );
+
+      // 4. matchesJobScheduleAt reports skipped on Christmas 09:00 Europe/Rome (08:00 UTC)
+      const blockedMatch = matchesJobScheduleAt(
+        '0 9 * * *',
+        {
+          mode: 'visual',
+          timezone: 'Europe/Rome',
+          frequency: 'daily',
+          interval: 1,
+          hour: 9,
+          minute: 0,
+          daysOfWeek: [1, 2, 3, 4, 5],
+          dayOfMonth: 1,
+          calendarIds: [customCal.id],
+          exceptions: [],
+        },
+        [customCal],
+        new Date('2026-12-25T08:00:00Z'),
+      );
+      assert.equal(blockedMatch.shouldRun, false);
+      assert.equal(blockedMatch.blocked, true);
+      assert.ok(blockedMatch.blockReason && blockedMatch.blockReason.includes('Natale'));
+
+      // 5. Link calendar to a created job and verify deleteCalendar auto-unlinks it cleanly
+      const sources = store.listSources(tenantId);
+      const job = jobManager.createJob(tenantId, {
+        name: 'Job Visual Calendar Test',
+        sourceId: sources[0].id,
+        mode: 'incremental',
+        cronExpression: '0 9 * * *',
+        scheduleConfig: {
+          mode: 'visual',
+          timezone: 'Europe/Rome',
+          frequency: 'daily',
+          hour: 9,
+          minute: 0,
+          calendarIds: [customCal.id],
+          exceptions: [],
+        },
+      });
+      assert.deepEqual(job.scheduleConfig.calendarIds, [customCal.id]);
+
+      const delRes = calendarManager.deleteCalendar(tenantId, customCal.id);
+      assert.equal(delRes.deleted, true);
+      assert.equal(delRes.unlinkedJobs, 1);
+
+      const reloadedJob = jobManager.getJob(tenantId, job.id);
+      assert.ok(reloadedJob);
+      assert.deepEqual(reloadedJob.scheduleConfig.calendarIds, []);
+
+      closeConsoleDb();
+    } finally {
+      if (prevPath === undefined) delete process.env.CONSOLE_SQLITE_PATH;
+      else process.env.CONSOLE_SQLITE_PATH = prevPath;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
+
 
 
 

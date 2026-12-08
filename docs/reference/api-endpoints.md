@@ -42,6 +42,11 @@ All endpoints under `/api/v1` enforce strict workspace isolation and return a un
 | `GET` | `/api/admin/queue` | Runs & Operations | Inspect NATS JetStream worker queue config, metrics, and DLQ jobs | API Key / Bearer |
 | `POST` | `/api/admin/backups/run` | System | Create AES-256-GCM encrypted gzipped database snapshot with SHA-256 checksum | API Key / Bearer |
 | `POST` | `/api/admin/backups/{backupId}/verify-restore` | System | Decrypt, decompress to temp SQLite DB, and run PRAGMA integrity_check | API Key / Bearer |
+| `GET` | `/api/v1/calendars` | Runs & Operations | List reusable operational calendars (holidays, blackout maintenance windows, business days) | API Key / Bearer |
+| `POST` | `/api/v1/calendars` | Runs & Operations | Create a reusable operational calendar with exclusion dates or blackout windows | API Key / Bearer |
+| `PUT` | `/api/v1/calendars/{id}` | Runs & Operations | Update an existing reusable operational calendar | API Key / Bearer |
+| `DELETE` | `/api/v1/calendars/{id}` | Runs & Operations | Delete an operational calendar and automatically unlink it from scheduled jobs | API Key / Bearer |
+| `POST` | `/api/v1/schedule/preview` | Runs & Operations | Simulate next valid runs and skipped blackout occurrences for a visual or cron schedule | API Key / Bearer |
 
 ## Core Schemas
 
@@ -57,3 +62,4 @@ All endpoints under `/api/v1` enforce strict workspace isolation and return a un
 | `QuarantineRow` | _none_ |
 | `RawObject` | _none_ |
 | `TenantSummary` | _none_ |
+| `ScheduleCalendar` | `id`, `name`, `kind`, `timezone`, `rules` |

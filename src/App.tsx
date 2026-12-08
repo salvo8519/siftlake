@@ -2,6 +2,7 @@ import { Component, ErrorInfo, ReactNode, useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Archive,
   BookOpen,
   CalendarClock,
   ClipboardList,
@@ -9,12 +10,15 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   Search,
+  ServerCog,
   Settings,
   Settings2,
   Shield,
+  ShieldCheck,
   TableProperties,
   Users,
   Workflow,
@@ -38,7 +42,7 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { SourcesView } from './components/SourcesView';
 import { UsersView } from './components/UsersView';
 import { CommandPalette } from './components/ui/CommandPalette';
-import { PinnableSidebar, SidebarNavItem } from './components/ui/PinnableSidebar';
+import { PinnableSidebar, SidebarNavItem, SidebarSection } from './components/ui/PinnableSidebar';
 import { TableDensityProvider } from './components/ui/TableDensityContext';
 import { ThemeProvider, ThemeQuickToggle } from './components/ui/ThemeContext';
 import { ToastProvider, useToast } from './components/ui/ToastContext';
@@ -48,7 +52,7 @@ import { ActiveSection, DemoExecutionSummary } from './types/collector';
 import { APP_VERSION_LABEL } from './version';
 
 interface NavEntry extends SidebarNavItem<ActiveSection> {
-  group: 'ops' | 'access';
+  group: 'ops' | 'governance' | 'security';
 }
 
 const NAV_CONFIG: NavEntry[] = [
@@ -62,10 +66,14 @@ const NAV_CONFIG: NavEntry[] = [
   { id: 'quarantine', group: 'ops', icon: AlertTriangle },
   { id: 'connections', group: 'ops', icon: Settings2 },
   { id: 'api', group: 'ops', icon: BookOpen },
-  { id: 'users', group: 'access', icon: Users },
-  { id: 'roles', group: 'access', icon: Shield },
-  { id: 'audit', group: 'access', icon: ClipboardList },
-  { id: 'enterprise_security', group: 'access', icon: KeyRound },
+  { id: 'users', group: 'governance', icon: Users },
+  { id: 'roles', group: 'governance', icon: Shield },
+  { id: 'audit', group: 'governance', icon: ClipboardList },
+  { id: 'security_oidc', group: 'security', icon: ShieldCheck },
+  { id: 'security_kms', group: 'security', icon: KeyRound },
+  { id: 'security_mtls', group: 'security', icon: Lock },
+  { id: 'security_queue', group: 'security', icon: ServerCog },
+  { id: 'security_backups', group: 'security', icon: Archive },
 ];
 
 function AuthenticatedConsole() {
@@ -135,11 +143,22 @@ function AuthenticatedConsole() {
   };
 
   const opsNav = NAV_CONFIG.filter((n) => n.group === 'ops');
-  const accessNav = NAV_CONFIG.filter((n) => {
-    if (n.group !== 'access') return false;
+  const governanceNav = NAV_CONFIG.filter((n) => {
+    if (n.group !== 'governance') return false;
     if (n.id === 'users') return canManageUsers;
     return canViewGovernance;
   });
+  const securityNav = NAV_CONFIG.filter((n) => n.group === 'security' && canViewGovernance);
+
+  const sidebarSections: SidebarSection<ActiveSection>[] = [
+    { id: 'ops', label: t.nav.operationsGroup, items: opsNav },
+    { id: 'governance', label: t.nav.governanceGroup, items: governanceNav },
+    { id: 'security', label: t.nav.securityGroup, items: securityNav },
+  ];
+
+  const isSecuritySection = activeSection.startsWith('security_');
+  const isGovernanceSection =
+    activeSection === 'users' || activeSection === 'roles' || activeSection === 'audit';
 
   return (
     <div className="flex min-h-screen bg-[#f5f7fa] text-slate-900 dark:bg-[#0f141a] dark:text-slate-100">
@@ -147,11 +166,8 @@ function AuthenticatedConsole() {
         brand={t.brand}
         activeId={activeSection}
         onSelect={handleNavigate}
-        opsItems={opsNav}
-        accessItems={accessNav}
+        sections={sidebarSections}
         getLabel={(id) => t.nav[id]}
-        opsGroupLabel={t.nav.operationsGroup}
-        accessGroupLabel={t.nav.accessGroup}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -175,6 +191,16 @@ function AuthenticatedConsole() {
               <span className="hidden sm:inline" aria-hidden="true">
                 /
               </span>
+              {(isSecuritySection || isGovernanceSection) && (
+                <>
+                  <span className="hidden font-medium text-slate-500 dark:text-slate-400 md:inline">
+                    {isSecuritySection ? t.nav.securityGroup : t.nav.governanceGroup}
+                  </span>
+                  <span className="hidden md:inline" aria-hidden="true">
+                    /
+                  </span>
+                </>
+              )}
               <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
                 {t.titles[activeSection]}
               </span>
@@ -247,8 +273,20 @@ function AuthenticatedConsole() {
           {activeSection === 'users' && <UsersView />}
           {activeSection === 'roles' && <RolesView />}
           {activeSection === 'audit' && <AuditLogsView refreshSignal={combinedRefresh} />}
-          {activeSection === 'enterprise_security' && (
-            <EnterpriseSecurityView refreshSignal={combinedRefresh} />
+          {activeSection === 'security_oidc' && (
+            <EnterpriseSecurityView section="oidc" refreshSignal={combinedRefresh} />
+          )}
+          {activeSection === 'security_kms' && (
+            <EnterpriseSecurityView section="kms" refreshSignal={combinedRefresh} />
+          )}
+          {activeSection === 'security_mtls' && (
+            <EnterpriseSecurityView section="mtls" refreshSignal={combinedRefresh} />
+          )}
+          {activeSection === 'security_queue' && (
+            <EnterpriseSecurityView section="queue" refreshSignal={combinedRefresh} />
+          )}
+          {activeSection === 'security_backups' && (
+            <EnterpriseSecurityView section="backups" refreshSignal={combinedRefresh} />
           )}
         </main>
       </div>

@@ -14,6 +14,14 @@ import {
   type QualityGateConfig,
   type SchemaFieldDef,
 } from './server/contracts.js';
+import {
+  calendarManager,
+  evaluateSchedule,
+  sanitizeScheduleConfig,
+  type CalendarRule,
+  type JobScheduleConfig,
+  type ScheduleCalendarKind,
+} from './server/calendars.js';
 import { eventBus } from './server/eventBus.js';
 import { type CollectorJobRecord, type JobExtractionMode, jobManager } from './server/jobs.js';
 import { enterpriseKms } from './server/kms.js';
@@ -1872,6 +1880,7 @@ async function startServer() {
     if (!ctx) return;
     res.json({
       jobs: jobManager.listJobs(ctx.tenantId),
+      calendars: calendarManager.listCalendars(ctx.tenantId),
       scheduler: scheduler.getStatus(ctx.tenantId),
       sources: tenantStore.listSources(ctx.tenantId),
     });
@@ -1929,6 +1938,10 @@ async function startServer() {
         description: typeof req.body?.description === 'string' ? req.body.description : '',
         sourceId,
         cronExpression: String(req.body?.cronExpression ?? '0 */6 * * *'),
+        scheduleConfig:
+          req.body?.scheduleConfig && typeof req.body.scheduleConfig === 'object'
+            ? (req.body.scheduleConfig as Partial<JobScheduleConfig>)
+            : undefined,
         mode: (['latest', 'incremental', 'aggregate'].includes(req.body?.mode) ? req.body.mode : 'latest') as JobExtractionMode,
         basePath: typeof req.body?.basePath === 'string' ? req.body.basePath : '/',
         recursive: req.body?.recursive !== false,
@@ -1944,6 +1957,7 @@ async function startServer() {
         name: created.name,
         sourceId: created.sourceId,
         cron: created.cronExpression,
+        scheduleMode: created.scheduleConfig.mode,
         mode: created.mode,
       });
       eventBus.publish(ctx.tenantId, 'scheduler:updated', { jobId: created.id, action: 'created' });
@@ -1966,6 +1980,10 @@ async function startServer() {
         description: typeof req.body?.description === 'string' ? req.body.description : undefined,
         sourceId: typeof req.body?.sourceId === 'string' ? req.body.sourceId : undefined,
         cronExpression: typeof req.body?.cronExpression === 'string' ? req.body.cronExpression : undefined,
+        scheduleConfig:
+          req.body?.scheduleConfig && typeof req.body.scheduleConfig === 'object'
+            ? (req.body.scheduleConfig as Partial<JobScheduleConfig>)
+            : undefined,
         mode: ['latest', 'incremental', 'aggregate'].includes(req.body?.mode) ? (req.body.mode as JobExtractionMode) : undefined,
         basePath: typeof req.body?.basePath === 'string' ? req.body.basePath : undefined,
         recursive: typeof req.body?.recursive === 'boolean' ? req.body.recursive : undefined,
@@ -2031,6 +2049,113 @@ async function startServer() {
       res.json({ execution, matchedCount, job: jobManager.getJob(ctx.tenantId, job.id) });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Esecuzione job fallita.' });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 3d. Reusable Operational Calendars & Visual Schedule Preview
+  // ---------------------------------------------------------------------------
+  app.get('/api/calendars', (req, res) => {
+    const ctx = requireConsoleAuth(req, res);
+    if (!ctx) return;
+    res.json({ calendars: calendarManager.listCalendars(ctx.tenantId) });
+  });
+
+  app.post('/api/calendars', (req, res) => {
+    const ctx = requireConsoleAuth(req, res);
+    if (!ctx) return;
+    if (!ctx.permissions.includes('connections:manage')) {
+      res.status(403).json({ error: 'Permessi insufficienti per creare calendari operativi.' });
+      return;
+    }
+    try {
+      const created = calendarManager.createCalendar(ctx.tenantId, {
+        name: String(req.body?.name ?? ''),
+        description: typeof req.body?.description === 'string' ? req.body.description : '',
+        kind: (['holidays', 'maintenance', 'business_hours', 'custom'].includes(req.body?.kind)
+          ? req.body.kind
+          : 'custom') as ScheduleCalendarKind,
+        timezone: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
+        rules: Array.isArray(req.body?.rules) ? (req.body.rules as CalendarRule[]) : [],
+      });
+      auditFromCtx(ctx, 'calendar.created', 'calendar', created.id, {
+        name: created.name,
+        kind: created.kind,
+        rulesCount: created.rules.length,
+      });
+      eventBus.publish(ctx.tenantId, 'scheduler:updated', { calendarId: created.id, action: 'calendar_created' });
+      res.status(201).json({ calendar: created });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Configurazione calendario non valida.' });
+    }
+  });
+
+  app.put('/api/calendars/:id', (req, res) => {
+    const ctx = requireConsoleAuth(req, res);
+    if (!ctx) return;
+    if (!ctx.permissions.includes('connections:manage')) {
+      res.status(403).json({ error: 'Permessi insufficienti per modificare calendari operativi.' });
+      return;
+    }
+    try {
+      const updated = calendarManager.updateCalendar(ctx.tenantId, req.params.id, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        description: typeof req.body?.description === 'string' ? req.body.description : undefined,
+        kind: ['holidays', 'maintenance', 'business_hours', 'custom'].includes(req.body?.kind)
+          ? (req.body.kind as ScheduleCalendarKind)
+          : undefined,
+        timezone: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
+        rules: Array.isArray(req.body?.rules) ? (req.body.rules as CalendarRule[]) : undefined,
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'Calendario non trovato.' });
+        return;
+      }
+      auditFromCtx(ctx, 'calendar.updated', 'calendar', updated.id, {
+        name: updated.name,
+        rulesCount: updated.rules.length,
+      });
+      eventBus.publish(ctx.tenantId, 'scheduler:updated', { calendarId: updated.id, action: 'calendar_updated' });
+      res.json({ calendar: updated });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Aggiornamento calendario non valido.' });
+    }
+  });
+
+  app.delete('/api/calendars/:id', (req, res) => {
+    const ctx = requireConsoleAuth(req, res);
+    if (!ctx) return;
+    if (!ctx.permissions.includes('connections:manage')) {
+      res.status(403).json({ error: 'Permessi insufficienti per eliminare calendari operativi.' });
+      return;
+    }
+    const result = calendarManager.deleteCalendar(ctx.tenantId, req.params.id);
+    if (!result.deleted) {
+      res.status(404).json({ error: 'Calendario non trovato.' });
+      return;
+    }
+    auditFromCtx(ctx, 'calendar.deleted', 'calendar', req.params.id, { unlinkedJobs: result.unlinkedJobs });
+    eventBus.publish(ctx.tenantId, 'scheduler:updated', { calendarId: req.params.id, action: 'calendar_deleted' });
+    res.json({ ok: true, unlinkedJobs: result.unlinkedJobs });
+  });
+
+  app.post('/api/schedule/preview', (req, res) => {
+    const ctx = requireConsoleAuth(req, res);
+    if (!ctx) return;
+    try {
+      const rawCron = typeof req.body?.cronExpression === 'string' ? req.body.cronExpression : '0 */6 * * *';
+      const { cronExpression: resolvedCron, scheduleConfig } = sanitizeScheduleConfig(
+        req.body?.scheduleConfig && typeof req.body.scheduleConfig === 'object'
+          ? (req.body.scheduleConfig as Partial<JobScheduleConfig>)
+          : undefined,
+        rawCron,
+      );
+      const count = Math.max(1, Math.min(20, Number(req.body?.count) || 5));
+      const calendars = calendarManager.getCalendarsByIds(ctx.tenantId, scheduleConfig.calendarIds);
+      const evaluation = evaluateSchedule(resolvedCron, scheduleConfig, calendars, { fromDate: new Date(), count });
+      res.json(evaluation);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Impossibile calcolare la preview della schedulazione.' });
     }
   });
 
@@ -2395,6 +2520,134 @@ async function startServer() {
     if (sourceId) items = items.filter((o) => o.source_id === sourceId);
     const paged = paginateArray(items, req.query.page, req.query.page_size, { source_id: sourceId || null });
     sendV1Envelope(res, { tenantId: ctx.tenantId, data: paged.items, meta: paged.meta });
+  });
+
+  app.get('/api/v1/calendars', (req, res) => {
+    const ctx = requirePublicApiAuth(req, res, 'runs:read');
+    if (!ctx) return;
+    const items = calendarManager.listCalendars(ctx.tenantId);
+    const paged = paginateArray(items, req.query.page, req.query.page_size, {});
+    sendV1Envelope(res, { tenantId: ctx.tenantId, data: paged.items, meta: paged.meta });
+  });
+
+  app.post('/api/v1/calendars', (req, res) => {
+    const ctx = requirePublicApiAuth(req, res, 'pipeline:trigger');
+    if (!ctx) return;
+    if (ctx.user && !ctx.permissions.includes('connections:manage')) {
+      sendV1Envelope(res, {
+        status: 403,
+        tenantId: ctx.tenantId,
+        error: { code: 'FORBIDDEN', message: 'Missing connections:manage permission.' },
+      });
+      return;
+    }
+    try {
+      const created = calendarManager.createCalendar(ctx.tenantId, {
+        name: String(req.body?.name ?? ''),
+        description: typeof req.body?.description === 'string' ? req.body.description : '',
+        kind: (['holidays', 'maintenance', 'business_hours', 'custom'].includes(req.body?.kind)
+          ? req.body.kind
+          : 'custom') as ScheduleCalendarKind,
+        timezone: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
+        rules: Array.isArray(req.body?.rules) ? (req.body.rules as CalendarRule[]) : [],
+      });
+      auditFromCtx(ctx, 'calendar.created', 'calendar', created.id, { name: created.name, via: 'api_v1' });
+      sendV1Envelope(res, { status: 201, tenantId: ctx.tenantId, data: created });
+    } catch (err) {
+      sendV1Envelope(res, {
+        status: 400,
+        tenantId: ctx.tenantId,
+        error: { code: 'INVALID_CALENDAR', message: err instanceof Error ? err.message : 'Invalid calendar payload.' },
+      });
+    }
+  });
+
+  app.put('/api/v1/calendars/:id', (req, res) => {
+    const ctx = requirePublicApiAuth(req, res, 'pipeline:trigger');
+    if (!ctx) return;
+    if (ctx.user && !ctx.permissions.includes('connections:manage')) {
+      sendV1Envelope(res, {
+        status: 403,
+        tenantId: ctx.tenantId,
+        error: { code: 'FORBIDDEN', message: 'Missing connections:manage permission.' },
+      });
+      return;
+    }
+    try {
+      const updated = calendarManager.updateCalendar(ctx.tenantId, req.params.id, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        description: typeof req.body?.description === 'string' ? req.body.description : undefined,
+        kind: ['holidays', 'maintenance', 'business_hours', 'custom'].includes(req.body?.kind)
+          ? (req.body.kind as ScheduleCalendarKind)
+          : undefined,
+        timezone: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
+        rules: Array.isArray(req.body?.rules) ? (req.body.rules as CalendarRule[]) : undefined,
+      });
+      if (!updated) {
+        sendV1Envelope(res, {
+          status: 404,
+          tenantId: ctx.tenantId,
+          error: { code: 'NOT_FOUND', message: 'Calendar not found.' },
+        });
+        return;
+      }
+      auditFromCtx(ctx, 'calendar.updated', 'calendar', updated.id, { name: updated.name, via: 'api_v1' });
+      sendV1Envelope(res, { tenantId: ctx.tenantId, data: updated });
+    } catch (err) {
+      sendV1Envelope(res, {
+        status: 400,
+        tenantId: ctx.tenantId,
+        error: { code: 'INVALID_CALENDAR', message: err instanceof Error ? err.message : 'Invalid calendar payload.' },
+      });
+    }
+  });
+
+  app.delete('/api/v1/calendars/:id', (req, res) => {
+    const ctx = requirePublicApiAuth(req, res, 'pipeline:trigger');
+    if (!ctx) return;
+    if (ctx.user && !ctx.permissions.includes('connections:manage')) {
+      sendV1Envelope(res, {
+        status: 403,
+        tenantId: ctx.tenantId,
+        error: { code: 'FORBIDDEN', message: 'Missing connections:manage permission.' },
+      });
+      return;
+    }
+    const result = calendarManager.deleteCalendar(ctx.tenantId, req.params.id);
+    if (!result.deleted) {
+      sendV1Envelope(res, {
+        status: 404,
+        tenantId: ctx.tenantId,
+        error: { code: 'NOT_FOUND', message: 'Calendar not found.' },
+      });
+      return;
+    }
+    auditFromCtx(ctx, 'calendar.deleted', 'calendar', req.params.id, { unlinkedJobs: result.unlinkedJobs, via: 'api_v1' });
+    sendV1Envelope(res, { tenantId: ctx.tenantId, data: { deleted: true, unlinked_jobs: result.unlinkedJobs } });
+  });
+
+  app.post('/api/v1/schedule/preview', (req, res) => {
+    const ctx = requirePublicApiAuth(req, res, 'runs:read');
+    if (!ctx) return;
+    try {
+      const rawCron = typeof req.body?.cronExpression === 'string' ? req.body.cronExpression : '0 */6 * * *';
+      const { cronExpression: resolvedCron, scheduleConfig } = sanitizeScheduleConfig(
+        req.body?.scheduleConfig && typeof req.body.scheduleConfig === 'object'
+          ? (req.body.scheduleConfig as Partial<JobScheduleConfig>)
+          : undefined,
+        rawCron,
+      );
+      const count = Math.max(1, Math.min(20, Number(req.body?.count) || 5));
+      const calendars = calendarManager.getCalendarsByIds(ctx.tenantId, scheduleConfig.calendarIds);
+      const evaluation = evaluateSchedule(resolvedCron, scheduleConfig, calendars, { fromDate: new Date(), count });
+      sendV1Envelope(res, { tenantId: ctx.tenantId, data: evaluation });
+    } catch (err) {
+      sendV1Envelope(res, {
+        status: 400,
+        tenantId: ctx.tenantId,
+        error: { code: 'INVALID_SCHEDULE', message: err instanceof Error ? err.message : 'Invalid schedule configuration.' },
+      });
+    }
   });
 
   // ---------------------------------------------------------------------------

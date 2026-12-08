@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Archive,
   BookOpen,
   CalendarClock,
   ClipboardList,
@@ -10,12 +11,15 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  Lock,
   Moon,
   Play,
   Rows3,
   Search,
+  ServerCog,
   Settings2,
   Shield,
+  ShieldCheck,
   Sun,
   TableProperties,
   Users,
@@ -249,14 +253,62 @@ export function CommandPalette({ open, onClose, onNavigate, onRunAllPipelines }:
           },
         },
         {
-          id: 'nav-enterprise-security',
+          id: 'nav-security-oidc',
           group: 'nav',
-          label: t.nav.enterprise_security,
-          subtitle: t.titles.enterprise_security,
-          keywords: 'oidc sso keycloak entra kms vault rotation mtls nats queue dlq backup restore',
+          label: `${t.nav.securityGroup} · ${t.nav.security_oidc}`,
+          subtitle: t.titles.security_oidc,
+          keywords: 'oidc sso keycloak entra okta login callback security sicurezza',
+          icon: ShieldCheck,
+          onSelect: () => {
+            onNavigate('security_oidc');
+            onClose();
+          },
+        },
+        {
+          id: 'nav-security-kms',
+          group: 'nav',
+          label: `${t.nav.securityGroup} · ${t.nav.security_kms}`,
+          subtitle: t.titles.security_kms,
+          keywords: 'kms vault aws gcp chiavi keys rotation encryption cifratura security sicurezza',
           icon: KeyRound,
           onSelect: () => {
-            onNavigate('enterprise_security');
+            onNavigate('security_kms');
+            onClose();
+          },
+        },
+        {
+          id: 'nav-security-mtls',
+          group: 'nav',
+          label: `${t.nav.securityGroup} · ${t.nav.security_mtls}`,
+          subtitle: t.titles.security_mtls,
+          keywords: 'mtls tls certificates x509 pem certificati security sicurezza',
+          icon: Lock,
+          onSelect: () => {
+            onNavigate('security_mtls');
+            onClose();
+          },
+        },
+        {
+          id: 'nav-security-queue',
+          group: 'nav',
+          label: `${t.nav.securityGroup} · ${t.nav.security_queue}`,
+          subtitle: t.titles.security_queue,
+          keywords: 'nats jetstream queue dlq worker async coda asincrona security sicurezza',
+          icon: ServerCog,
+          onSelect: () => {
+            onNavigate('security_queue');
+            onClose();
+          },
+        },
+        {
+          id: 'nav-security-backups',
+          group: 'nav',
+          label: `${t.nav.securityGroup} · ${t.nav.security_backups}`,
+          subtitle: t.titles.security_backups,
+          keywords: 'backup backups restore snapshot disaster recovery ripristino security sicurezza',
+          icon: Archive,
+          onSelect: () => {
+            onNavigate('security_backups');
             onClose();
           },
         },

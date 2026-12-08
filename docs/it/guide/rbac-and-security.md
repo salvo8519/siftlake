@@ -33,14 +33,17 @@ Genera chiavi dedicate per workspace (`udc_live_...`) in **API Management** per 
 - **Tier di rate-limit**: `starter` (60/min), `pro` (300/min), `enterprise` (1.200/min), o limiti personalizzati con quote giornaliere.
 - Le chiavi vengono salvate esclusivamente come hash crittografici — il segreto in chiaro viene mostrato una sola volta al momento della creazione.
 
-## Controlli di Sicurezza Enterprise (KMS, mTLS, OIDC, Backup)
+## Controlli di Sicurezza Enterprise (Viste Dirette in Sidebar)
+
+La console SiftLake organizza la navigazione in tre macro-sezioni ERP collassabili — **Operazioni**, **Governance** (Utenti, Ruoli, Audit Log) e **Sicurezza** (tutte esplose e collassabili su desktop; a fisarmonica su mobile). Ogni modulo di sicurezza è accessibile direttamente dalla sezione **Sicurezza** della sidebar come vista dedicata:
 
 ![SiftLake Sicurezza Enterprise e KMS](../../assets/screenshots/it/11-enterprise-security.png)
 
-- **Cifratura & Rotazione KMS**: le credenziali dei connettori e i segreti webhook sono cifrati at-rest con `AES-256-GCM`. Supporta rotazione chiavi zero-downtime e integrazione opzionale con HashiCorp Vault Transit, AWS KMS o GCP KMS.
-- **Certificati Client mTLS**: carica e assegna certificati X.509 client per i connettori `http_get` e `sql_query`.
-- **SSO / OIDC**: integrazione opzionale PKCE + JWKS con Keycloak, Microsoft Entra ID o Okta.
-- **Backup Cifrati**: esporta e verifica snapshot cifrati `AES-256-GCM` (`UDCBK2`) tramite il segreto radice configurato.
+- **SSO / OIDC**: integrazione opzionale PKCE + JWKS con Keycloak, Microsoft Entra ID o Okta e mappatura fail-closed gruppi-ruoli.
+- **Chiavi & KMS**: credenziali dei connettori e segreti webhook cifrati at-rest con `AES-256-GCM`, rotazione chiavi zero-downtime e supporto HashiCorp Vault Transit, AWS KMS o GCP KMS.
+- **Certificati mTLS**: carica e monitora certificati X.509 client e CA bundle per i connettori `http_get` e `sql_query`.
+- **Coda Asincrona**: configura NATS JetStream per l'offload dei payload pesanti e rigioca i job in Dead Letter Queue.
+- **Backup & Ripristino**: esporta e verifica snapshot cifrati `AES-256-GCM` (`UDCBK2`) con verifica reale `PRAGMA integrity_check`.
 
 ## Audit Log a Catena Hash
 

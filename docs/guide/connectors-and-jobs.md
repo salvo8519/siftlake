@@ -45,12 +45,15 @@ Payloads are parsed into normalized records across `csv`, `xlsx`, `json`, `jsonl
 - **Archives (`zip`)**: Supports `includeRegex` / `excludeRegex` rules (ReDoS-guarded) and blocks Zip-Slip path escapes.
 - **Collection Modes**: Configure `INCREMENTAL` (SHA-256 deduplicated), `AGGREGATE` (multi-file folder sweep), or `LATEST` extraction policies per job.
 
-## Cron Scheduler & Execution Monitor
+## Visual Schedule Builder, Operational Calendars & Execution Monitor
 
-- **Cron Scheduler**: Configure standard 5-field cron expressions and monitor next-run timestamps in **Scheduler**.
+- **Visual Schedule Builder (`Visual | Advanced Cron`)**: Available in both **Extraction Jobs** and **Scheduler**. Build schedules visually (every N minutes/hours, daily, weekly with interactive day selectors, monthly) with explicit timezone selection (`Europe/Rome`, `UTC`, etc.), or switch to **Advanced Cron** for custom 5-field expressions.
+- **Reusable Operational Calendars**: Create shared holiday calendars, maintenance blackout windows, or business-day policies under **Scheduler → Operational Calendars** (pre-seeded with Italian national holidays and Sunday maintenance windows) and attach them to multiple jobs.
+- **Per-Job Exceptions & Live Simulation**: Add local job exceptions (`exclude_date`, `exclude_range`, `blackout_window`, or `include_date` forced extra runs) and preview the next 5 valid runs alongside skipped blackout occurrences via `POST /api/v1/schedule/preview`.
 
 ![SiftLake Cron Scheduler](../assets/screenshots/03-scheduler.png)
 
 - **Executions Ledger**: Inspect the immutable `collector_runs` ledger, raw RustFS/S3 Bronze objects, and structured JSON logs in **Executions**.
 
 ![SiftLake Executions Monitor](../assets/screenshots/04-executions.png)
+

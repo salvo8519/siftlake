@@ -494,6 +494,21 @@ export function getConsoleDb(): DatabaseSync {
 
     CREATE INDEX IF NOT EXISTS idx_backup_snapshots_tenant ON backup_snapshots(tenant_id, created_at DESC);
 
+    CREATE TABLE IF NOT EXISTS schedule_calendars (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      timezone TEXT NOT NULL DEFAULT 'Europe/Rome',
+      kind TEXT NOT NULL DEFAULT 'custom',
+      rules_json TEXT NOT NULL DEFAULT '[]',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_schedule_calendars_tenant ON schedule_calendars(tenant_id, is_default DESC, created_at ASC);
+
     CREATE INDEX IF NOT EXISTS idx_re_assets_tenant_price ON real_estate_assets(tenant_id, price_eur DESC);
     CREATE INDEX IF NOT EXISTS idx_re_assets_tenant_quote ON real_estate_assets(tenant_id, quote_date DESC);
     CREATE INDEX IF NOT EXISTS idx_infra_works_tenant_budget ON infrastructure_works(tenant_id, budget_eur DESC);
@@ -556,6 +571,12 @@ export function getConsoleDb(): DatabaseSync {
   }
   if (!auditColNames.has('entry_hash')) {
     db.exec('ALTER TABLE audit_logs ADD COLUMN entry_hash TEXT;');
+  }
+
+  const jobCols = db.prepare('PRAGMA table_info(collector_jobs)').all() as Array<{ name: string }>;
+  const jobColNames = new Set(jobCols.map((c) => c.name));
+  if (!jobColNames.has('schedule_config_json')) {
+    db.exec('ALTER TABLE collector_jobs ADD COLUMN schedule_config_json TEXT;');
   }
 
   const now = new Date().toISOString();

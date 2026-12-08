@@ -16,12 +16,15 @@ import {
   CollectorSourceRecord,
   JobExtractionMode,
   JobMatchPreviewResult,
+  JobScheduleConfig,
+  ScheduleCalendarRecord,
   SourceFormat,
 } from '../types/collector';
 import { formatRunStatus } from '../utils/formatters';
 import {
   Button,
   ConfirmModal,
+  createClientDefaultScheduleConfig,
   DetailField,
   DetailGrid,
   DetailSection,
@@ -36,17 +39,10 @@ import {
   TablePagination,
   usePagination,
   useToast,
+  VisualScheduleBuilder,
 } from './ui';
 
 const ALL_FORMATS: SourceFormat[] = ['csv', 'xlsx', 'json', 'jsonl', 'xml', 'txt', 'zip', 'pdf'];
-
-const CRON_PRESETS: Array<{ labelIt: string; labelEn: string; expr: string }> = [
-  { labelIt: 'Ogni 15m', labelEn: 'Every 15m', expr: '*/15 * * * *' },
-  { labelIt: 'Ogni ora', labelEn: 'Hourly', expr: '0 * * * *' },
-  { labelIt: 'Ogni 6h', labelEn: 'Every 6h', expr: '0 */6 * * *' },
-  { labelIt: 'Giornaliero 02:00', labelEn: 'Daily 02:00', expr: '0 2 * * *' },
-  { labelIt: 'Lun-Ven 06:00', labelEn: 'Mon-Fri 06:00', expr: '0 6 * * 1-5' },
-];
 
 function statusTone(status: string | null): string {
   if (status === 'SUCCESS') return 'text-emerald-700 dark:text-emerald-400';
@@ -67,6 +63,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
   const dateFmt = locale === 'it' ? 'it-IT' : 'en-US';
 
   const [jobs, setJobs] = useState<CollectorJobRecord[]>([]);
+  const [calendars, setCalendars] = useState<ScheduleCalendarRecord[]>([]);
   const [sources, setSources] = useState<CollectorSourceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
@@ -81,6 +78,9 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
   const [fDesc, setFDesc] = useState('');
   const [fSourceId, setFSourceId] = useState('');
   const [fCron, setFCron] = useState('0 */6 * * *');
+  const [fScheduleConfig, setFScheduleConfig] = useState<JobScheduleConfig>(() =>
+    createClientDefaultScheduleConfig('0 */6 * * *'),
+  );
   const [fMode, setFMode] = useState<JobExtractionMode>('latest');
   const [fBasePath, setFBasePath] = useState('');
   const [fRecursive, setFRecursive] = useState(true);
@@ -115,6 +115,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
       if (jobsRes.ok) {
         const body = await jobsRes.json();
         setJobs(Array.isArray(body.jobs) ? (body.jobs as CollectorJobRecord[]) : []);
+        setCalendars(Array.isArray(body.calendars) ? (body.calendars as ScheduleCalendarRecord[]) : []);
       }
       if (srcRes.ok) {
         const body = await srcRes.json();
@@ -160,6 +161,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
     const defaultSrc = sources[0];
     setFSourceId(defaultSrc?.id ?? '');
     setFCron('0 */6 * * *');
+    setFScheduleConfig(createClientDefaultScheduleConfig('0 */6 * * *'));
     setFMode('incremental');
     setFBasePath(defaultSrc?.endpointOrPath ?? '');
     setFRecursive(true);
@@ -184,6 +186,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
     setFDesc(job.description);
     setFSourceId(job.sourceId);
     setFCron(job.cronExpression);
+    setFScheduleConfig(job.scheduleConfig ?? createClientDefaultScheduleConfig(job.cronExpression));
     setFMode(job.mode);
     setFBasePath(job.basePath);
     setFRecursive(job.recursive);
@@ -253,6 +256,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
         description: fDesc.trim(),
         sourceId: fSourceId,
         cronExpression: fCron.trim(),
+        scheduleConfig: fScheduleConfig,
         basePath: fBasePath.trim(),
         recursive: fRecursive,
         includeRegex: fIncludeRegex.trim(),
@@ -421,7 +425,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
                   <th className="px-4 py-2.5">{t.jobsView.colSource}</th>
                   <th className="px-4 py-2.5">{t.jobsView.colMode}</th>
                   <th className="px-4 py-2.5">{t.jobsView.colRegexFormats}</th>
-                  <th className="px-4 py-2.5">{locale === 'it' ? 'Tentativi / Timeout' : 'Retry / Timeout'}</th>
+                  <th className="px-4 py-2.5">{locale === 'it' ? 'Pianificazione' : 'Schedule'}</th>
                   <th className="px-4 py-2.5">{t.jobsView.colStatus}</th>
                   <th className="px-4 py-2.5">{t.jobsView.colLastRun}</th>
                   <th className="px-4 py-2.5 text-right">{t.common.actions}</th>
@@ -473,10 +477,20 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
                               : `Filter: ${job.includeRegex}`}
                         </p>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-slate-600 tabular-nums dark:text-slate-300">
-                        <p>{job.retryMax}x · {job.timeoutSeconds}s</p>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                          {job.recursive ? (locale === 'it' ? 'Ricorsivo' : 'Recursive') : locale === 'it' ? 'Cartella root' : 'Root only'}
+                      <td className="px-4 py-3 whitespace-nowrap text-[11px] text-slate-600 dark:text-slate-300">
+                        <p className="max-w-[200px] truncate font-medium text-slate-800 dark:text-slate-200">
+                          {locale === 'it'
+                            ? job.scheduleSummaryIt || job.cronExpression
+                            : job.scheduleSummaryEn || job.cronExpression}
+                        </p>
+                        <p className="font-mono text-[10px] text-slate-400 tabular-nums dark:text-slate-500">
+                          {job.cronExpression}
+                          {job.scheduleConfig && job.scheduleConfig.calendarIds.length > 0
+                            ? ` · ${job.scheduleConfig.calendarIds.length} ${locale === 'it' ? 'cal.' : 'cal.'}`
+                            : ''}
+                          {job.scheduleConfig && job.scheduleConfig.exceptions.length > 0
+                            ? ` · ${job.scheduleConfig.exceptions.length} ${locale === 'it' ? 'ecc.' : 'exc.'}`
+                            : ''}
                         </p>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -711,11 +725,37 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
                     mono
                   />
                   <DetailField
-                    label={locale === 'it' ? 'Pianificazione Cron' : 'Cron Schedule'}
-                    value={inspectingJob.cronExpression}
+                    label={locale === 'it' ? 'Pianificazione' : 'Schedule'}
+                    value={
+                      locale === 'it'
+                        ? inspectingJob.scheduleSummaryIt || inspectingJob.cronExpression
+                        : inspectingJob.scheduleSummaryEn || inspectingJob.cronExpression
+                    }
+                    fullWidth
+                  />
+                  <DetailField
+                    label={locale === 'it' ? 'Espressione Cron & Timezone' : 'Cron & Timezone'}
+                    value={`${inspectingJob.cronExpression} · ${inspectingJob.scheduleConfig?.timezone ?? 'Europe/Rome'}`}
                     mono
                     copyValue={inspectingJob.cronExpression}
+                    fullWidth
                   />
+                  {inspectingJob.scheduleConfig && inspectingJob.scheduleConfig.calendarIds.length > 0 && (
+                    <DetailField
+                      label={locale === 'it' ? 'Calendari operativi' : 'Operational Calendars'}
+                      value={inspectingJob.scheduleConfig.calendarIds
+                        .map((id) => calendars.find((c) => c.id === id)?.name ?? id)
+                        .join(' · ')}
+                      fullWidth
+                    />
+                  )}
+                  {inspectingJob.scheduleConfig && inspectingJob.scheduleConfig.exceptions.length > 0 && (
+                    <DetailField
+                      label={locale === 'it' ? 'Eccezioni locali' : 'Local Exceptions'}
+                      value={`${inspectingJob.scheduleConfig.exceptions.length} ${locale === 'it' ? 'regole attive' : 'active rules'}`}
+                      fullWidth
+                    />
+                  )}
                   <DetailField
                     label={t.jobsView.colLastRun}
                     value={
@@ -795,50 +835,28 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
             />
           </label>
 
-          {/* Cron & Presets */}
-          <div className="rounded-lg border border-[#dde3ec] dark:border-[#293545] bg-[#f5f7fa] dark:bg-[#0f141a]/70 p-3 space-y-2.5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldCron}</span>
-                <FormInput
-                  type="text"
-                  required
-                  value={fCron}
-                  onChange={(e) => setFCron(e.target.value)}
-                  placeholder="0 */6 * * *"
-                  className="font-mono"
-                />
-              </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldMode}</span>
+            <FormSelect
+              value={fMode}
+              onChange={(e) => setFMode(e.target.value as JobExtractionMode)}
+            >
+              <option value="latest">{t.jobsView.modeLatest}</option>
+              <option value="incremental">{t.jobsView.modeIncremental}</option>
+              <option value="aggregate">{t.jobsView.modeAggregate}</option>
+            </FormSelect>
+          </label>
 
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldMode}</span>
-                <FormSelect
-                  value={fMode}
-                  onChange={(e) => setFMode(e.target.value as JobExtractionMode)}
-                >
-                  <option value="latest">{t.jobsView.modeLatest}</option>
-                  <option value="incremental">{t.jobsView.modeIncremental}</option>
-                  <option value="aggregate">{t.jobsView.modeAggregate}</option>
-                </FormSelect>
-              </label>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {CRON_PRESETS.map((p) => (
-                <button
-                  key={p.expr}
-                  type="button"
-                  onClick={() => setFCron(p.expr)}
-                  className={`rounded border px-2 py-1 font-mono text-[10px] transition-colors ${
-                    fCron === p.expr
-                      ? 'border-blue-600 dark:border-blue-500 bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
-                      : 'border-[#dde3ec] dark:border-[#293545] bg-white dark:bg-[#161d26] text-slate-600 dark:text-slate-300 hover:bg-[#eef2f6] dark:hover:bg-[#1e2733]'
-                  }`}
-                >
-                  {locale === 'it' ? p.labelIt : p.labelEn} ({p.expr})
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Visual Schedule Builder + Operational Calendars & Exceptions */}
+          <VisualScheduleBuilder
+            cronExpression={fCron}
+            scheduleConfig={fScheduleConfig}
+            calendars={calendars}
+            onChange={(nextCron, nextCfg) => {
+              setFCron(nextCron);
+              setFScheduleConfig(nextCfg);
+            }}
+          />
 
           {/* Folder & Regex Matching */}
           <div className="rounded-lg border border-[#dde3ec] dark:border-[#293545] bg-white dark:bg-[#161d26] p-3 space-y-3">

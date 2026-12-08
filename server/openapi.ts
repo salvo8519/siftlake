@@ -223,6 +223,36 @@ export function buildOpenApiSpec() {
             role: { type: 'string', enum: ['super_admin', 'tenant_admin', 'operator', 'viewer', 'api_key'] },
           },
         },
+        ScheduleCalendar: {
+          type: 'object',
+          required: ['id', 'name', 'kind', 'timezone', 'rules'],
+          properties: {
+            id: { type: 'string', example: 'cal_italy_holidays' },
+            name: { type: 'string', example: 'Festivita Nazionali Italia' },
+            description: { type: 'string' },
+            kind: { type: 'string', enum: ['holidays', 'maintenance', 'business_hours', 'custom'] },
+            timezone: { type: 'string', example: 'Europe/Rome' },
+            rules: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'type'],
+                properties: {
+                  id: { type: 'string' },
+                  type: { type: 'string', enum: ['date', 'date_range', 'weekday_block', 'time_window'] },
+                  date: { type: 'string', example: '2026-12-25' },
+                  startDate: { type: 'string', example: '2026-08-10' },
+                  endDate: { type: 'string', example: '2026-08-20' },
+                  daysOfWeek: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
+                  startTime: { type: 'string', example: '02:00' },
+                  endTime: { type: 'string', example: '04:00' },
+                  label: { type: 'string' },
+                },
+              },
+            },
+            linkedJobsCount: { type: 'integer', example: 2 },
+          },
+        },
       },
     },
     paths: {
@@ -723,6 +753,116 @@ export function buildOpenApiSpec() {
           summary: 'Decrypt, decompress to temp SQLite DB, and run PRAGMA integrity_check',
           parameters: [{ name: 'backupId', in: 'path', required: true, schema: { type: 'string' } }],
           responses: { '200': { description: 'Verified restore report' } },
+        },
+      },
+      '/api/v1/calendars': {
+        get: {
+          tags: ['Runs & Operations'],
+          summary: 'List reusable operational calendars (holidays, blackout maintenance windows, business days)',
+          parameters: [
+            { $ref: '#/components/parameters/TenantHeader' },
+            { $ref: '#/components/parameters/PageParam' },
+            { $ref: '#/components/parameters/PageSizeParam' },
+          ],
+          responses: {
+            '200': {
+              description: 'Paginated reusable operational calendars envelope',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      api_version: { type: 'string' },
+                      request_id: { type: 'string', format: 'uuid' },
+                      timestamp: { type: 'string', format: 'date-time' },
+                      tenant_id: { type: 'string' },
+                      success: { type: 'boolean', const: true },
+                      data: { type: 'array', items: { $ref: '#/components/schemas/ScheduleCalendar' } },
+                      meta: { $ref: '#/components/schemas/EnvelopeMeta' },
+                      error: { type: 'null' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        post: {
+          tags: ['Runs & Operations'],
+          summary: 'Create a reusable operational calendar with exclusion dates or blackout windows',
+          parameters: [{ $ref: '#/components/parameters/TenantHeader' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ScheduleCalendar' },
+              },
+            },
+          },
+          responses: {
+            '201': { description: 'Created operational calendar envelope' },
+            '400': { description: 'Invalid calendar payload', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          },
+        },
+      },
+      '/api/v1/calendars/{id}': {
+        put: {
+          tags: ['Runs & Operations'],
+          summary: 'Update an existing reusable operational calendar',
+          parameters: [
+            { $ref: '#/components/parameters/TenantHeader' },
+            { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ScheduleCalendar' },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Updated calendar envelope' },
+            '404': { description: 'Calendar not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          },
+        },
+        delete: {
+          tags: ['Runs & Operations'],
+          summary: 'Delete an operational calendar and automatically unlink it from scheduled jobs',
+          parameters: [
+            { $ref: '#/components/parameters/TenantHeader' },
+            { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': { description: 'Deletion summary envelope' },
+            '404': { description: 'Calendar not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          },
+        },
+      },
+      '/api/v1/schedule/preview': {
+        post: {
+          tags: ['Runs & Operations'],
+          summary: 'Simulate next valid runs and skipped blackout occurrences for a visual or cron schedule',
+          parameters: [{ $ref: '#/components/parameters/TenantHeader' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    cronExpression: { type: 'string', example: '0 8 * * 1-5' },
+                    scheduleConfig: { type: 'object', additionalProperties: true },
+                    count: { type: 'integer', minimum: 1, maximum: 20, default: 5 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Schedule preview with human-readable summaries, upcoming valid runs, and skipped occurrences' },
+            '400': { description: 'Invalid schedule configuration', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          },
         },
       },
     },

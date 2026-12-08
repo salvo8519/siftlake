@@ -15,4 +15,6 @@ export * from './CommandPalette';
 export * from './ToastContext';
 export * from './DetailInspector';
 export * from './BrandLogo';
+export * from './VisualScheduleBuilder';
+
 

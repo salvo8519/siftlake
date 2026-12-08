@@ -33,14 +33,17 @@ Generate workspace-scoped keys (`udc_live_...`) in **API Management** for extern
 - **Rate-limit tiers**: `starter` (60/min), `pro` (300/min), `enterprise` (1,200/min), or custom limits with daily quotas.
 - Keys are stored strictly as cryptographic hashes — the raw secret is shown only once at creation time.
 
-## Enterprise Security Controls (KMS, mTLS, OIDC, Backups)
+## Enterprise Security Controls (Direct Sidebar Views)
+
+SiftLake organizes console navigation into three collapsible ERP macro-sections — **Operations**, **Governance** (Users, Roles, Audit Log), and **Security** (expanded by default and collapsible on desktop; accordion on mobile). Every enterprise security capability is directly accessible from the **Security** sidebar section as a dedicated view:
 
 ![SiftLake Enterprise Security and KMS](../assets/screenshots/11-enterprise-security.png)
 
-- **Encryption & KMS Rotation**: Connector credentials and webhook secrets are encrypted at rest with `AES-256-GCM`. Supports zero-downtime key rotation and optional HashiCorp Vault Transit, AWS KMS, or GCP KMS.
-- **mTLS Client Certificates**: Upload and assign client certificates for `http_get` and `sql_query` connectors.
-- **SSO / OIDC**: Optional PKCE + JWKS integration with Keycloak, Microsoft Entra ID, or Okta.
-- **Encrypted Backups**: Export and verify AES-256-GCM encrypted workspace snapshots (`UDCBK2` format) using the configured root secret material.
+- **SSO / OIDC**: Optional PKCE + JWKS integration with Keycloak, Microsoft Entra ID, or Okta and fail-closed group-to-role mapping.
+- **Keys & KMS**: Connector credentials and webhook secrets are encrypted at rest with `AES-256-GCM`, supporting zero-downtime key rotation and optional HashiCorp Vault Transit, AWS KMS, or GCP KMS.
+- **mTLS Certificates**: Upload and monitor client X.509 certificates and CA bundles for `http_get` and `sql_query` connectors.
+- **Async Queue**: Configure NATS JetStream worker offload for heavy payloads and replay Dead Letter Queue jobs.
+- **Backups & Restore**: Export and verify AES-256-GCM encrypted workspace snapshots (`UDCBK2` format) using `PRAGMA integrity_check`.
 
 ## Hash-Chained Audit Log
 
