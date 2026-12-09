@@ -19,7 +19,6 @@ pub enum TypedValue {
 
 #[derive(Debug, Clone)]
 pub struct ValidatedRecord {
-    pub row_index: u64,
     pub values: BTreeMap<String, TypedValue>,
 }
 
@@ -81,10 +80,7 @@ pub fn validate_and_normalize(
         typed_values.insert(rule.field.clone(), parsed);
     }
 
-    Ok(ValidatedRecord {
-        row_index: row.row_index,
-        values: typed_values,
-    })
+    Ok(ValidatedRecord { values: typed_values })
 }
 
 fn parse_and_check_rule(raw: &str, rule: &FieldRule) -> Result<TypedValue, (String, String)> {
