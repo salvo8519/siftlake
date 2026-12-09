@@ -17,7 +17,7 @@ This document is the authoritative operational reference for engineers and codin
 | Reset local database | `make db-reset` | Destructive local reset (removes `./data/pglite` or resets Compose DB and re-migrates). |
 | TypeScript check + Biome check | `npm run lint && npm run check && npm run check:size` | Zero TypeScript errors (`tsc --noEmit`) and zero Biome errors (`biome check .`). Auto-fix formatting with `npm run check:fix`. |
 | Production frontend build | `npm run build` | Builds Vite bundle into `dist/`. |
-| Backend, RLS & module test suite | `npm test` | Runs all 6 Node test suites (40 tests) on isolated PGlite PG 18.7 instances (or live PG 18 when `DATABASE_URL` is set). |
+| Backend, RLS & module test suite | `npm test` | Runs every Node test file listed in the `test` script on isolated PGlite PG 18.7 instances (or live PG 18 when `DATABASE_URL` is set). |
 | RLS policy suite only | `npm run test:rls` | Executes `tests/db-rls.test.ts` (dual-target PGlite / PostgreSQL 18). |
 | API golden characterization suite | `npm run test:characterization` | Runs 9 API golden snapshot suites (`tests/characterization/api-golden.test.ts`). **Never regenerate snapshots silently.** |
 | Docs-as-Code sync & check | `npm run docs:sync` / `npm run docs:sync -- --check` | Keeps bilingual EN + IT reference docs and `docs/reference/openapi.json` synchronized with source code. |
@@ -70,7 +70,7 @@ This document is the authoritative operational reference for engineers and codin
 Before finalizing any change:
 
 1. `npm run check` and `npm run lint` pass with 0 errors.
-2. `npm test` passes all test suites (40+ tests, 0 failures).
+2. `npm test` passes every test suite with 0 failures.
 3. `npm run test:characterization` passes all 9 golden snapshots unchanged (unless an intentional version or contract change was explicitly approved).
 4. `npm run docs:sync -- --check` passes with 0 drift.
 5. `npm run build` succeeds cleanly.

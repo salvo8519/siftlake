@@ -43,7 +43,7 @@
 | **Data Reliability** | `SHA-256` payload deduplication · atomic source locks · immutable raw archive (**RustFS / S3**) · row-level **Quarantine** with inline repair & replay (valid sibling rows never abort) |
 | **Security & Governance** | Interactive **RBAC matrix** (DB-trigger guarded) · tiered API Keys · `scrypt` + `AES-256-GCM` + zero-downtime KMS rotation · mTLS · OIDC (PKCE/JWKS) · SHA-256 hash-chained audit logs · encrypted backups (`UDCBK2`) |
 | **Polyglot Scale-Out** | Unified **Node.js 22 / TypeScript** Console & API Gateway (Drizzle + **PostgreSQL 18.7 / PGlite**) + standalone **Go 1.23 Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + **NATS JetStream** + **Docker / Helm** |
-| **Automated Verification** | **40 backend/security/RLS tests** + **9 API golden characterization suites** + **10 live full-channel E2E tests** + **real PostgreSQL 18 / NATS container suite** + **Playwright E2E** + **Biome** + **CI-enforced Docs-as-Code** (`Zensical`) |
+| **Automated Verification** | **Backend, security and RLS tests** + **9 API golden characterization suites** + **10 live full-channel E2E tests** + **real PostgreSQL 18 / NATS container suite** + **Playwright E2E** + **Biome** + **CI-enforced Docs-as-Code** (`Zensical`) |
 
 ---
 
@@ -329,7 +329,7 @@ npm run check
 npm run lint
 npm run build
 
-# 1. Backend unit, parser, contract, crypto, OIDC, KMS, mTLS, backup & fail-closed RLS suite (40 tests)
+# 1. Backend unit, parser, contract, crypto, OIDC, KMS, mTLS, backup & fail-closed RLS suite
 npm test
 
 # 2. Deterministic API golden characterization suite (9 suites)
@@ -381,7 +381,7 @@ siftlake/
 │   └── capture-showcase.mjs   # Reproducible headless Chromium + FFmpeg screenshot & video pipeline
 ├── docs/ & zensical.toml      # Single-maintainer Zensical documentation portal + Architecture Decision Records (docs/adr/)
 ├── AGENTS.md / CHANGELOG.md   # Engineering invariants & release history
-└── tests/                     # 40 backend/RLS tests, 9 golden snapshots, 10-channel E2E, benchmark & Playwright
+└── tests/                     # Backend/RLS tests, 9 golden snapshots, 10-channel E2E, benchmark & Playwright
 ```
 
 ---

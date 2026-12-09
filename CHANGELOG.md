@@ -46,11 +46,12 @@ SiftLake **5.0.0** unifies the entire platform—Operational Console, REST API G
 
 - **Modular frontend & shared domain types**:
   - Shared domain types consolidated in `shared/types/` (`src/types.ts` re-exports from `shared/types`).
-  - Large React operational views (`SourcesView`, `SecurityView`, `JobsView`, `ConnectionsView`) refactored into focused subcomponents (`< 500` lines per file).
+  - Every React view and sub-component under `src/components` stays below 500 lines, enforced in CI by `npm run check:size`. Large views are split into a `use<View>` hook (state, data loading, handlers) and sub-components that receive its view model (Sources, Security, Jobs, Connections, API Management, Roles, Visual Schedule Builder, Webhooks, Onboarding, Quarantine, Dashboard, Login, Executions, Users, Datasets, Command Palette).
+  - Dataset export (CSV and JSON) is shared by the console and the public API (`server/http/datasetExport.ts`), and the pipeline closes every early exit (lock held, source unchanged, fetch failed, duplicate payload) through one path that records the run, notifies the console and fires `pipeline.failed` webhooks.
   - Reorganized collapsible 3-section ERP navigation sidebar promoting **Keys & KMS** (`nav-item-security_kms`) and **Backups** directly under Security & Governance.
   - Deduplicated cron scheduling, connector schema definitions, and validation utilities into shared modules.
 - **CI/CD & Documentation**:
-  - GitHub Actions CI (`ci.yml`) runs against PostgreSQL 18.7 service containers, enforces Biome, TypeScript, 40 unit/RLS tests, 9 golden characterization tests, Go `sqlc` + race tests, Rust `clippy` + tests, and zero-drift `npm run docs:sync -- --check`.
+  - GitHub Actions CI (`ci.yml`) runs against PostgreSQL 18.7 service containers, enforces Biome, TypeScript, the 500-line component limit, unit/RLS tests, 9 golden characterization tests, Go `sqlc` + race tests, Rust `clippy` + tests, and zero-drift `npm run docs:sync -- --check`.
   - Regenerated bilingual EN/IT C4 architecture diagrams (`docs/assets/diagrams/`), 26 Retina screenshots, and EN/IT live demo captures aligned with v5.0.0.
 
 ### Fixed
