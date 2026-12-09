@@ -102,6 +102,45 @@ export function useOnboardingWizard({ open, onClose, onNavigate, onCompleted }: 
     }
   };
 
+  /** Sends a sample to schema inference and pre-fills schema, source and mappings (step 3). */
+  const inferFromSample = async (filename: string, content: string, format: SourceFormat) => {
+    setSampleFilename(filename);
+    setSampleContent(content);
+    setSampleFormat(format);
+
+    const res = await authFetch('/api/schemas/infer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename, content, format }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErrorMsg(body.error ?? `HTTP ${res.status}`);
+      return;
+    }
+    const inf = body.inferred as InferredSchemaResult;
+    const suffix = Math.floor(100 + Math.random() * 900);
+    setInferred(inf);
+    setSchemaId(`${inf.suggestedId}_${suffix}`);
+    setSchemaName(inf.suggestedName);
+    setSourceId(`src_${inf.suggestedId}_${suffix}`);
+    setSourceName(`${inf.suggestedName} (${connector.toUpperCase()})`);
+    setMappings(
+      inf.fields.map((f) => {
+        const sug = inf.suggestedMappings.find((m) => m.targetField === f.name);
+        return (
+          sug ?? {
+            sourceColumn: f.name,
+            targetField: f.name,
+            transform: f.type === 'date' ? 'eu_date' : f.type === 'decimal' ? 'eu_decimal' : 'trim',
+          }
+        );
+      }),
+    );
+    setResourcesCreated(false);
+    setStep(3);
+  };
+
   const handleLoadSampleFile = async (ev: ChangeEvent<HTMLInputElement>) => {
     const file = ev.target.files?.[0];
     if (!file) return;
@@ -123,41 +162,7 @@ export function useOnboardingWizard({ open, onClose, onNavigate, onCompleted }: 
       } else {
         content = await file.text();
       }
-      setSampleFilename(file.name);
-      setSampleContent(content);
-      setSampleFormat(fmt);
-
-      const res = await authFetch('/api/schemas/infer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: file.name, content, format: fmt }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(body.error ?? `HTTP ${res.status}`);
-        return;
-      }
-      const inf = body.inferred as InferredSchemaResult;
-      const suffix = Math.floor(100 + Math.random() * 900);
-      setInferred(inf);
-      setSchemaId(`${inf.suggestedId}_${suffix}`);
-      setSchemaName(inf.suggestedName);
-      setSourceId(`src_${inf.suggestedId}_${suffix}`);
-      setSourceName(`${inf.suggestedName} (${connector.toUpperCase()})`);
-      setMappings(
-        inf.fields.map((f) => {
-          const sug = inf.suggestedMappings.find((m) => m.targetField === f.name);
-          return (
-            sug ?? {
-              sourceColumn: f.name,
-              targetField: f.name,
-              transform: f.type === 'date' ? 'eu_date' : f.type === 'decimal' ? 'eu_decimal' : 'trim',
-            }
-          );
-        }),
-      );
-      setResourcesCreated(false);
-      setStep(3);
+      await inferFromSample(file.name, content, fmt);
     } finally {
       setInferring(false);
       ev.target.value = '';
@@ -174,41 +179,7 @@ export function useOnboardingWizard({ open, onClose, onNavigate, onCompleted }: 
         'ORD-2026-002;Beta Logistica Spa;890,00;15/03/2026;IN_ATTESA',
         'ORD-2026-003;Gamma Tech Srl;3.210,75;18/03/2026;CONFERMATO',
       ].join('\n');
-      setSampleFilename('ordini_esempio.csv');
-      setSampleContent(sampleCsv);
-      setSampleFormat('csv');
-
-      const res = await authFetch('/api/schemas/infer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: 'ordini_esempio.csv', content: sampleCsv, format: 'csv' }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(body.error ?? `HTTP ${res.status}`);
-        return;
-      }
-      const inf = body.inferred as InferredSchemaResult;
-      const suffix = Math.floor(100 + Math.random() * 900);
-      setInferred(inf);
-      setSchemaId(`${inf.suggestedId}_${suffix}`);
-      setSchemaName(inf.suggestedName);
-      setSourceId(`src_${inf.suggestedId}_${suffix}`);
-      setSourceName(`${inf.suggestedName} (${connector.toUpperCase()})`);
-      setMappings(
-        inf.fields.map((f) => {
-          const sug = inf.suggestedMappings.find((m) => m.targetField === f.name);
-          return (
-            sug ?? {
-              sourceColumn: f.name,
-              targetField: f.name,
-              transform: f.type === 'date' ? 'eu_date' : f.type === 'decimal' ? 'eu_decimal' : 'trim',
-            }
-          );
-        }),
-      );
-      setResourcesCreated(false);
-      setStep(3);
+      await inferFromSample('ordini_esempio.csv', sampleCsv, 'csv');
     } finally {
       setInferring(false);
     }

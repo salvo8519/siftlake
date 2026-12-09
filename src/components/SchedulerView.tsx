@@ -1,5 +1,5 @@
 import { Calendar, CalendarClock, Clock, Layers, Pause, Play, Plus, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import { useEventStream } from '../realtime/EventStreamContext';
@@ -10,6 +10,7 @@ import { ScheduleDetailDrawer } from './scheduler/ScheduleDetailDrawer';
 import { ScheduledJobsTab } from './scheduler/ScheduledJobsTab';
 import { ScheduleEditDrawer } from './scheduler/ScheduleEditDrawer';
 import { formatRelativeTime } from './shared/scheduleHelpers';
+import { useJobsData } from './shared/useJobsData';
 import { Button, ConfirmModal, PageHeader, StatCard, useToast } from './ui';
 
 type SchedulerSubView = 'schedules' | 'calendars';
@@ -26,10 +27,7 @@ export function SchedulerView({ refreshSignal }: { refreshSignal: number }) {
   const canRun = hasPermission('pipeline:run');
 
   const [subView, setSubView] = useState<SchedulerSubView>('schedules');
-  const [jobs, setJobs] = useState<CollectorJobRecord[]>([]);
-  const [calendars, setCalendars] = useState<ScheduleCalendarRecord[]>([]);
-  const [sources, setSources] = useState<CollectorSourceRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { jobs, calendars, sources, loading, loadData } = useJobsData(refreshSignal);
   const [togglingMaster, setTogglingMaster] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
 
@@ -42,28 +40,6 @@ export function SchedulerView({ refreshSignal }: { refreshSignal: number }) {
   const [editingCal, setEditingCal] = useState<ScheduleCalendarRecord | null>(null);
   const [deleteCalTarget, setDeleteCalTarget] = useState<ScheduleCalendarRecord | null>(null);
   const [deletingCal, setDeletingCal] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [jobsRes, srcRes] = await Promise.all([authFetch('/api/jobs'), authFetch('/api/sources')]);
-      if (jobsRes.ok) {
-        const body = await jobsRes.json();
-        setJobs(Array.isArray(body.jobs) ? (body.jobs as CollectorJobRecord[]) : []);
-        setCalendars(Array.isArray(body.calendars) ? (body.calendars as ScheduleCalendarRecord[]) : []);
-      }
-      if (srcRes.ok) {
-        const body = await srcRes.json();
-        setSources(Array.isArray(body.sources) ? (body.sources as CollectorSourceRecord[]) : []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [authFetch]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData, refreshSignal]);
 
   const sourceMap = useMemo(() => {
     const m = new Map<string, CollectorSourceRecord>();

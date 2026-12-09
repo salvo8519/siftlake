@@ -1,4 +1,5 @@
 import { Plug, RotateCcw, Save } from 'lucide-react';
+import { ConnectorTabGroup } from './connections/ConnectorTabGroup';
 import { FtpPanel } from './connections/FtpPanel';
 import { HttpGetPanel } from './connections/HttpGetPanel';
 import { LocalDirPanel } from './connections/LocalDirPanel';
@@ -10,7 +11,6 @@ import { SftpPanel } from './connections/SftpPanel';
 import { SqlQueryPanel } from './connections/SqlQueryPanel';
 import { useConnections } from './connections/useConnections';
 import { WebhookPushPanel } from './connections/WebhookPushPanel';
-import { CONNECTOR_TABS } from './shared/connectorMetadata';
 import { Button, ConfirmModal, PageHeader, SectionCard, TablePagination } from './ui';
 import { WebhooksObservabilityPanel } from './WebhooksObservabilityPanel';
 
@@ -22,7 +22,6 @@ export function ConnectionsView() {
     isViewer,
     config,
     activeTab,
-    setActiveTab,
     loading,
     saving,
     testingKey,
@@ -95,75 +94,18 @@ export function ConnectionsView() {
 
       <SectionCard bodyClassName="p-5">
         <div className="space-y-3">
-          <div>
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-              {locale === 'it' ? 'Connettori Sorgente (Ingresso)' : 'Source Connectors (Inbound)'}
-            </p>
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#eef2f6] dark:bg-[#0f141a] border border-[#dde3ec] dark:border-[#293545] p-1">
-              {CONNECTOR_TABS.filter((tab) => tab.group === 'source').map((tab) => {
-                const tr = tab.testKey ? testResults[tab.testKey] : undefined;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'bg-white dark:bg-[#1e2733] text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <span>{locale === 'it' ? tab.labelIt : tab.labelEn}</span>
-                    {tr && (
-                      <span
-                        className={`ml-2 font-mono text-[11px] ${
-                          tr.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
-                        }`}
-                      >
-                        {tr.ok ? 'OK' : 'ERR'}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {locale === 'it' ? 'Infrastruttura & Destinazioni' : 'Platform Infrastructure & Targets'}
-            </p>
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#eef2f6] dark:bg-[#0f141a] border border-[#dde3ec] dark:border-[#293545] p-1">
-              {CONNECTOR_TABS.filter((tab) => tab.group === 'infra').map((tab) => {
-                const tr = tab.testKey ? testResults[tab.testKey] : undefined;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'bg-white dark:bg-[#1e2733] text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <span>{locale === 'it' ? tab.labelIt : tab.labelEn}</span>
-                    {tr && (
-                      <span
-                        className={`ml-2 font-mono text-[11px] ${
-                          tr.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
-                        }`}
-                      >
-                        {tr.ok ? 'OK' : 'ERR'}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <ConnectorTabGroup
+            vm={ready}
+            group="source"
+            labelClassName="text-blue-700 dark:text-blue-400"
+            label={locale === 'it' ? 'Connettori Sorgente (Ingresso)' : 'Source Connectors (Inbound)'}
+          />
+          <ConnectorTabGroup
+            vm={ready}
+            group="infra"
+            labelClassName="text-slate-500 dark:text-slate-400"
+            label={locale === 'it' ? 'Infrastruttura & Destinazioni' : 'Platform Infrastructure & Targets'}
+          />
         </div>
 
         <div className="mt-5">
