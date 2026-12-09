@@ -20,7 +20,7 @@ Previously, database tables were declared across five hand-maintained SQL files 
 
 2. **Fail-Closed Row-Level Security (`migrations/0001_rls_and_roles.sql`):**
    - Provision non-bypass role `collector_app` (`NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`).
-   - Enable and `FORCE ROW LEVEL SECURITY` on all 29 tenant-scoped tables with strict `USING` and `WITH CHECK` predicates:
+   - Enable Row-Level Security on all 29 tenant-scoped tables, with policies for `collector_app` and strict `USING` and `WITH CHECK` predicates (see the 2026-12-09 amendment below on `FORCE`):
      ```sql
      tenant_id = current_setting('app.tenant_id', true)
      ```
@@ -40,3 +40,9 @@ Previously, database tables were declared across five hand-maintained SQL files 
 
 ### Trade-offs & Mitigations
 - Pre-authentication flows (login, cookie session lookup, API key verification) cannot know `tenant_id` beforehand; they execute through explicitly audited `withSystemTx` helpers that return only minimal identity/tenant context before handing off to `withTenantTx`.
+
+## Amendment (2026-12-09): RLS enabled, not forced
+
+The first implementation also set `FORCE ROW LEVEL SECURITY`. Policies target only `collector_app`, so FORCE left the table owner with no matching policy: every system transaction (bootstrap seed, login, session and API-key lookup, key ring) was denied. A superuser bypasses RLS anyway, which is why PGlite, the default Docker image and CI did not show it; with a non-superuser owner, as on managed PostgreSQL (Cloud SQL), the console could not start.
+
+`migrations/0003_rls_owner_bypass.sql` removes FORCE, and `migrations/0002_app_role_membership.sql` grants the login role the `SET` option on `collector_app`. Tenant traffic is unchanged: it runs as `collector_app` (`NOBYPASSRLS`) under the same fail-closed policies. The owner is used only by migrations and `withSystemTx`. CI runs migrations and the RLS suite with a non-superuser owner so the regression cannot return.

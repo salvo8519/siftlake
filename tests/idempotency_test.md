@@ -10,7 +10,7 @@ make ps
 ```
 
 Expected services running and healthy:
-- `udc-postgres` (PostgreSQL 16 with `migrations/001_init.sql` applied on first init)
+- `udc-postgres` (PostgreSQL 18.7; migrations applied by `make migrate`, or by the console at startup with `MIGRATE_ON_START=true` in the production stack)
 - `udc-rustfs` (S3 API on `:9000`, Console on `:9001`)
 - `udc-loki` (`:3100`), `udc-alloy` (`:12345`), `udc-grafana` (`:3001`, Loki datasource and `Universal Data Collector - Overview` dashboard provisioned automatically)
 - `udc-sftp-mock` (`:2222`) and `udc-http-mock` (`:8088/api/v1/works`)

@@ -12,7 +12,7 @@ This document is the authoritative operational reference for engineers and codin
 | Full local stack (Docker PG 18.7) | `make dev` | Starts PostgreSQL 18.7, RustFS, and NATS, applies Drizzle migrations, and launches `:3000` against `DATABASE_URL`. |
 | Production-simulated stack | `make prod` | Builds and runs `docker-compose.yml` + `docker-compose.prod.yml` with `/api/v1/health` smoke check. |
 | Stop Compose stack | `make stop` | Stops containers without destroying persistent volumes. |
-| Apply migrations | `npm run db:migrate` / `make migrate` | Runs Drizzle tracked migrations (`migrations/0000_baseline.sql`, `migrations/0001_rls_and_roles.sql`) under `pg_advisory_lock`. |
+| Apply migrations | `npm run db:migrate` / `make migrate` | Applies every pending file in `migrations/` in order, tracked by Drizzle, under `pg_advisory_lock`. |
 | Generate new migration | `npm run db:generate` | Generates SQL migration from `server/db/schema/*.ts` via `drizzle-kit`. |
 | Reset local database | `make db-reset` | Destructive local reset (removes `./data/pglite` or resets Compose DB and re-migrates). |
 | TypeScript check + Biome check | `npm run lint && npm run check` | Zero TypeScript errors (`tsc --noEmit`) and zero Biome errors (`biome check .`). Auto-fix formatting with `npm run check:fix`. |
@@ -39,6 +39,7 @@ This document is the authoritative operational reference for engineers and codin
    - Every tenant-scoped read or write MUST execute inside `withTenantTx(db, tenantId, async (tx) => ...)` (`server/db/rls.ts`), which sets `SET LOCAL ROLE collector_app` and `SELECT set_config('app.tenant_id', $1, true)`.
    - `withSystemTx` is strictly reserved for pre-auth lookups (login, session/API-key resolution), migrations, and explicit KMS key-ring operations (`encryption_keys` is denied to `collector_app`).
    - RLS policies MUST remain fail-closed (`tenant_id = current_setting('app.tenant_id', true)` — never add a `COALESCE(..., 'default')` fallback).
+   - RLS is enabled, not forced: policies target `collector_app`, and the table owner (the login role that runs migrations and `withSystemTx`) is not restricted. Never add `FORCE ROW LEVEL SECURITY`: with a non-superuser owner (managed PostgreSQL) it blocks every system transaction. CI proves this path with a non-superuser owner.
    - `audit_logs` is strictly append-only for `collector_app` (`SELECT`, `INSERT` only; `UPDATE`/`DELETE` denied) and hash-chain inserts serialize via `pg_advisory_xact_lock`.
    - Go (`go-collector/internal/db/rls.go`) and Rust (`rust-engine/src/loader.rs`) workers MUST wrap every DB write/read in `SET LOCAL ROLE collector_app` + `set_config('app.tenant_id', $1, true)`.
 
