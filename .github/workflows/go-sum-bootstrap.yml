@@ -1,0 +1,42 @@
+# Temporary, approved by the maintainer: generates go-collector/go.sum on a
+# GitHub runner, where proxy.golang.org and sum.golang.org are reachable,
+# with checksum verification on (default GOSUMDB). The agent environment
+# cannot reach those hosts. Removed before the branch is merged.
+name: Bootstrap go.sum
+on:
+  push:
+    branches: [chore/go-sum]
+    paths: [.github/workflows/go-sum-bootstrap.yml]
+permissions:
+  contents: write
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "stable"
+          cache: false
+      - name: go mod tidy and verify (checksum database on)
+        working-directory: go-collector
+        run: |
+          go env GOPROXY GOSUMDB GONOSUMDB GOFLAGS GOINSECURE
+          test -z "$(go env GONOSUMDB)" && test -z "$(go env GOINSECURE)" && test "$(go env GOSUMDB)" = "sum.golang.org"
+          go mod tidy
+          go mod verify
+      - name: Commit go.mod and go.sum to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add go-collector/go.mod go-collector/go.sum
+          git diff --cached --stat
+          git commit -m "chore(go): generate go.sum with go mod tidy (checksums verified by sum.golang.org)"
+          git push
+      - name: Build, vet and test (report only)
+        working-directory: go-collector
+        continue-on-error: true
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...
