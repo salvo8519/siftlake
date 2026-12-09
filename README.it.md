@@ -42,7 +42,7 @@
 | **Throughput Misurato** | **108.143 righe/sec** · 100.000 righe validate in **925 ms** · latenza chunk p50 **14,3 ms** (p95 **31,5 ms**) · **43,9 MB** heap JS di picco (`npm run benchmark`) |
 | **Affidabilità dei Dati** | Deduplicazione payload `SHA-256` · lock atomici per sorgente · archivio raw immutabile (**RustFS / S3**) · **Quarantena** a livello di riga con rettifica inline e replay (le righe valide del batch non vengono mai bloccate) |
 | **Sicurezza & Governance** | **Matrice RBAC** interattiva (protetta da trigger DB) · API Key a tier · `scrypt` + `AES-256-GCM` + rotazione KMS zero-downtime · mTLS · OIDC (PKCE/JWKS) · audit log a catena hash SHA-256 · backup cifrati (`UDCBK2`) |
-| **Scale-Out Poliglotta** | Console & API Gateway unificati **Node.js 22 / TypeScript** (Drizzle + **PostgreSQL 18.7 / PGlite**) + **Go 1.23 Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + coda **NATS JetStream** + **Docker / Helm** |
+| **Scale-Out Poliglotta** | Console & API Gateway unificati **Node.js 22 / TypeScript** (Drizzle + **PostgreSQL 18.7 / PGlite**) + **Go 1.27+ Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + coda **NATS JetStream** + **Docker / Helm** |
 | **Verifica Automatizzata** | **test backend/sicurezza/RLS** + **9 suite golden di caratterizzazione API** + **10 test E2E live su tutti i canali** + **suite container reali PostgreSQL 18 / NATS** + **Playwright E2E** + **Biome** + **Docs-as-Code bilingue in CI** (`Zensical`) |
 
 ---
