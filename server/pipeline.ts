@@ -86,6 +86,36 @@ export async function executeTenantPipelineRun(
     });
   };
 
+  /**
+   * Closes a run that stops before parsing (lock held, source unchanged,
+   * fetch failed, duplicate payload): records the run, notifies the console
+   * and, for failures, the pipeline.failed webhooks.
+   */
+  const finishEarly = async (
+    status: 'SKIPPED' | 'FAILED',
+    payloadSha256: string,
+    errorSummary: string | null,
+  ): Promise<DemoExecution> => {
+    const finDate = new Date();
+    await tenantDataRepo.insertRun(tenantId, {
+      runId,
+      sourceId,
+      payloadSha256,
+      startedAt: startedDate,
+      finishedAt: finDate,
+      status,
+      rowsRead: 0,
+      rowsValid: 0,
+      rowsQuarantined: 0,
+      errorSummary,
+    });
+    eventBus.publish(tenantId, 'pipeline:completed', { runId, sourceId, status, rowsValid: 0, rowsQuarantined: 0 });
+    if (status === 'FAILED') {
+      void webhookManager.dispatchEvent(tenantId, 'pipeline.failed', { runId, sourceId, reason: errorSummary });
+    }
+    return { runId, sourceId, status, payloadSha256, rawObjectUri: null, stages, executedAt: finDate.toISOString() };
+  };
+
   // Stage 1: Lock Acquire on collector_locks
   const existingLock = await tenantDataRepo.getLock(tenantId, sourceId);
 
@@ -103,36 +133,7 @@ export async function executeTenantPipelineRun(
       error_code: 'LOCK_CONTENTION',
       locked_by: existingLock.lockedBy,
     });
-    const finDate = new Date();
-    const fin = finDate.toISOString();
-    await tenantDataRepo.insertRun(tenantId, {
-      runId,
-      sourceId,
-      payloadSha256: 'lock_contention',
-      startedAt: startedDate,
-      finishedAt: finDate,
-      status: 'SKIPPED',
-      rowsRead: 0,
-      rowsValid: 0,
-      rowsQuarantined: 0,
-      errorSummary: `LOCK_CONTENTION: held by ${existingLock.lockedBy}`,
-    });
-    eventBus.publish(tenantId, 'pipeline:completed', {
-      runId,
-      sourceId,
-      status: 'SKIPPED',
-      rowsValid: 0,
-      rowsQuarantined: 0,
-    });
-    return {
-      runId,
-      sourceId,
-      status: 'SKIPPED',
-      payloadSha256: 'lock_contention',
-      rawObjectUri: null,
-      stages,
-      executedAt: fin,
-    };
+    return finishEarly('SKIPPED', 'lock_contention', `LOCK_CONTENTION: held by ${existingLock.lockedBy}`);
   }
 
   const ownerId = `collector-${tenantId.slice(-6)}:${runId.slice(0, 8)}`;
@@ -204,36 +205,7 @@ export async function executeTenantPipelineRun(
       });
       await releaseLock();
       await pushLog('info', 'go-collector', 'source not modified (HTTP 304)', { connector, endpoint: endpointLabel });
-      const finDate = new Date();
-      const fin = finDate.toISOString();
-      await tenantDataRepo.insertRun(tenantId, {
-        runId,
-        sourceId,
-        payloadSha256: 'http_304_not_modified',
-        startedAt: startedDate,
-        finishedAt: finDate,
-        status: 'SKIPPED',
-        rowsRead: 0,
-        rowsValid: 0,
-        rowsQuarantined: 0,
-        errorSummary: null,
-      });
-      eventBus.publish(tenantId, 'pipeline:completed', {
-        runId,
-        sourceId,
-        status: 'SKIPPED',
-        rowsValid: 0,
-        rowsQuarantined: 0,
-      });
-      return {
-        runId,
-        sourceId,
-        status: 'SKIPPED',
-        payloadSha256: 'http_304_not_modified',
-        rawObjectUri: null,
-        stages,
-        executedAt: fin,
-      };
+      return finishEarly('SKIPPED', 'http_304_not_modified', null);
     }
 
     if (adapterRes.mode === 'error') {
@@ -251,37 +223,7 @@ export async function executeTenantPipelineRun(
         endpoint: endpointLabel,
         error: adapterRes.detail,
       });
-      const finDate = new Date();
-      const fin = finDate.toISOString();
-      await tenantDataRepo.insertRun(tenantId, {
-        runId,
-        sourceId,
-        payloadSha256: 'fetch_error',
-        startedAt: startedDate,
-        finishedAt: finDate,
-        status: 'FAILED',
-        rowsRead: 0,
-        rowsValid: 0,
-        rowsQuarantined: 0,
-        errorSummary: adapterRes.detail,
-      });
-      eventBus.publish(tenantId, 'pipeline:completed', {
-        runId,
-        sourceId,
-        status: 'FAILED',
-        rowsValid: 0,
-        rowsQuarantined: 0,
-      });
-      void webhookManager.dispatchEvent(tenantId, 'pipeline.failed', { runId, sourceId, reason: adapterRes.detail });
-      return {
-        runId,
-        sourceId,
-        status: 'FAILED',
-        payloadSha256: 'fetch_error',
-        rawObjectUri: null,
-        stages,
-        executedAt: fin,
-      };
+      return finishEarly('FAILED', 'fetch_error', adapterRes.detail);
     }
 
     if (adapterRes.ok && typeof adapterRes.content === 'string') {
@@ -339,37 +281,7 @@ export async function executeTenantPipelineRun(
         connector,
         error: adapterRes.detail,
       });
-      const finDate = new Date();
-      const fin = finDate.toISOString();
-      await tenantDataRepo.insertRun(tenantId, {
-        runId,
-        sourceId,
-        payloadSha256: 'fetch_error',
-        startedAt: startedDate,
-        finishedAt: finDate,
-        status: 'FAILED',
-        rowsRead: 0,
-        rowsValid: 0,
-        rowsQuarantined: 0,
-        errorSummary: adapterRes.detail,
-      });
-      eventBus.publish(tenantId, 'pipeline:completed', {
-        runId,
-        sourceId,
-        status: 'FAILED',
-        rowsValid: 0,
-        rowsQuarantined: 0,
-      });
-      void webhookManager.dispatchEvent(tenantId, 'pipeline.failed', { runId, sourceId, reason: adapterRes.detail });
-      return {
-        runId,
-        sourceId,
-        status: 'FAILED',
-        payloadSha256: 'fetch_error',
-        rawObjectUri: null,
-        stages,
-        executedAt: fin,
-      };
+      return finishEarly('FAILED', 'fetch_error', adapterRes.detail);
     }
   }
 
@@ -438,28 +350,7 @@ export async function executeTenantPipelineRun(
       reason: 'duplicate_payload_sha256',
       payload_sha256: sha256,
     });
-    const finDate = new Date();
-    const fin = finDate.toISOString();
-    await tenantDataRepo.insertRun(tenantId, {
-      runId,
-      sourceId,
-      payloadSha256: sha256,
-      startedAt: startedDate,
-      finishedAt: finDate,
-      status: 'SKIPPED',
-      rowsRead: 0,
-      rowsValid: 0,
-      rowsQuarantined: 0,
-      errorSummary: null,
-    });
-    eventBus.publish(tenantId, 'pipeline:completed', {
-      runId,
-      sourceId,
-      status: 'SKIPPED',
-      rowsValid: 0,
-      rowsQuarantined: 0,
-    });
-    return { runId, sourceId, status: 'SKIPPED', payloadSha256: sha256, rawObjectUri: null, stages, executedAt: fin };
+    return finishEarly('SKIPPED', sha256, null);
   }
 
   stages.push({

@@ -48,7 +48,7 @@ npm run check
 npm run lint
 npm run build
 
-# Suite test unitari, sicurezza e RLS fail-closed backend (40 test) + 9 snapshot golden API
+# Suite test unitari, sicurezza e RLS fail-closed backend + 9 snapshot golden API
 npm test
 npm run test:characterization
 

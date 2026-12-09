@@ -43,7 +43,7 @@
 | **Affidabilità dei Dati** | Deduplicazione payload `SHA-256` · lock atomici per sorgente · archivio raw immutabile (**RustFS / S3**) · **Quarantena** a livello di riga con rettifica inline e replay (le righe valide del batch non vengono mai bloccate) |
 | **Sicurezza & Governance** | **Matrice RBAC** interattiva (protetta da trigger DB) · API Key a tier · `scrypt` + `AES-256-GCM` + rotazione KMS zero-downtime · mTLS · OIDC (PKCE/JWKS) · audit log a catena hash SHA-256 · backup cifrati (`UDCBK2`) |
 | **Scale-Out Poliglotta** | Console & API Gateway unificati **Node.js 22 / TypeScript** (Drizzle + **PostgreSQL 18.7 / PGlite**) + **Go 1.23 Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + coda **NATS JetStream** + **Docker / Helm** |
-| **Verifica Automatizzata** | **40 test backend/sicurezza/RLS** + **9 suite golden di caratterizzazione API** + **10 test E2E live su tutti i canali** + **suite container reali PostgreSQL 18 / NATS** + **Playwright E2E** + **Biome** + **Docs-as-Code bilingue in CI** (`Zensical`) |
+| **Verifica Automatizzata** | **test backend/sicurezza/RLS** + **9 suite golden di caratterizzazione API** + **10 test E2E live su tutti i canali** + **suite container reali PostgreSQL 18 / NATS** + **Playwright E2E** + **Biome** + **Docs-as-Code bilingue in CI** (`Zensical`) |
 
 ---
 
@@ -324,7 +324,7 @@ npm run check
 npm run lint
 npm run build
 
-# 40 test unitari, sicurezza e RLS fail-closed (crittografia, RBAC, SSRF, parser, contratti, backup, RLS)
+# Test unitari, sicurezza e RLS fail-closed (crittografia, RBAC, SSRF, parser, contratti, backup, RLS)
 npm test
 
 # 9 suite golden di caratterizzazione API
