@@ -21,25 +21,8 @@ export const CRON_PRESETS: Array<{ labelIt: string; labelEn: string; expr: strin
   { labelIt: 'Lun-Ven 06:00', labelEn: 'Mon-Fri 06:00', expr: '0 6 * * 1-5' },
 ];
 
-export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
-export const WEEKDAY_SHORT_IT: Record<number, string> = {
-  0: 'Dom',
-  1: 'Lun',
-  2: 'Mar',
-  3: 'Mer',
-  4: 'Gio',
-  5: 'Ven',
-  6: 'Sab',
-};
-export const WEEKDAY_SHORT_EN: Record<number, string> = {
-  0: 'Sun',
-  1: 'Mon',
-  2: 'Tue',
-  3: 'Wed',
-  4: 'Thu',
-  5: 'Fri',
-  6: 'Sat',
-};
+// Weekday labels have one source: src/components/shared/scheduleHelpers.ts
+export { WEEKDAY_ORDER, WEEKDAY_SHORT_EN, WEEKDAY_SHORT_IT } from '../../shared/scheduleHelpers';
 
 export function formatTimeInput(hour: number, minute: number): string {
   const h = Math.max(0, Math.min(23, Math.trunc(hour || 0)));

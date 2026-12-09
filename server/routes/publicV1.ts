@@ -12,7 +12,8 @@ import {
 import { contractManager } from '../contracts.js';
 import { probeStorageRuntime } from '../db/health.js';
 import { DEFAULT_WORKSPACE_ID } from '../db/migrate.js';
-import { escapeCsvCell, paginateArray, sanitizeDownloadSlug, sendV1Envelope } from '../http/envelope.js';
+import { exportQueryOptions, parseExportFormat, sendDatasetExport } from '../http/datasetExport.js';
+import { paginateArray, sendV1Envelope } from '../http/envelope.js';
 import { createAsyncRouter } from '../middleware/errorHandler.js';
 import { API_VERSION, APP_VERSION } from '../openapi.js';
 import { decodePayloadToBuffer, inferFormatFromFilename, type ParserOptions } from '../parsers.js';
@@ -226,11 +227,8 @@ export function createPublicV1Router(deps: RouteContext): Router {
     const ctx = await requirePublicApiAuth(req, res, 'results:read');
     if (!ctx) return;
     const datasetId = String(req.params.datasetId ?? '').trim();
-    const format = String(req.query.format ?? 'csv').toLowerCase() === 'json' ? 'json' : 'csv';
-    const result = await contractManager.queryDatasetRecords(ctx.tenantId, datasetId, {
-      search: typeof req.query.search === 'string' ? req.query.search : '',
-      exportAll: true,
-    });
+    const format = parseExportFormat(req.query.format);
+    const result = await contractManager.queryDatasetRecords(ctx.tenantId, datasetId, exportQueryOptions(req.query));
     if (!result.schema) {
       sendV1Envelope(res, {
         status: 404,
@@ -242,37 +240,7 @@ export function createPublicV1Router(deps: RouteContext): Router {
       });
       return;
     }
-    const safeSlug = sanitizeDownloadSlug(datasetId);
-    const stamp = new Date().toISOString().slice(0, 10);
-    if (format === 'json') {
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${safeSlug}_${stamp}.json"`);
-      res.json({
-        datasetId,
-        schemaVersion: result.schema.version,
-        total: result.total,
-        records: result.items,
-      });
-      return;
-    }
-    const fieldNames = result.schema.fields.map((f) => f.name);
-    const headers = [...fieldNames, '_extra', '_source_id', '_updated_at'];
-    const lines = [
-      headers.map(escapeCsvCell).join(','),
-      ...result.items.map((item) =>
-        [
-          ...fieldNames.map((fn) => item.data[fn] ?? ''),
-          Object.keys(item.extra).length > 0 ? JSON.stringify(item.extra) : '',
-          item.sourceId,
-          item.updatedAt,
-        ]
-          .map(escapeCsvCell)
-          .join(','),
-      ),
-    ];
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeSlug}_${stamp}.csv"`);
-    res.send(lines.join('\n'));
+    sendDatasetExport(res, datasetId, format, { ...result, schema: result.schema });
   });
 
   router.get('/api/v1/health', async (_req, res) => {

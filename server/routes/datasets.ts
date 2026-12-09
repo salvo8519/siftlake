@@ -1,6 +1,6 @@
 import type { Router } from 'express';
 import { contractManager } from '../contracts.js';
-import { escapeCsvCell, sanitizeDownloadSlug } from '../http/envelope.js';
+import { exportQueryOptions, parseExportFormat, sendDatasetExport } from '../http/datasetExport.js';
 import { createAsyncRouter } from '../middleware/errorHandler.js';
 import type { RouteContext } from './context.js';
 
@@ -39,46 +39,13 @@ export function createDatasetsRouter(deps: RouteContext): Router {
       return;
     }
     const datasetId = String(req.params.datasetId ?? '').trim();
-    const format = String(req.query.format ?? 'csv').toLowerCase() === 'json' ? 'json' : 'csv';
-    const result = await contractManager.queryDatasetRecords(ctx.tenantId, datasetId, {
-      search: typeof req.query.search === 'string' ? req.query.search : '',
-      exportAll: true,
-    });
+    const format = parseExportFormat(req.query.format);
+    const result = await contractManager.queryDatasetRecords(ctx.tenantId, datasetId, exportQueryOptions(req.query));
     if (!result.schema) {
       res.status(404).json({ error: `Dataset '${datasetId}' non trovato.` });
       return;
     }
-    const safeSlug = sanitizeDownloadSlug(datasetId);
-    const stamp = new Date().toISOString().slice(0, 10);
-    if (format === 'json') {
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${safeSlug}_${stamp}.json"`);
-      res.json({
-        datasetId,
-        schemaVersion: result.schema.version,
-        total: result.total,
-        records: result.items,
-      });
-      return;
-    }
-    const fieldNames = result.schema.fields.map((f) => f.name);
-    const headers = [...fieldNames, '_extra', '_source_id', '_updated_at'];
-    const lines = [
-      headers.map(escapeCsvCell).join(','),
-      ...result.items.map((item) =>
-        [
-          ...fieldNames.map((fn) => item.data[fn] ?? ''),
-          Object.keys(item.extra).length > 0 ? JSON.stringify(item.extra) : '',
-          item.sourceId,
-          item.updatedAt,
-        ]
-          .map(escapeCsvCell)
-          .join(','),
-      ),
-    ];
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeSlug}_${stamp}.csv"`);
-    res.send(lines.join('\n'));
+    sendDatasetExport(res, datasetId, format, { ...result, schema: result.schema });
   });
 
   return router;
