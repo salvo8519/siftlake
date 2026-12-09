@@ -6,6 +6,26 @@ import { collectorJobs, schedulerState } from '../schema/schedules.js';
 export type CollectorJobDbRow = typeof collectorJobs.$inferSelect;
 export type SchedulerStateDbRow = typeof schedulerState.$inferSelect;
 
+/** Fields written by both insert and update of a collector job. */
+export type JobWriteFields = {
+  name: string;
+  description: string;
+  sourceId: string;
+  cronExpression: string;
+  scheduleConfig: Record<string, unknown>;
+  mode: string;
+  basePath: string;
+  recursive: boolean;
+  includeRegex: string;
+  excludeRegex: string;
+  fileFormats: string[];
+  parserOptions: Record<string, unknown>;
+  retryMax: number;
+  timeoutSeconds: number;
+  enabled: boolean;
+  now: Date;
+};
+
 export const jobsRepo = {
   async countByTenant(tenantId: string): Promise<number> {
     const db = await getDb();
@@ -84,28 +104,7 @@ export const jobsRepo = {
     });
   },
 
-  async insert(
-    tenantId: string,
-    record: {
-      id: string;
-      name: string;
-      description: string;
-      sourceId: string;
-      cronExpression: string;
-      scheduleConfig: Record<string, unknown>;
-      mode: string;
-      basePath: string;
-      recursive: boolean;
-      includeRegex: string;
-      excludeRegex: string;
-      fileFormats: string[];
-      parserOptions: Record<string, unknown>;
-      retryMax: number;
-      timeoutSeconds: number;
-      enabled: boolean;
-      now: Date;
-    },
-  ): Promise<CollectorJobDbRow> {
+  async insert(tenantId: string, record: JobWriteFields & { id: string }): Promise<CollectorJobDbRow> {
     const db = await getDb();
     return withTenantTx(db, tenantId, async (tx) => {
       const [row] = await tx
@@ -139,28 +138,7 @@ export const jobsRepo = {
     });
   },
 
-  async update(
-    tenantId: string,
-    id: string,
-    patch: {
-      name: string;
-      description: string;
-      sourceId: string;
-      cronExpression: string;
-      scheduleConfig: Record<string, unknown>;
-      mode: string;
-      basePath: string;
-      recursive: boolean;
-      includeRegex: string;
-      excludeRegex: string;
-      fileFormats: string[];
-      parserOptions: Record<string, unknown>;
-      retryMax: number;
-      timeoutSeconds: number;
-      enabled: boolean;
-      now: Date;
-    },
-  ): Promise<CollectorJobDbRow | null> {
+  async update(tenantId: string, id: string, patch: JobWriteFields): Promise<CollectorJobDbRow | null> {
     const db = await getDb();
     return withTenantTx(db, tenantId, async (tx) => {
       const [row] = await tx

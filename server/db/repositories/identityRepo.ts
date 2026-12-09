@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ne, or, type SQL, sql } from 'drizzle-orm';
 import type {
   ApiKeyRateLimitTier,
   ApiKeyScope,
@@ -606,6 +606,29 @@ export async function listAuditLogsDesc(tenantId: string, limit: number): Promis
   });
 }
 
+/** WHERE conditions shared by the audit log list and export: tenant, action and free-text search. */
+function auditLogFilters(tenantId: string, opts: { search?: string; action?: string }): SQL[] {
+  const conditions: SQL[] = [eq(auditLogs.tenantId, tenantId)];
+  const action = (opts.action ?? '').trim();
+  if (action && action.toUpperCase() !== 'ALL') {
+    conditions.push(eq(auditLogs.action, action));
+  }
+  const search = (opts.search ?? '').trim().toLowerCase();
+  if (search) {
+    const like = `%${search}%`;
+    const anyField = or(
+      sql`LOWER(${auditLogs.actorUsername}) LIKE ${like}`,
+      sql`LOWER(${auditLogs.actorRole}) LIKE ${like}`,
+      sql`LOWER(${auditLogs.action}) LIKE ${like}`,
+      sql`LOWER(${auditLogs.resourceType}) LIKE ${like}`,
+      sql`LOWER(${auditLogs.resourceId}) LIKE ${like}`,
+      sql`LOWER(CAST(${auditLogs.detail} AS TEXT)) LIKE ${like}`,
+    );
+    if (anyField) conditions.push(anyField);
+  }
+  return conditions;
+}
+
 export async function queryAuditLogs(
   tenantId: string,
   opts: { page?: number; pageSize?: number; search?: string; action?: string } = {},
@@ -619,27 +642,7 @@ export async function queryAuditLogs(
 }> {
   const db = await getDb();
   return withTenantTx(db, tenantId, async (tx) => {
-    const conditions = [eq(auditLogs.tenantId, tenantId)];
-
-    const action = (opts.action ?? '').trim();
-    if (action && action.toUpperCase() !== 'ALL') {
-      conditions.push(eq(auditLogs.action, action));
-    }
-
-    const search = (opts.search ?? '').trim().toLowerCase();
-    if (search) {
-      const like = `%${search}%`;
-      conditions.push(
-        or(
-          sql`LOWER(${auditLogs.actorUsername}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.actorRole}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.action}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.resourceType}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.resourceId}) LIKE ${like}`,
-          sql`LOWER(CAST(${auditLogs.detail} AS TEXT)) LIKE ${like}`,
-        )!,
-      );
-    }
+    const conditions = auditLogFilters(tenantId, opts);
 
     const whereExpr = and(...conditions);
 
@@ -686,27 +689,7 @@ export async function exportAuditLogs(
 ): Promise<AuditLogRecord[]> {
   const db = await getDb();
   return withTenantTx(db, tenantId, async (tx) => {
-    const conditions = [eq(auditLogs.tenantId, tenantId)];
-
-    const action = (opts.action ?? '').trim();
-    if (action && action.toUpperCase() !== 'ALL') {
-      conditions.push(eq(auditLogs.action, action));
-    }
-
-    const search = (opts.search ?? '').trim().toLowerCase();
-    if (search) {
-      const like = `%${search}%`;
-      conditions.push(
-        or(
-          sql`LOWER(${auditLogs.actorUsername}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.actorRole}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.action}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.resourceType}) LIKE ${like}`,
-          sql`LOWER(${auditLogs.resourceId}) LIKE ${like}`,
-          sql`LOWER(CAST(${auditLogs.detail} AS TEXT)) LIKE ${like}`,
-        )!,
-      );
-    }
+    const conditions = auditLogFilters(tenantId, opts);
 
     const limit = Math.max(1, Math.min(5000, opts.limit ?? 5000));
     const rows = await tx
