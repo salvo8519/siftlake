@@ -1,0 +1,39 @@
+{
+  "denyKmsRotate": {
+    "body": {
+      "error": "Richiesto permesso roles:manage per ruotare la Master Key."
+    },
+    "status": 403
+  },
+  "denySourceCreate": {
+    "body": {
+      "source": {
+        "batchSize": 500,
+        "conflictKey": "asset_code",
+        "connector": "sftp",
+        "createdAt": "<ISO_TS>",
+        "description": "",
+        "enabled": true,
+        "endpointOrPath": "",
+        "format": "csv",
+        "httpEtag": null,
+        "httpLastModified": null,
+        "id": "forbidden_src",
+        "name": "Forbidden Source",
+        "schedule": "0 */6 * * *",
+        "targetTable": "real_estate_assets",
+        "tenantId": "default",
+        "updatedAt": "<ISO_TS>"
+      }
+    },
+    "status": 201
+  },
+  "denyUsers": {
+    "body": {
+      "error": "Permessi insufficienti per visualizzare gli utenti."
+    },
+    "status": 403
+  },
+  "readDatasetsStatus": 200,
+  "readSourcesStatus": 200
+}

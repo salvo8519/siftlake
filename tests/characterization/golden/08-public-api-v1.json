@@ -1,0 +1,456 @@
+{
+  "afterRevoke": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": null,
+      "error": {
+        "code": "UNAUTHORIZED",
+        "message": "Provide a valid X-API-Key header or Authorization: Bearer <token> with X-Tenant-Id."
+      },
+      "meta": null,
+      "request_id": "<REQUEST_ID>",
+      "success": false,
+      "tenant_id": null,
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 401
+  },
+  "openApiSummary": {
+    "infoVersion": "1.0.0",
+    "openapi": "3.1.0",
+    "pathCount": 25,
+    "paths": [
+      "/api/admin/backups/run",
+      "/api/admin/backups/{backupId}/verify-restore",
+      "/api/admin/queue",
+      "/api/admin/security/rotate-key",
+      "/api/auth/oidc/status",
+      "/api/lineage",
+      "/api/schemas/{schemaId}/backfill",
+      "/api/schemas/{schemaId}/diff",
+      "/api/schemas/{schemaId}/versions",
+      "/api/sources/{sourceId}/mapping/preview",
+      "/api/v1/calendars",
+      "/api/v1/calendars/{id}",
+      "/api/v1/datasets",
+      "/api/v1/datasets/{datasetId}/export",
+      "/api/v1/datasets/{datasetId}/records",
+      "/api/v1/datasets/{datasetId}/records/{recordKey}",
+      "/api/v1/health",
+      "/api/v1/ingest/{sourceId}",
+      "/api/v1/quarantine",
+      "/api/v1/raw-objects",
+      "/api/v1/runs",
+      "/api/v1/runs/trigger",
+      "/api/v1/runs/{runId}",
+      "/api/v1/schedule/preview",
+      "/api/v1/tenants"
+    ],
+    "status": 200
+  },
+  "revokeStatus": 200,
+  "v1Calendars": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": [
+        {
+          "createdAt": "<ISO_TS>",
+          "description": "Esclude le festività nazionali italiane ufficiali (anno corrente e successivo).",
+          "id": "cal_italy_holidays",
+          "isDefault": true,
+          "kind": "holidays",
+          "linkedJobsCount": 0,
+          "name": "Festività Nazionali Italia",
+          "rules": [
+            {
+              "date": "2026-01-01",
+              "id": "it_2026_0101",
+              "label": "Capodanno (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-01-06",
+              "id": "it_2026_0106",
+              "label": "Epifania (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-04-25",
+              "id": "it_2026_0425",
+              "label": "Festa della Liberazione (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-05-01",
+              "id": "it_2026_0501",
+              "label": "Festa dei Lavoratori (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-06-02",
+              "id": "it_2026_0602",
+              "label": "Festa della Repubblica (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-08-15",
+              "id": "it_2026_0815",
+              "label": "Ferragosto (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-11-01",
+              "id": "it_2026_1101",
+              "label": "Ognissanti (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-08",
+              "id": "it_2026_1208",
+              "label": "Immacolata Concezione (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-25",
+              "id": "it_2026_1225",
+              "label": "Natale (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-26",
+              "id": "it_2026_1226",
+              "label": "Santo Stefano (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2027-01-01",
+              "id": "it_2027_0101",
+              "label": "Capodanno (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-01-06",
+              "id": "it_2027_0106",
+              "label": "Epifania (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-04-25",
+              "id": "it_2027_0425",
+              "label": "Festa della Liberazione (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-05-01",
+              "id": "it_2027_0501",
+              "label": "Festa dei Lavoratori (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-06-02",
+              "id": "it_2027_0602",
+              "label": "Festa della Repubblica (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-08-15",
+              "id": "it_2027_0815",
+              "label": "Ferragosto (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-11-01",
+              "id": "it_2027_1101",
+              "label": "Ognissanti (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-08",
+              "id": "it_2027_1208",
+              "label": "Immacolata Concezione (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-25",
+              "id": "it_2027_1225",
+              "label": "Natale (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-26",
+              "id": "it_2027_1226",
+              "label": "Santo Stefano (2027)",
+              "type": "date"
+            }
+          ],
+          "tenantId": "default",
+          "timezone": "Europe/Rome",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "createdAt": "<ISO_TS>",
+          "description": "Sospende le esecuzioni automatiche durante la finestra di backup e manutenzione domenicale.",
+          "id": "cal_sunday_maintenance",
+          "isDefault": false,
+          "kind": "maintenance",
+          "linkedJobsCount": 0,
+          "name": "Manutenzione Domenicale (02:00–04:00)",
+          "rules": [
+            {
+              "daysOfWeek": [
+                0
+              ],
+              "endTime": "04:00",
+              "id": "maint_sun_0200_0400",
+              "label": "Finestra manutenzione infrastrutturale domenica 02:00–04:00",
+              "startTime": "02:00",
+              "type": "time_window"
+            }
+          ],
+          "tenantId": "default",
+          "timezone": "Europe/Rome",
+          "updatedAt": "<ISO_TS>"
+        }
+      ],
+      "error": null,
+      "meta": {
+        "filters": {},
+        "page": 1,
+        "page_size": 25,
+        "total_items": 2,
+        "total_pages": 1
+      },
+      "request_id": "<REQUEST_ID>",
+      "success": true,
+      "tenant_id": "default",
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 200
+  },
+  "v1Datasets": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": [
+        {
+          "createdAt": "<ISO_TS>",
+          "crossFieldRules": [],
+          "description": "Dataset strutturato predefinito per quotazioni immobiliari con validazione superficie, prezzo e data rilevazione.",
+          "driftPolicy": "IGNORE_EXTRA",
+          "fields": [
+            {
+              "label": "Codice Immobile",
+              "maxLength": 64,
+              "minLength": 2,
+              "name": "asset_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Codice Comune",
+              "maxLength": 16,
+              "minLength": 2,
+              "name": "municipality_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Zona OMI",
+              "maxLength": 16,
+              "minLength": 1,
+              "name": "zone_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Tipologia",
+              "name": "property_type",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Superficie (mq)",
+              "max": 1000000,
+              "min": 0.01,
+              "name": "area_sqm",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Prezzo (EUR)",
+              "max": 1000000000,
+              "min": 0.01,
+              "name": "price_eur",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Data Rilevazione",
+              "name": "quote_date",
+              "required": true,
+              "type": "date"
+            }
+          ],
+          "id": "real_estate_assets",
+          "isSystem": true,
+          "name": "Quotazioni Immobiliari (OMI)",
+          "primaryKey": [
+            "asset_code"
+          ],
+          "qualityGate": {
+            "duplicateStrategy": "last_wins",
+            "maxQuarantinePct": 100,
+            "minRows": 0
+          },
+          "recordCount": 0,
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>",
+          "version": 1
+        },
+        {
+          "createdAt": "<ISO_TS>",
+          "crossFieldRules": [],
+          "description": "Dataset strutturato predefinito per avanzamento opere pubbliche, imprese appaltatrici e budget cantieri.",
+          "driftPolicy": "IGNORE_EXTRA",
+          "fields": [
+            {
+              "label": "Codice Cantiere",
+              "maxLength": 64,
+              "minLength": 2,
+              "name": "work_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Impresa",
+              "maxLength": 160,
+              "minLength": 2,
+              "name": "contractor_name",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Categoria",
+              "name": "category",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Avanzamento %",
+              "max": 100,
+              "min": 0,
+              "name": "progress_pct",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Budget (EUR)",
+              "max": 10000000000,
+              "min": 0,
+              "name": "budget_eur",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Data Report",
+              "name": "reported_at",
+              "required": true,
+              "type": "timestamp"
+            }
+          ],
+          "id": "infrastructure_works",
+          "isSystem": true,
+          "name": "Cantieri & Opere Infrastrutturali",
+          "primaryKey": [
+            "work_code"
+          ],
+          "qualityGate": {
+            "duplicateStrategy": "last_wins",
+            "maxQuarantinePct": 100,
+            "minRows": 0
+          },
+          "recordCount": 0,
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>",
+          "version": 1
+        }
+      ],
+      "error": null,
+      "meta": {
+        "total_items": 2
+      },
+      "request_id": "<REQUEST_ID>",
+      "success": true,
+      "tenant_id": "default",
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 200
+  },
+  "v1Quarantine": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": [],
+      "error": null,
+      "meta": {
+        "filters": {
+          "error_code": null,
+          "run_id": null,
+          "source_id": null
+        },
+        "page": 1,
+        "page_size": 25,
+        "total_items": 0,
+        "total_pages": 1
+      },
+      "request_id": "<REQUEST_ID>",
+      "success": true,
+      "tenant_id": "default",
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 200
+  },
+  "v1Runs": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": [],
+      "error": null,
+      "meta": {
+        "filters": {
+          "source_id": null,
+          "status": null
+        },
+        "page": 1,
+        "page_size": 25,
+        "total_items": 0,
+        "total_pages": 1
+      },
+      "request_id": "<REQUEST_ID>",
+      "success": true,
+      "tenant_id": "default",
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 200
+  },
+  "v1Tenants": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": [
+        {
+          "id": "default",
+          "mode": "mono-tenant",
+          "name": "SiftLake",
+          "role": "api_key",
+          "slug": "default"
+        }
+      ],
+      "error": null,
+      "meta": {
+        "total_items": 1
+      },
+      "request_id": "<REQUEST_ID>",
+      "success": true,
+      "tenant_id": "default",
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 200
+  }
+}

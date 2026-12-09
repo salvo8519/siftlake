@@ -5,12 +5,7 @@
 services:
   postgres:
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
-      - ./migrations/002_multitenant_console.sql:/docker-entrypoint-initdb.d/002_multitenant_console.sql:ro
-      - ./migrations/003_rls_security.sql:/docker-entrypoint-initdb.d/003_rls_security.sql:ro
-      - ./migrations/004_universal_schemas.sql:/docker-entrypoint-initdb.d/004_universal_schemas.sql:ro
-      - ./migrations/005_v3_enterprise.sql:/docker-entrypoint-initdb.d/005_v3_enterprise.sql:ro
+      - postgres_data:/var/lib/postgresql
 
   console:
     build:
@@ -23,7 +18,9 @@ services:
     environment:
       NODE_ENV: "production"
       COLLECTOR_ENV: "${COLLECTOR_ENV:-production}"
-      CONSOLE_SQLITE_PATH: "/app/data/collector_console.db"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-collector}:${POSTGRES_PASSWORD:-collector_dev_secret}@postgres:5432/${POSTGRES_DB:-collector_db}"
+      MIGRATE_ON_START: "true"
+      SEED_DEMO_TABLES: "${SEED_DEMO_TABLES:-false}"
       COLLECTOR_BACKUP_DIR: "/app/backups"
       COLLECTOR_ADMIN_EMAIL: "${COLLECTOR_ADMIN_EMAIL:-}"
       COLLECTOR_ADMIN_PASSWORD: "${COLLECTOR_ADMIN_PASSWORD:-}"

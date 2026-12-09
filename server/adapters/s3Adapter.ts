@@ -1,4 +1,3 @@
-import path from 'path';
 import {
   CreateBucketCommand,
   GetObjectCommand,
@@ -7,16 +6,17 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import path from 'path';
 import { validateOutboundHttpUrl } from '../connectors.js';
 import { inferFormatFromFilename } from '../parsers.js';
 import type { ConnectionsConfigState, SourceFormat } from '../tenantStore.js';
 import {
-  AdapterTestResult,
+  type AdapterTestResult,
   encodeBufferForStorage,
-  FetchedSourcePayload,
+  type FetchedSourcePayload,
   MAX_PAYLOAD_BYTES,
-  RemoteFileDescriptor,
-  RustFsUploadResult,
+  type RemoteFileDescriptor,
+  type RustFsUploadResult,
 } from './types.js';
 
 function createS3Client(opts: {

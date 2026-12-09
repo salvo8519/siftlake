@@ -1,18 +1,12 @@
-import { FormEvent, useEffect, useState } from 'react';
 import { AlertCircle, AtSign, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, Moon, Sun, User } from 'lucide-react';
-import { DemoPersona, useAuth } from '../auth/AuthContext';
+import { type FormEvent, useEffect, useState } from 'react';
+import { type DemoPersona, useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { OidcStatusResponse } from '../types/collector';
+import type { OidcStatusResponse } from '../types/collector';
 import { BrandLogo } from './ui/BrandLogo';
 import { useTheme } from './ui/ThemeContext';
 
-type LoginFieldKey =
-  | 'usernameOrEmail'
-  | 'fullName'
-  | 'bootstrapUsername'
-  | 'email'
-  | 'password'
-  | 'confirmPassword';
+type LoginFieldKey = 'usernameOrEmail' | 'fullName' | 'bootstrapUsername' | 'email' | 'password' | 'confirmPassword';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
@@ -75,14 +69,47 @@ function EnterpriseBackdrop() {
 
           {/* Subtle translucent highlighted square tiles snapped to the 56px grid */}
           <pattern id="udc-grid-accent-tiles" width="336" height="336" patternUnits="userSpaceOnUse">
-            <rect x="56" y="56" width="56" height="56" fill="currentColor" className="opacity-[0.045] dark:opacity-[0.035]" />
-            <rect x="224" y="112" width="56" height="56" fill="currentColor" className="opacity-[0.035] dark:opacity-[0.028]" />
-            <rect x="112" y="224" width="56" height="56" fill="currentColor" className="opacity-[0.04] dark:opacity-[0.03]" />
-            <rect x="280" y="280" width="56" height="56" fill="currentColor" className="opacity-[0.03] dark:opacity-[0.025]" />
+            <rect
+              x="56"
+              y="56"
+              width="56"
+              height="56"
+              fill="currentColor"
+              className="opacity-[0.045] dark:opacity-[0.035]"
+            />
+            <rect
+              x="224"
+              y="112"
+              width="56"
+              height="56"
+              fill="currentColor"
+              className="opacity-[0.035] dark:opacity-[0.028]"
+            />
+            <rect
+              x="112"
+              y="224"
+              width="56"
+              height="56"
+              fill="currentColor"
+              className="opacity-[0.04] dark:opacity-[0.03]"
+            />
+            <rect
+              x="280"
+              y="280"
+              width="56"
+              height="56"
+              fill="currentColor"
+              className="opacity-[0.03] dark:opacity-[0.025]"
+            />
           </pattern>
         </defs>
 
-        <rect width="100%" height="100%" fill="url(#udc-grid-accent-tiles)" className="text-blue-600 dark:text-blue-400" />
+        <rect
+          width="100%"
+          height="100%"
+          fill="url(#udc-grid-accent-tiles)"
+          className="text-blue-600 dark:text-blue-400"
+        />
         <rect width="100%" height="100%" fill="url(#udc-grid-squares-dots)" />
       </svg>
 
@@ -222,13 +249,9 @@ export function LoginView() {
     } else {
       const identifier = values.usernameOrEmail.trim();
       if (!identifier) {
-        errors.usernameOrEmail = isIt
-          ? 'Inserisci username o email aziendale.'
-          : 'Enter your username or work email.';
+        errors.usernameOrEmail = isIt ? 'Inserisci username o email aziendale.' : 'Enter your username or work email.';
       } else if (identifier.includes('@') && !EMAIL_PATTERN.test(identifier)) {
-        errors.usernameOrEmail = isIt
-          ? 'Inserisci un indirizzo email valido.'
-          : 'Enter a valid email address.';
+        errors.usernameOrEmail = isIt ? 'Inserisci un indirizzo email valido.' : 'Enter a valid email address.';
       } else if (!identifier.includes('@') && (identifier.length < 2 || /\s/.test(identifier))) {
         errors.usernameOrEmail = isIt
           ? 'Inserisci uno username valido senza spazi.'
@@ -324,9 +347,7 @@ export function LoginView() {
       if (isBootstrapMode) {
         const cleanEmail = email.trim();
         const derivedUsername =
-          bootstrapUsername.trim() ||
-          cleanEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '_') ||
-          'platform_admin';
+          bootstrapUsername.trim() || cleanEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '_') || 'platform_admin';
         await bootstrapAdmin({
           username: derivedUsername,
           email: cleanEmail,
@@ -397,7 +418,15 @@ export function LoginView() {
         type="button"
         onClick={() => setTheme(isDark ? 'light' : 'dark')}
         title={isDark ? (isIt ? 'Tema chiaro' : 'Light theme') : isIt ? 'Tema scuro' : 'Dark theme'}
-        aria-label={isDark ? (isIt ? 'Passa al tema chiaro' : 'Switch to light theme') : isIt ? 'Passa al tema scuro' : 'Switch to dark theme'}
+        aria-label={
+          isDark
+            ? isIt
+              ? 'Passa al tema chiaro'
+              : 'Switch to light theme'
+            : isIt
+              ? 'Passa al tema scuro'
+              : 'Switch to dark theme'
+        }
         className="fixed right-4 top-4 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
       >
         {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -482,10 +511,7 @@ export function LoginView() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="auth-email"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                  >
+                  <label htmlFor="auth-email" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                     Email
                   </label>
                   <div className={getFieldShellClass(Boolean(fieldErrors.email))}>
@@ -511,16 +537,14 @@ export function LoginView() {
               </>
             ) : (
               <div>
-                <label
-                  htmlFor="auth-username"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                >
+                <label htmlFor="auth-username" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   {isIt ? 'Username o email' : 'Username or email'}
                 </label>
                 <div className={getFieldShellClass(Boolean(fieldErrors.usernameOrEmail))}>
                   <User className={getFieldIconClass(Boolean(fieldErrors.usernameOrEmail))} />
                   <input
                     id="auth-username"
+                    data-testid="login-username"
                     type="text"
                     autoComplete="username"
                     aria-invalid={Boolean(fieldErrors.usernameOrEmail)}
@@ -540,16 +564,14 @@ export function LoginView() {
             )}
 
             <div>
-              <label
-                htmlFor="auth-password"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
+              <label htmlFor="auth-password" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Password
               </label>
               <div className={getFieldShellClass(Boolean(fieldErrors.password))}>
                 <Lock className={getFieldIconClass(Boolean(fieldErrors.password))} />
                 <input
                   id="auth-password"
+                  data-testid="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isBootstrapMode ? 'new-password' : 'current-password'}
                   aria-invalid={Boolean(fieldErrors.password)}
@@ -643,6 +665,7 @@ export function LoginView() {
 
             <button
               type="submit"
+              data-testid="login-submit"
               disabled={submitting || quickLoading !== null || ssoLoading}
               className="mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
@@ -722,15 +745,12 @@ export function LoginView() {
                 <button
                   key={item.persona}
                   type="button"
+                  data-testid={`login-demo-${item.persona}`}
                   disabled={submitting || quickLoading !== null}
                   onClick={() => void handleQuickDemo(item.persona)}
                   className="inline-flex h-9 items-center justify-center rounded-lg border border-[#dde3ec] bg-white/90 px-2.5 text-[11px] font-medium text-slate-600 shadow-2xs backdrop-blur-xs transition-colors hover:border-blue-400 hover:bg-white hover:text-slate-900 disabled:opacity-50 whitespace-nowrap dark:border-[#293545] dark:bg-[#161d26]/90 dark:text-slate-300 dark:hover:border-blue-500/60 dark:hover:bg-[#1e2733] dark:hover:text-slate-100"
                 >
-                  {quickLoading === item.persona ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    item.label
-                  )}
+                  {quickLoading === item.persona ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : item.label}
                 </button>
               ))}
             </div>

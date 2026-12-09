@@ -1,23 +1,8 @@
 import type { Response } from 'express';
 
-export type ServerEventType =
-  | 'connected'
-  | 'pipeline:started'
-  | 'pipeline:completed'
-  | 'source:changed'
-  | 'quarantine:changed'
-  | 'scheduler:updated'
-  | 'scheduler:skipped'
-  | 'audit:recorded'
-  | 'webhook:delivered'
-  | 'worker_queue_updated';
+import type { ServerEventMessage, ServerEventType } from '../shared/types/api.js';
 
-export interface ServerEventMessage {
-  type: ServerEventType;
-  tenantId: string;
-  timestamp: string;
-  payload: Record<string, unknown>;
-}
+export type { ServerEventMessage, ServerEventType };
 
 interface SseClient {
   id: string;

@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -26,10 +25,11 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { useI18n } from '../../i18n/I18nContext';
 import { useEventStream } from '../../realtime/EventStreamContext';
-import { ActiveSection, CollectorSourceRecord } from '../../types/collector';
+import type { ActiveSection, CollectorSourceRecord } from '../../types/collector';
 import { useTableDensity } from './TableDensityContext';
 import { useTheme } from './ThemeContext';
 import { useToast } from './ToastContext';
@@ -320,7 +320,8 @@ export function CommandPalette({ open, onClose, onNavigate, onRunAllPipelines }:
         id: 'act-run-all',
         group: 'action',
         label: t.commandPalette.actionRunAll,
-        subtitle: locale === 'it' ? 'Avvia manualmente tutte le sorgenti abilitate' : 'Manually trigger all enabled sources',
+        subtitle:
+          locale === 'it' ? 'Avvia manualmente tutte le sorgenti abilitate' : 'Manually trigger all enabled sources',
         keywords: 'run pipeline execute trigger all',
         icon: Play,
         onSelect: () => {
@@ -466,7 +467,11 @@ export function CommandPalette({ open, onClose, onNavigate, onRunAllPipelines }:
 
   if (!open) return null;
 
-  const grouped: Array<{ key: 'nav' | 'action' | 'source'; title: string; entries: Array<{ item: CommandItem; flatIdx: number }> }> = [
+  const grouped: Array<{
+    key: 'nav' | 'action' | 'source';
+    title: string;
+    entries: Array<{ item: CommandItem; flatIdx: number }>;
+  }> = [
     { key: 'nav', title: t.commandPalette.groupNavigation, entries: [] },
     { key: 'action', title: t.commandPalette.groupActions, entries: [] },
     { key: 'source', title: t.commandPalette.groupSources, entries: [] },

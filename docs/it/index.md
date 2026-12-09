@@ -37,7 +37,7 @@ Sorgente Excalidraw modificabile: [`siftlake-architecture-it.excalidraw`](../ass
 
 ## Da Dove Iniziare
 
-1. **[Avvio Rapido](getting-started/quickstart.md)** — avvia SiftLake in locale in meno di 2 minuti senza dipendenze esterne.
+1. **[Avvio Rapido](getting-started/quickstart.md)** — avvia SiftLake in locale in meno di 2 minuti senza demoni esterni tramite **PGlite (PostgreSQL 18.7)** integrato.
 2. **[Connettori, Parser & Job](guide/connectors-and-jobs.md)** & **[Schemi, Contratti & Quarantena](guide/schemas-and-quarantine.md)** — configura sorgenti, contratti dati e ciclo di replay in quarantena.
-3. **[Deploy in Produzione](getting-started/deployment.md)** & **[RBAC, API Key & Sicurezza](guide/rbac-and-security.md)** — Docker Compose, Kubernetes Helm, PostgreSQL 16 RLS, KMS, mTLS e OIDC.
-4. **[Architettura di Sistema](architecture.md)** — separazione Data Plane / Control Plane, Go Collector & Rust Engine (`Contract v1.0`) e stack di osservabilità.
+3. **[Deploy in Produzione](getting-started/deployment.md)** & **[RBAC, API Key & Sicurezza](guide/rbac-and-security.md)** — Docker Compose, Kubernetes Helm, PostgreSQL 18.7 con RLS fail-closed, KMS, mTLS e OIDC.
+4. **[Architettura di Sistema](architecture.md)** & **[ADR](../adr/0001-postgresql-18-and-pglite.md)** — separazione Data Plane / Control Plane, Go Collector (`sqlc`) & Rust Engine (`sqlx`, `Contract v1.1`) e stack di osservabilità.

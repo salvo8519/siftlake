@@ -1,0 +1,323 @@
+{
+  "connections": {
+    "body": {
+      "config": {
+        "ftp": {
+          "host": "ftp.partner.internal",
+          "password": "",
+          "port": 21,
+          "remoteDir": "/exports",
+          "timeoutSeconds": 8,
+          "tls": true,
+          "username": "ftp_reader"
+        },
+        "httpGet": {
+          "bearerToken": "",
+          "maxRetries": 4,
+          "schedule": "*/15 * * * *",
+          "timeoutSeconds": 20,
+          "url": "http://localhost:8088/api/v1/works",
+          "useConditionalHeaders": true
+        },
+        "localDir": {
+          "batchSize": 500,
+          "directory": "./tests/fixtures",
+          "filePattern": "sample_real_estate_dirty.csv",
+          "schedule": "0 2 * * *"
+        },
+        "observability": {
+          "alloyUrl": "http://localhost:12345",
+          "env": "local",
+          "lokiUrl": "http://loki:3100/loki/api/v1/push",
+          "updateManifestUrl": "https://releases.example.internal/universal-data-collector/manifest.json"
+        },
+        "postgres": {
+          "database": "collector_db",
+          "host": "localhost",
+          "lockTtlSeconds": 300,
+          "password": "",
+          "port": 5432,
+          "sslMode": "disable",
+          "username": "collector"
+        },
+        "rustfs": {
+          "accessKey": "",
+          "bucket": "collector-raw-default",
+          "endpoint": "http://localhost:9000",
+          "forcePathStyle": true,
+          "region": "us-east-1",
+          "secretKey": ""
+        },
+        "s3Bucket": {
+          "accessKey": "",
+          "bucket": "partner-inbound-feeds",
+          "endpoint": "https://s3.eu-west-1.amazonaws.com",
+          "forcePathStyle": false,
+          "prefix": "<PREFIX>",
+          "region": "eu-west-1",
+          "secretKey": ""
+        },
+        "sftp": {
+          "authMethod": "password",
+          "host": "localhost",
+          "knownHostsPath": "",
+          "maxRetries": 3,
+          "password": "",
+          "port": 2222,
+          "privateKeyPath": "",
+          "remotePath": "/upload/listings_latest.csv",
+          "schedule": "0 */6 * * *",
+          "timeoutSeconds": 30,
+          "username": "collector_sftp"
+        },
+        "sqlQuery": {
+          "database": "erp_production",
+          "dialect": "postgresql",
+          "host": "erp-db.internal",
+          "password": "",
+          "port": 5432,
+          "query": "SELECT asset_code, municipality_code, zone_code, property_type, area_sqm, price_eur, quote_date FROM vw_real_estate_export WHERE updated_at >= NOW() - INTERVAL '1 day'",
+          "sslMode": "require",
+          "timeoutSeconds": 15,
+          "username": "udc_readonly"
+        },
+        "webhookPush": {
+          "enabled": true,
+          "maxPayloadMb": 10,
+          "requireHmac": true,
+          "signingSecret": ""
+        }
+      },
+      "tenantId": "default",
+      "updatedAt": "<ISO_TS>",
+      "yamlPreview": "# Generated for tenant: default\nversion: \"1.0\"\n\nglobal:\n  env: \"local\"\n  staging_dir: \"${COLLECTOR_STAGING_DIR:-/tmp/collector/staging}\"\n  rust_engine_bin: \"${COLLECTOR_RUST_ENGINE_BIN:-./rust-engine/target/release/rust-engine}\"\n  lock_ttl_seconds: 300\n  postgres_dsn: \"postgres://collector:${POSTGRES_PASSWORD:-CHANGE_ME}@localhost:5432/collector_db?sslmode=disable\"\n  rustfs:\n    endpoint: \"http://localhost:9000\"\n    region: \"us-east-1\"\n    bucket: \"collector-raw-default\"\n    access_key: \"\"\n    secret_key: \"${RUSTFS_SECRET_KEY:-CHANGE_ME}\"\n    force_path_style: true\n  updater:\n    manifest_url: \"https://releases.example.internal/universal-data-collector/manifest.json\"\n    timeout_seconds: 30\n\nsources:\n  - id: \"re_sftp_listings\"\n    enabled: true\n    schedule: \"0 */6 * * *\"\n    connector: \"sftp\"\n    format: \"csv\"\n    batch_size: 500\n    sftp:\n      host: \"localhost\"\n      port: 2222\n      username: \"collector_sftp\"\n      password: \"${SFTP_PASSWORD:-CHANGE_ME}\"\n      private_key_path: \"\"\n      known_hosts_path: \"\"\n      remote_path: \"/upload/listings_latest.csv\"\n      timeout_seconds: 30\n      max_retries: 3\n      base_backoff_ms: 500\n    target:\n      table: \"real_estate_assets\"\n      quarantine_table: \"quarantine_rows\"\n      conflict_columns: [\"asset_code\"]\n\n  - id: \"infra_http_works\"\n    enabled: true\n    schedule: \"*/15 * * * *\"\n    connector: \"http_get\"\n    format: \"json\"\n    batch_size: 250\n    http_get:\n      url: \"http://localhost:8088/api/v1/works\"\n      bearer_token: \"${INFRA_HTTP_BEARER_TOKEN:-}\"\n      timeout_seconds: 20\n      max_retries: 4\n      base_backoff_ms: 400\n      use_conditional_headers: true\n    target:\n      table: \"infrastructure_works\"\n      quarantine_table: \"quarantine_rows\"\n      conflict_columns: [\"work_code\"]\n\n  - id: \"public_csv_feed\"\n    enabled: true\n    schedule: \"0 2 * * *\"\n    connector: \"local_dir\"\n    format: \"csv\"\n    batch_size: 500\n    local_dir:\n      directory: \"./tests/fixtures\"\n      file_pattern: \"sample_real_estate_dirty.csv\"\n    target:\n      table: \"real_estate_assets\"\n      quarantine_table: \"quarantine_rows\"\n      conflict_columns: [\"asset_code\"]"
+    },
+    "status": 200
+  },
+  "dashboard": {
+    "body": {
+      "kpis": {
+        "activeSources": 3,
+        "dataQualityPct": 100,
+        "datasetsCount": 0,
+        "ignoredQuarantine": 0,
+        "openQuarantine": 0,
+        "populatedDatasetsCount": 0,
+        "resolvedQuarantine": 0,
+        "rustfsObjectCount": 0,
+        "successRatePct": 100,
+        "totalDatasetRows": 0,
+        "totalRuns": 0,
+        "totalSources": 3
+      },
+      "recentAudit": [
+        {
+          "action": "auth.demo_login",
+          "actorId": "<USR_ID>",
+          "actorRole": "operator",
+          "actorUsername": "operatore",
+          "createdAt": "<ISO_TS>",
+          "detail": {
+            "persona": "user"
+          },
+          "entryHash": "<ENTRYHASH>",
+          "id": 2,
+          "prevHash": "<PREVHASH>",
+          "resourceId": "<USR_ID>",
+          "resourceType": "session",
+          "tenantId": "default"
+        },
+        {
+          "action": "auth.demo_login",
+          "actorId": "<USR_ID>",
+          "actorRole": "platform_admin",
+          "actorUsername": "admin",
+          "createdAt": "<ISO_TS>",
+          "detail": {
+            "persona": "platform_admin"
+          },
+          "entryHash": "<ENTRYHASH>",
+          "id": 1,
+          "prevHash": "<PREVHASH>",
+          "resourceId": "<USR_ID>",
+          "resourceType": "session",
+          "tenantId": "default"
+        }
+      ],
+      "recentRuns": [],
+      "recentRunsChart": [],
+      "sourceHealth": [
+        {
+          "connector": "http_get",
+          "enabled": true,
+          "format": "json",
+          "id": "infra_http_works",
+          "isLocked": false,
+          "lastRowsQuarantined": 0,
+          "lastRowsValid": 0,
+          "lastRunAt": null,
+          "lastRunStatus": "NEVER",
+          "name": "Cantieri Infrastrutturali HTTP",
+          "openQuarantine": 0,
+          "schedule": "*/15 * * * *",
+          "targetTable": "infrastructure_works",
+          "totalRuns": 0
+        },
+        {
+          "connector": "local_dir",
+          "enabled": true,
+          "format": "csv",
+          "id": "public_csv_feed",
+          "isLocked": false,
+          "lastRowsQuarantined": 0,
+          "lastRowsValid": 0,
+          "lastRunAt": null,
+          "lastRunStatus": "NEVER",
+          "name": "Feed Immobiliare Directory Locale",
+          "openQuarantine": 0,
+          "schedule": "0 2 * * *",
+          "targetTable": "real_estate_assets",
+          "totalRuns": 0
+        },
+        {
+          "connector": "sftp",
+          "enabled": true,
+          "format": "csv",
+          "id": "re_sftp_listings",
+          "isLocked": false,
+          "lastRowsQuarantined": 0,
+          "lastRowsValid": 0,
+          "lastRunAt": null,
+          "lastRunStatus": "NEVER",
+          "name": "Quotazioni Immobiliari SFTP",
+          "openQuarantine": 0,
+          "schedule": "0 */6 * * *",
+          "targetTable": "real_estate_assets",
+          "totalRuns": 0
+        }
+      ],
+      "statusCounts": {
+        "FAILED": 0,
+        "PARTIAL": 0,
+        "SKIPPED": 0,
+        "SUCCESS": 0
+      }
+    },
+    "status": 200
+  },
+  "sources": {
+    "body": {
+      "files": [
+        {
+          "active": true,
+          "connector": "http_get",
+          "content": "[\n  {\n    \"codice_cantiere\": \"INFRA-A4-001\",\n    \"impresa\": \"Consorzio Viabilita Nord S.p.A.\",\n    \"categoria\": \"Autostrade\",\n    \"avanzamento_pct\": 64.50,\n    \"importo_eur\": 18500000.00,\n    \"data_report\": \"2026-11-27T18:00:00Z\"\n  },\n  {\n    \"codice_cantiere\": \"INFRA-AV-014\",\n    \"impresa\": \"Infrastrutture Ferroviarie S.r.l.\",\n    \"categoria\": \"Alta Velocita\",\n    \"avanzamento_pct\": 38.20,\n    \"importo_eur\": 42750000.00,\n    \"data_report\": \"2026-11-27T18:00:00Z\"\n  },\n  {\n    \"codice_cantiere\": \"INFRA-PT-009\",\n    \"impresa\": \"Lavori Marittimi Tirreno S.p.A.\",\n    \"categoria\": \"Porti\",\n    \"avanzamento_pct\": 115.00,\n    \"importo_eur\": 9200000.00,\n    \"data_report\": \"2026-11-27T18:00:00Z\"\n  },\n  {\n    \"codice_cantiere\": \"INFRA-ID-022\",\n    \"impresa\": \"Acquedotti Appennino S.c.a.r.l.\",\n    \"categoria\": \"Idrico\",\n    \"avanzamento_pct\": 91.75,\n    \"importo_eur\": 6400000.00,\n    \"data_report\": \"2026-11-28T07:30:00Z\"\n  },\n  {\n    \"codice_cantiere\": \"INFRA-RD-031\",\n    \"impresa\": \"\",\n    \"categoria\": \"Strade Provinciali\",\n    \"avanzamento_pct\": 22.00,\n    \"importo_eur\": 3100000.00,\n    \"data_report\": \"2026-11-28T07:30:00Z\"\n  }\n]\n",
+          "filename": "works.json",
+          "format": "json",
+          "id": "http-infra-works",
+          "remotePath": "/api/v1/works",
+          "sizeBytes": 1139,
+          "sourceId": "infra_http_works",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "active": true,
+          "connector": "local_dir",
+          "content": "codice_immobile,codice_comune,zona_omi,tipologia,superficie_mq,prezzo_eur,data_rilevazione,nota_extra\nMI-2026-0101,F205,B12,Residenziale,88.00,430000.00,2026-11-27,primo_invio\nMI-2026-0102,F205,C18,Residenziale,-42.50,310000.00,2026-11-27,superficie_negativa\nRM-2026-0103,H501,B5,Ufficio,155.00,N/D,2026-11-27,prezzo_non_numerico\nTO-2026-0104,L219,D1,Commerciale,210.00,520000.00,27/11/2026,formato_data_errato\n,A944,B1,Residenziale,65.00,215000.00,2026-11-27,chiave_mancante\nNA-2026-0106,F839,C4,Residenziale,102.40,365000.00,2026-11-27,record_valido\nMI-2026-0101,F205,B12,Residenziale,88.00,442000.00,2026-11-28,duplicato_aggiornato\n",
+          "filename": "sample_real_estate_dirty.csv",
+          "format": "csv",
+          "id": "local-real-estate-dirty",
+          "remotePath": "./tests/fixtures/sample_real_estate_dirty.csv",
+          "sizeBytes": 635,
+          "sourceId": "public_csv_feed",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "active": false,
+          "connector": "sftp",
+          "content": "codice_immobile,codice_comune,zona_omi,tipologia,superficie_mq,prezzo_eur,data_rilevazione\nMI-2026-0001,F205,B12,Residenziale,94.50,485000.00,2026-11-25\nMI-2026-0002,F205,C14,Ufficio,180.00,820000.00,2026-11-25\nRM-2026-0003,H501,B4,Residenziale,112.00,540000.00,2026-11-26\nTO-2026-0004,L219,D3,Commerciale,245.75,610000.00,2026-11-26\nBO-2026-0005,A944,B2,Residenziale,76.25,295000.00,2026-11-27\n",
+          "filename": "listings_clean.csv",
+          "format": "csv",
+          "id": "sftp-listings-clean",
+          "remotePath": "/upload/listings_clean.csv",
+          "sizeBytes": 395,
+          "sourceId": "re_sftp_listings",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "active": true,
+          "connector": "sftp",
+          "content": "codice_immobile,codice_comune,zona_omi,tipologia,superficie_mq,prezzo_eur,data_rilevazione,nota_extra\nMI-2026-0101,F205,B12,Residenziale,88.00,430000.00,2026-11-27,primo_invio\nMI-2026-0102,F205,C18,Residenziale,-42.50,310000.00,2026-11-27,superficie_negativa\nRM-2026-0103,H501,B5,Ufficio,155.00,N/D,2026-11-27,prezzo_non_numerico\nTO-2026-0104,L219,D1,Commerciale,210.00,520000.00,27/11/2026,formato_data_errato\n,A944,B1,Residenziale,65.00,215000.00,2026-11-27,chiave_mancante\nNA-2026-0106,F839,C4,Residenziale,102.40,365000.00,2026-11-27,record_valido\nMI-2026-0101,F205,B12,Residenziale,88.00,442000.00,2026-11-28,duplicato_aggiornato\n",
+          "filename": "listings_latest.csv",
+          "format": "csv",
+          "id": "sftp-listings-latest",
+          "remotePath": "/upload/listings_latest.csv",
+          "sizeBytes": 635,
+          "sourceId": "re_sftp_listings",
+          "updatedAt": "<ISO_TS>"
+        }
+      ],
+      "locks": [],
+      "logs": [],
+      "runs": [],
+      "rustfsObjects": [],
+      "sources": [
+        {
+          "batchSize": 250,
+          "conflictKey": "work_code",
+          "connector": "http_get",
+          "createdAt": "<ISO_TS>",
+          "description": "Endpoint JSON REST per monitoraggio avanzamento opere pubbliche e cantieri.",
+          "enabled": true,
+          "endpointOrPath": "http://localhost:8088/api/v1/works",
+          "format": "json",
+          "httpEtag": null,
+          "httpLastModified": null,
+          "id": "infra_http_works",
+          "name": "Cantieri Infrastrutturali HTTP",
+          "schedule": "*/15 * * * *",
+          "targetTable": "infrastructure_works",
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "batchSize": 500,
+          "conflictKey": "asset_code",
+          "connector": "local_dir",
+          "createdAt": "<ISO_TS>",
+          "description": "Ingestione batch da cartella locale con validazione streaming e quarantena righe sporche.",
+          "enabled": true,
+          "endpointOrPath": "./tests/fixtures/sample_real_estate_dirty.csv",
+          "format": "csv",
+          "httpEtag": null,
+          "httpLastModified": null,
+          "id": "public_csv_feed",
+          "name": "Feed Immobiliare Directory Locale",
+          "schedule": "0 2 * * *",
+          "targetTable": "real_estate_assets",
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "batchSize": 500,
+          "conflictKey": "asset_code",
+          "connector": "sftp",
+          "createdAt": "<ISO_TS>",
+          "description": "Flusso CSV quotazioni immobiliari OMI scaricato via SFTP con archiviazione raw su RustFS.",
+          "enabled": true,
+          "endpointOrPath": "/upload/listings_latest.csv",
+          "format": "csv",
+          "httpEtag": null,
+          "httpLastModified": null,
+          "id": "re_sftp_listings",
+          "name": "Quotazioni Immobiliari SFTP",
+          "schedule": "0 */6 * * *",
+          "targetTable": "real_estate_assets",
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>"
+        }
+      ]
+    },
+    "status": 200
+  }
+}

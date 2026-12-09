@@ -24,7 +24,10 @@ const BLOCKED_HOSTS = new Set([
 ]);
 
 function isPrivateOrBlockedMetadataHost(hostname: string): boolean {
-  const lower = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const lower = hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   if (!lower) return true;
   if (BLOCKED_HOSTS.has(lower)) return true;
   if (lower.startsWith('169.254.')) return true;
@@ -193,7 +196,11 @@ export function readLiveLocalFile(rootDir: string, relativePath: string): Outbou
   };
 }
 
-export async function probeTcpPort(host: string, port: number, timeoutMs = 1500): Promise<{ reachable: boolean; latencyMs: number; error?: string }> {
+export async function probeTcpPort(
+  host: string,
+  port: number,
+  timeoutMs = 1500,
+): Promise<{ reachable: boolean; latencyMs: number; error?: string }> {
   const started = Date.now();
   if (isPrivateOrBlockedMetadataHost(host)) {
     return { reachable: false, latencyMs: 1, error: 'Host blocked by SSRF policy' };
@@ -219,7 +226,10 @@ export async function probeTcpPort(host: string, port: number, timeoutMs = 1500)
   });
 }
 
-export async function probeHttpEndpoint(rawUrl: string, timeoutMs = 2000): Promise<{ reachable: boolean; status?: number; latencyMs: number; error?: string }> {
+export async function probeHttpEndpoint(
+  rawUrl: string,
+  timeoutMs = 2000,
+): Promise<{ reachable: boolean; status?: number; latencyMs: number; error?: string }> {
   const started = Date.now();
   const checked = validateOutboundHttpUrl(rawUrl);
   if (!checked.ok) {

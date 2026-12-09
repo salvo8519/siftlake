@@ -35,8 +35,14 @@ export function buildOpenApiSpec() {
     ],
     tags: [
       { name: 'System', description: 'Health, contract metadata, and workspace discovery' },
-      { name: 'Datasets', description: 'Discover registered dataset schemas and query or export validated records dynamically' },
-      { name: 'Runs & Operations', description: 'Inspect collector_runs ledger, trigger pipeline runs, and push inbound payloads' },
+      {
+        name: 'Datasets',
+        description: 'Discover registered dataset schemas and query or export validated records dynamically',
+      },
+      {
+        name: 'Runs & Operations',
+        description: 'Inspect collector_runs ledger, trigger pipeline runs, and push inbound payloads',
+      },
       { name: 'Quarantine & Raw', description: 'Inspect isolated invalid rows and immutable RustFS raw archives' },
     ],
     security: [{ ApiKeyAuth: [] }, { BearerSessionAuth: [] }],
@@ -148,7 +154,16 @@ export function buildOpenApiSpec() {
         },
         DatasetRecord: {
           type: 'object',
-          required: ['datasetId', 'recordKey', 'schemaVersion', 'data', 'extra', 'sourceId', 'sourceRunId', 'updatedAt'],
+          required: [
+            'datasetId',
+            'recordKey',
+            'schemaVersion',
+            'data',
+            'extra',
+            'sourceId',
+            'sourceRunId',
+            'updatedAt',
+          ],
           properties: {
             datasetId: { type: 'string', example: 'supplier_invoices' },
             recordKey: { type: 'string', example: 'INV-2026-0042' },
@@ -157,7 +172,12 @@ export function buildOpenApiSpec() {
               type: 'object',
               description: 'Validated payload fields conforming to the registered DatasetSchema contract.',
               additionalProperties: true,
-              example: { invoice_id: 'INV-2026-0042', vendor: 'Acme Logistics', amount_eur: 14500.5, issued_on: '2026-11-20' },
+              example: {
+                invoice_id: 'INV-2026-0042',
+                vendor: 'Acme Logistics',
+                amount_eur: 14500.5,
+                issued_on: '2026-11-20',
+              },
             },
             extra: {
               type: 'object',
@@ -319,7 +339,10 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '401': {
+              description: 'Unauthorized',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -327,7 +350,8 @@ export function buildOpenApiSpec() {
         get: {
           tags: ['Datasets'],
           summary: 'List all registered dynamic dataset schemas and record counts',
-          description: 'Returns every dataset contract currently registered in the Schema Registry along with its fields, version, drift policy, and stored record count.',
+          description:
+            'Returns every dataset contract currently registered in the Schema Registry along with its fields, version, drift policy, and stored record count.',
           parameters: [{ $ref: '#/components/parameters/TenantHeader' }],
           responses: {
             '200': {
@@ -350,7 +374,10 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '401': {
+              description: 'Unauthorized',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -358,14 +385,25 @@ export function buildOpenApiSpec() {
         get: {
           tags: ['Datasets'],
           summary: 'Query validated records from any registered dataset',
-          description: 'Returns paginated, schema-validated records for any dataset ID registered in the Schema Registry.',
+          description:
+            'Returns paginated, schema-validated records for any dataset ID registered in the Schema Registry.',
           parameters: [
             { $ref: '#/components/parameters/TenantHeader' },
             { name: 'datasetId', in: 'path', required: true, schema: { type: 'string', example: 'supplier_invoices' } },
             { $ref: '#/components/parameters/PageParam' },
             { $ref: '#/components/parameters/PageSizeParam' },
-            { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Full-text search across record_key and JSON payload' },
-            { name: 'sort_by', in: 'query', schema: { type: 'string' }, description: 'Field name defined in the dataset schema or record_key' },
+            {
+              name: 'search',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'Full-text search across record_key and JSON payload',
+            },
+            {
+              name: 'sort_by',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'Field name defined in the dataset schema or record_key',
+            },
             { name: 'sort_dir', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'desc' } },
           ],
           responses: {
@@ -389,8 +427,14 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
-            '404': { description: 'Dataset schema not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '401': {
+              description: 'Unauthorized',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
+            '404': {
+              description: 'Dataset schema not found',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -398,7 +442,8 @@ export function buildOpenApiSpec() {
         get: {
           tags: ['Datasets'],
           summary: 'Get a single validated record by record_key',
-          description: 'Retrieves a single record from any registered dataset using its primary composite `record_key`.',
+          description:
+            'Retrieves a single record from any registered dataset using its primary composite `record_key`.',
           parameters: [
             { $ref: '#/components/parameters/TenantHeader' },
             { name: 'datasetId', in: 'path', required: true, schema: { type: 'string', example: 'supplier_invoices' } },
@@ -425,8 +470,14 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
-            '404': { description: 'Dataset or record not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '401': {
+              description: 'Unauthorized',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
+            '404': {
+              description: 'Dataset or record not found',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -458,8 +509,14 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
-            '404': { description: 'Dataset schema not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '401': {
+              description: 'Unauthorized',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
+            '404': {
+              description: 'Dataset schema not found',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -471,8 +528,17 @@ export function buildOpenApiSpec() {
             { $ref: '#/components/parameters/TenantHeader' },
             { $ref: '#/components/parameters/PageParam' },
             { $ref: '#/components/parameters/PageSizeParam' },
-            { name: 'source_id', in: 'query', schema: { type: 'string' }, description: 'Filter by configured source identifier' },
-            { name: 'status', in: 'query', schema: { type: 'string', enum: ['RUNNING', 'SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED'] } },
+            {
+              name: 'source_id',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'Filter by configured source identifier',
+            },
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['RUNNING', 'SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED'] },
+            },
           ],
           responses: {
             '200': {
@@ -534,7 +600,10 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '404': { description: 'Not Found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '404': {
+              description: 'Not Found',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -542,7 +611,8 @@ export function buildOpenApiSpec() {
         post: {
           tags: ['Runs & Operations'],
           summary: 'Trigger a collection pipeline run for one or all enabled sources',
-          description: 'Requires operator/admin role or an API key carrying the `pipeline:trigger` scope. Pass `"all"` or any registered `source_id`.',
+          description:
+            'Requires operator/admin role or an API key carrying the `pipeline:trigger` scope. Pass `"all"` or any registered `source_id`.',
           parameters: [{ $ref: '#/components/parameters/TenantHeader' }],
           requestBody: {
             required: true,
@@ -556,7 +626,8 @@ export function buildOpenApiSpec() {
                       type: 'string',
                       default: 'all',
                       example: 'all',
-                      description: 'Set to "all" to run every enabled source, or provide a specific registered source_id.',
+                      description:
+                        'Set to "all" to run every enabled source, or provide a specific registered source_id.',
                     },
                   },
                 },
@@ -584,7 +655,10 @@ export function buildOpenApiSpec() {
                 },
               },
             },
-            '403': { description: 'Forbidden', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '403': {
+              description: 'Forbidden',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -631,13 +705,24 @@ export function buildOpenApiSpec() {
           parameters: [
             { $ref: '#/components/parameters/TenantHeader' },
             { name: 'sourceId', in: 'path', required: true, schema: { type: 'string' } },
-            { name: 'X-UDC-Signature-256', in: 'header', required: false, schema: { type: 'string', example: 'sha256=...' } },
+            {
+              name: 'X-UDC-Signature-256',
+              in: 'header',
+              required: false,
+              schema: { type: 'string', example: 'sha256=...' },
+            },
             { name: 'X-UDC-Timestamp', in: 'header', required: false, schema: { type: 'string' } },
           ],
           responses: {
             '200': { description: 'Pipeline execution trace envelope' },
-            '401': { description: 'Missing or invalid HMAC signature', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
-            '403': { description: 'Webhook Push disabled', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '401': {
+              description: 'Missing or invalid HMAC signature',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
+            '403': {
+              description: 'Webhook Push disabled',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -801,7 +886,10 @@ export function buildOpenApiSpec() {
           },
           responses: {
             '201': { description: 'Created operational calendar envelope' },
-            '400': { description: 'Invalid calendar payload', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '400': {
+              description: 'Invalid calendar payload',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -823,7 +911,10 @@ export function buildOpenApiSpec() {
           },
           responses: {
             '200': { description: 'Updated calendar envelope' },
-            '404': { description: 'Calendar not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '404': {
+              description: 'Calendar not found',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
         delete: {
@@ -835,7 +926,10 @@ export function buildOpenApiSpec() {
           ],
           responses: {
             '200': { description: 'Deletion summary envelope' },
-            '404': { description: 'Calendar not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '404': {
+              description: 'Calendar not found',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },
@@ -860,8 +954,14 @@ export function buildOpenApiSpec() {
             },
           },
           responses: {
-            '200': { description: 'Schedule preview with human-readable summaries, upcoming valid runs, and skipped occurrences' },
-            '400': { description: 'Invalid schedule configuration', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+            '200': {
+              description:
+                'Schedule preview with human-readable summaries, upcoming valid runs, and skipped occurrences',
+            },
+            '400': {
+              description: 'Invalid schedule configuration',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+            },
           },
         },
       },

@@ -1,0 +1,93 @@
+{
+  "backups": {
+    "body": {
+      "snapshots": []
+    },
+    "status": 200
+  },
+  "kms": {
+    "body": {
+      "kms": {
+        "activeKeyVersion": 1,
+        "awsAccessKeyId": "",
+        "awsKeyArn": "",
+        "awsRegion": "eu-west-1",
+        "awsSecretAccessKey": "",
+        "gcpCryptoKey": "udc-kek",
+        "gcpKeyRing": "udc-keyring",
+        "gcpLocation": "europe-west1",
+        "gcpProject": "",
+        "gcpServiceAccountJson": "",
+        "keyRing": [
+          {
+            "active": true,
+            "createdAt": "<ISO_TS>",
+            "createdBy": "system",
+            "provider": "local_env",
+            "retiredAt": null,
+            "version": 1
+          }
+        ],
+        "lastRotatedAt": null,
+        "provider": "local_env",
+        "vaultKeyName": "udc-master-key",
+        "vaultMount": "transit",
+        "vaultToken": "",
+        "vaultUrl": "https://vault.internal:8200"
+      }
+    },
+    "status": 200
+  },
+  "mtls": {
+    "body": {
+      "certificates": []
+    },
+    "status": 200
+  },
+  "oidc": {
+    "body": {
+      "callbackUrl": "https://ais-dev-l5yrh4fpgwezl4xa4q777e-259091081569.europe-west1.run.app/api/auth/oidc/callback",
+      "config": {
+        "allowLocalFallback": true,
+        "clientId": "",
+        "clientSecret": "",
+        "displayName": "SSO Aziendale (Keycloak / Entra ID)",
+        "enabled": false,
+        "groupClaim": "groups",
+        "issuerUrl": "",
+        "providerPreset": "keycloak",
+        "roleMapping": {
+          "udc-admins": "platform_admin",
+          "udc-operators": "operator",
+          "udc-user-admins": "user_admin",
+          "udc-viewers": "viewer"
+        },
+        "scopes": "openid profile email groups"
+      }
+    },
+    "status": 200
+  },
+  "queue": {
+    "body": {
+      "config": {
+        "enabled": false,
+        "maxRetries": 3,
+        "natsUrl": "nats://nats:4222",
+        "offloadThresholdMb": 50,
+        "streamDlq": "UDC_DLQ",
+        "streamEvents": "UDC_EVENTS",
+        "streamJobs": "UDC_JOBS"
+      },
+      "jobs": [],
+      "metrics": {
+        "completed": 0,
+        "dlq": 0,
+        "queued": 0,
+        "replayed": 0,
+        "running": 0,
+        "total": 0
+      }
+    },
+    "status": 200
+  }
+}

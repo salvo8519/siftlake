@@ -1,6 +1,6 @@
 import { Globe, LogOut, MonitorSmartphone, Palette, Rows3, Tag, User } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { Locale, useI18n } from '../i18n/I18nContext';
+import { type Locale, useI18n } from '../i18n/I18nContext';
 import { API_VERSION, APP_VERSION_LABEL, RELEASE_CHANNEL } from '../version';
 import { RightDrawer } from './ui/RightDrawer';
 import { useTableDensity } from './ui/TableDensityContext';
@@ -80,9 +80,7 @@ export function SettingsDrawer({ open, onClose, onOpenSessions }: SettingsDrawer
             <span>{isIt ? 'Tema interfaccia' : 'Interface Theme'}</span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            {isIt
-              ? 'Scegli tra modalità chiara e scura.'
-              : 'Choose between light and dark mode.'}
+            {isIt ? 'Scegli tra modalità chiara e scura.' : 'Choose between light and dark mode.'}
           </p>
           <div className="mt-3">
             <ThemeToggle variant="drawer" />
@@ -145,9 +143,7 @@ export function SettingsDrawer({ open, onClose, onOpenSessions }: SettingsDrawer
                 <span className="text-slate-300 dark:text-slate-600">·</span>
                 <span className="text-slate-500 dark:text-slate-400">{user.username}</span>
               </div>
-              {workspace?.name && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{workspace.name}</p>
-              )}
+              {workspace?.name && <p className="text-[11px] text-slate-500 dark:text-slate-400">{workspace.name}</p>}
             </div>
 
             <div className="mt-4 flex flex-col gap-2">
@@ -186,15 +182,11 @@ export function SettingsDrawer({ open, onClose, onOpenSessions }: SettingsDrawer
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500 dark:text-slate-400">{isIt ? 'Contratto API' : 'API Contract'}</dt>
-              <dd className="font-mono font-medium text-slate-700 tabular-nums dark:text-slate-300">
-                v{API_VERSION}
-              </dd>
+              <dd className="font-mono font-medium text-slate-700 tabular-nums dark:text-slate-300">v{API_VERSION}</dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500 dark:text-slate-400">{isIt ? 'Canale' : 'Channel'}</dt>
-              <dd className="font-mono text-[11px] capitalize text-slate-600 dark:text-slate-400">
-                {RELEASE_CHANNEL}
-              </dd>
+              <dd className="font-mono text-[11px] capitalize text-slate-600 dark:text-slate-400">{RELEASE_CHANNEL}</dd>
             </div>
           </dl>
         </section>

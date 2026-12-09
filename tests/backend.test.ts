@@ -30,6 +30,34 @@ import {
 import { computeNextRunAt, matchesCron, parseCronExpression } from '../server/scheduler.js';
 import { SlidingWindowRateLimiter } from '../server/security.js';
 
+async function withFreshPg18<T>(fn: () => Promise<T>): Promise<T> {
+  const prevDbUrl = process.env.DATABASE_URL;
+  const prevDsn = process.env.COLLECTOR_POSTGRES_DSN;
+  const prevPglite = process.env.PGLITE_DATA_DIR;
+  const prevSeed = process.env.SEED_DEMO_TABLES;
+  delete process.env.DATABASE_URL;
+  delete process.env.COLLECTOR_POSTGRES_DSN;
+  process.env.PGLITE_DATA_DIR = 'memory://';
+  process.env.SEED_DEMO_TABLES = 'true';
+  const { closeDb } = await import('../server/db/client.js');
+  const { runMigrations } = await import('../server/db/migrate.js');
+  await closeDb();
+  try {
+    await runMigrations({ seedDemoTables: true });
+    return await fn();
+  } finally {
+    await closeDb();
+    if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevDbUrl;
+    if (prevDsn === undefined) delete process.env.COLLECTOR_POSTGRES_DSN;
+    else process.env.COLLECTOR_POSTGRES_DSN = prevDsn;
+    if (prevPglite === undefined) delete process.env.PGLITE_DATA_DIR;
+    else process.env.PGLITE_DATA_DIR = prevPglite;
+    if (prevSeed === undefined) delete process.env.SEED_DEMO_TABLES;
+    else process.env.SEED_DEMO_TABLES = prevSeed;
+  }
+}
+
 describe('AES-256-GCM Secret Encryption & Masking', () => {
   it('encrypts and decrypts secrets round-trip without leaking plaintext', () => {
     const plain = 's3cr3t-pg-password-2026!';
@@ -140,22 +168,28 @@ describe('Sliding-Window Rate Limiter', () => {
 
 describe('Audit Chain Cryptographic Integrity', () => {
   it('produces deterministic hash chain sensitive to single-bit edits', () => {
-    const h1 = computeAuditChainHash('GENESIS', 'default|u1|admin|platform_admin|auth.login|session|u1|{}|2026-11-28T00:00:00Z');
-    const h2 = computeAuditChainHash(h1, 'default|u1|admin|platform_admin|source.created|source|s1|{}|2026-11-28T00:01:00Z');
-    const h2Tampered = computeAuditChainHash(h1, 'default|u1|admin|platform_admin|source.deleted|source|s1|{}|2026-11-28T00:01:00Z');
+    const h1 = computeAuditChainHash(
+      'GENESIS',
+      'default|u1|admin|platform_admin|auth.login|session|u1|{}|2026-11-28T00:00:00Z',
+    );
+    const h2 = computeAuditChainHash(
+      h1,
+      'default|u1|admin|platform_admin|source.created|source|s1|{}|2026-11-28T00:01:00Z',
+    );
+    const h2Tampered = computeAuditChainHash(
+      h1,
+      'default|u1|admin|platform_admin|source.deleted|source|s1|{}|2026-11-28T00:01:00Z',
+    );
     assert.equal(h1.length, 64);
     assert.equal(h2.length, 64);
     assert.notEqual(h2, h2Tampered);
   });
 
-  it('verifies end-to-end SQLite audit chain via PlatformAuthStore', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'udc-test-'));
-    const prevPath = process.env.CONSOLE_SQLITE_PATH;
-    process.env.CONSOLE_SQLITE_PATH = path.join(tmpDir, 'test.db');
-    try {
+  it('verifies end-to-end PostgreSQL 18 audit chain via PlatformAuthStore', async () => {
+    await withFreshPg18(async () => {
       const { PlatformAuthStore } = await import('../server/platform.js');
       const store = new PlatformAuthStore();
-      store.recordAuditLog({
+      await store.recordAuditLog({
         tenantId: 'default',
         actorId: 'usr-test',
         actorUsername: 'tester',
@@ -164,7 +198,7 @@ describe('Audit Chain Cryptographic Integrity', () => {
         resourceType: 'test',
         resourceId: '1',
       });
-      store.recordAuditLog({
+      await store.recordAuditLog({
         tenantId: 'default',
         actorId: 'usr-test',
         actorUsername: 'tester',
@@ -173,21 +207,18 @@ describe('Audit Chain Cryptographic Integrity', () => {
         resourceType: 'test',
         resourceId: '2',
       });
-      const check = store.verifyAuditLogChain('default');
+      const check = await store.verifyAuditLogChain('default');
       assert.equal(check.valid, true);
       assert.ok(check.checkedCount >= 2);
       assert.equal(check.brokenAtId, null);
-    } finally {
-      if (prevPath === undefined) delete process.env.CONSOLE_SQLITE_PATH;
-      else process.env.CONSOLE_SQLITE_PATH = prevPath;
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
+    });
   });
 });
 
 describe('Universal Multi-Format Parser Engine (CSV, XLSX, ZIP, PDF, TXT, XML, JSONL)', () => {
   it('parses UTF-8 BOM semicolon CSV with RFC-4180 quotes', () => {
-    const csv = '\uFEFFasset_code;municipality_code;zone_code;property_type;area_sqm;price_eur;quote_date\n' +
+    const csv =
+      '\uFEFFasset_code;municipality_code;zone_code;property_type;area_sqm;price_eur;quote_date\n' +
       'MI-100;F205;B1;"RESIDENTIAL, LUXURY";120;540000;2026-11-20\n';
     const res = parseUniversalPayload(csv, 'csv', 'omi_milano.csv');
     assert.equal(res.errors.length, 0);
@@ -233,7 +264,8 @@ describe('Universal Multi-Format Parser Engine (CSV, XLSX, ZIP, PDF, TXT, XML, J
     const zipBuf = buildZipBuffer([
       {
         name: 'batch_nov/omi_2026_11.csv',
-        content: 'asset_code,municipality_code,zone_code,property_type,area_sqm,price_eur,quote_date\n' +
+        content:
+          'asset_code,municipality_code,zone_code,property_type,area_sqm,price_eur,quote_date\n' +
           'MI-201,F205,B1,RESIDENTIAL,80,310000,2026-11-21\n',
       },
       { name: 'batch_nov/omi_2026_11.xlsx', content: xlsxBuf },
@@ -401,20 +433,13 @@ describe('Real Protocol Connector Adapters (Zero Mocks)', () => {
     assert.equal(adapterRegistry.verifyInboundWebhookHmac(secret, rawBody, `sha256=${validHex}`), true);
     assert.equal(adapterRegistry.verifyInboundWebhookHmac(secret, rawBody, validHex), true);
     assert.equal(adapterRegistry.verifyInboundWebhookHmac(secret, rawBody, undefined), false);
-    assert.equal(
-      adapterRegistry.verifyInboundWebhookHmac(secret, '{"tampered":true}', `sha256=${validHex}`),
-      false,
-    );
+    assert.equal(adapterRegistry.verifyInboundWebhookHmac(secret, '{"tampered":true}', `sha256=${validHex}`), false);
   });
 });
 
 describe('Universal Schema Registry, Auto-Discovery, Mapping & 3-Level Data Contracts', () => {
   it('infers schema, maps Italian EU dates/decimals, enforces FLEX/STRICT drift, cross-field rules & Quality Gate', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'udc-contract-test-'));
-    const prevPath = process.env.CONSOLE_SQLITE_PATH;
-    process.env.CONSOLE_SQLITE_PATH = path.join(tmpDir, 'contracts.db');
-
-    try {
+    await withFreshPg18(async () => {
       const { ContractSchemaManager } = await import('../server/contracts.js');
       const mgr = new ContractSchemaManager();
 
@@ -433,7 +458,7 @@ describe('Universal Schema Registry, Auto-Discovery, Mapping & 3-Level Data Cont
       assert.equal(inferred.suggestedId, 'fatture_fornitori');
 
       // 2. Create universal custom contract with cross-field rule + FLEX drift + Quality Gate
-      const created = mgr.createSchema('default', {
+      const created = await mgr.createSchema('default', {
         id: 'supplier_invoices_test',
         name: 'Supplier Invoices Test',
         primaryKey: ['invoice_no'],
@@ -460,7 +485,7 @@ describe('Universal Schema Registry, Auto-Discovery, Mapping & 3-Level Data Cont
       if (!created.ok) return;
 
       // 3. Declarative Column Mapping with eu_date & eu_decimal
-      const mappings = mgr.saveSourceMapping('default', 'src_invoices_test', [
+      const mappings = await mgr.saveSourceMapping('default', 'src_invoices_test', [
         { sourceColumn: 'Numero Fattura', targetField: 'invoice_no', transform: 'trim' },
         { sourceColumn: 'Data Emissione', targetField: 'issue_date', transform: 'eu_date' },
         { sourceColumn: 'Data Scadenza', targetField: 'due_date', transform: 'eu_date' },
@@ -493,30 +518,20 @@ describe('Universal Schema Registry, Auto-Discovery, Mapping & 3-Level Data Cont
       assert.equal(badBatch.quarantineErrors[0].errorCode, 'CROSS_FIELD_RULE_FAILED');
       assert.equal(badBatch.gatePassed, false);
       assert.ok(badBatch.gateFailureReason?.includes('Quality Gate'));
-    } finally {
-      if (prevPath === undefined) delete process.env.CONSOLE_SQLITE_PATH;
-      else process.env.CONSOLE_SQLITE_PATH = prevPath;
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
+    });
   });
 });
 
 describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, Lineage, Tabular PDF, OIDC JWKS, KMS Rotation, mTLS, NATS DLQ, Verified Backups)', () => {
   it('M1+M2: live mapping preview, v1->v2 structural diff & controlled backfill, column lineage, and tabular PDF parser', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'udc-v3-gov-'));
-    const prevPath = process.env.CONSOLE_SQLITE_PATH;
-    process.env.CONSOLE_SQLITE_PATH = path.join(tmpDir, 'v3_gov.db');
-
-    try {
-      const { closeConsoleDb } = await import('../server/db.js');
-      closeConsoleDb();
+    await withFreshPg18(async () => {
       const { ContractSchemaManager } = await import('../server/contracts.js');
       const { getDocumentOcrPort, registerDocumentOcrPort } = await import('../server/parsers.js');
 
       const mgr = new ContractSchemaManager();
 
       // Create v1 schema
-      const created = mgr.createSchema('default', {
+      const created = await mgr.createSchema('default', {
         id: 'orders_v3_test',
         name: 'Orders V3',
         primaryKey: ['order_id'],
@@ -558,23 +573,24 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
         [{ rowIndex: 1, fields: { ID: 'ORD-1', Importo: '1.200,50', Data: '10/04/2026' } }],
         mappings,
       );
-      mgr.upsertDatasetRecords('default', 'orders_v3_test', 1, 'src_ord', 'run-v3-1', validBatch.validRecords);
-      mgr.recordColumnLineage('default', {
+      const runId = crypto.randomUUID();
+      await mgr.upsertDatasetRecords('default', 'orders_v3_test', 1, 'src_ord', runId, validBatch.validRecords);
+      await mgr.recordColumnLineage('default', {
         sourceId: 'src_ord',
-        runId: 'run-v3-1',
+        runId,
         sourceFile: 'ordini.csv',
         schema: created.schema,
         mappings,
         sampleCount: 1,
         detectedHeaders: ['ID', 'Importo', 'Data'],
       });
-      const edges = mgr.queryColumnLineage('default', { datasetId: 'orders_v3_test', fieldName: 'amount_eur' });
+      const edges = await mgr.queryColumnLineage('default', { datasetId: 'orders_v3_test', fieldName: 'amount_eur' });
       assert.equal(edges.length, 1);
       assert.equal(edges[0].sourceColumn, 'Importo');
       assert.equal(edges[0].transform, 'eu_decimal');
 
       // M2: Evolve schema v1 -> v2 (add required currency field) & compute diff
-      const updated = mgr.updateSchema('default', 'orders_v3_test', {
+      const updated = await mgr.updateSchema('default', 'orders_v3_test', {
         fields: [
           { name: 'order_id', type: 'string', required: true },
           { name: 'amount_eur', type: 'decimal', required: true, min: 0 },
@@ -586,21 +602,21 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       if (!updated.ok) return;
       assert.equal(updated.schema.version, 2);
 
-      const versions = mgr.listSchemaVersions('default', 'orders_v3_test');
+      const versions = await mgr.listSchemaVersions('default', 'orders_v3_test');
       assert.ok(versions.length >= 2);
-      const diff = mgr.diffSchemaVersions('default', 'orders_v3_test', 1, 2);
+      const diff = await mgr.diffSchemaVersions('default', 'orders_v3_test', 1, 2);
       assert.equal(diff.ok, true);
       if (!diff.ok) return;
       assert.equal(diff.diff.breaking, true);
       assert.ok(diff.diff.fieldDiffs.some((f) => f.field === 'currency' && f.change === 'added'));
 
       // M2: Dry-run backfill without default -> incompatible; execute backfill with default -> updated to v2
-      const dryNoDefault = mgr.backfillSchemaVersion('default', 'orders_v3_test', { dryRun: true });
+      const dryNoDefault = await mgr.backfillSchemaVersion('default', 'orders_v3_test', { dryRun: true });
       assert.equal(dryNoDefault.ok, true);
       if (dryNoDefault.ok) {
         assert.equal(dryNoDefault.result.incompatibleCount, 1);
       }
-      const liveBackfill = mgr.backfillSchemaVersion('default', 'orders_v3_test', {
+      const liveBackfill = await mgr.backfillSchemaVersion('default', 'orders_v3_test', {
         dryRun: false,
         defaultValues: { currency: 'EUR' },
       });
@@ -634,19 +650,12 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       });
       assert.equal(getDocumentOcrPort()?.engineName, 'v4-future-ocr');
       registerDocumentOcrPort(null);
-      closeConsoleDb();
-    } finally {
-      if (prevPath === undefined) delete process.env.CONSOLE_SQLITE_PATH;
-      else process.env.CONSOLE_SQLITE_PATH = prevPath;
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
+    });
   });
 
   it('M3+M4+M5: OIDC PKCE + real local mock IdP JWKS + fail-closed RBAC, KMS zero-downtime rotation, mTLS X.509 validation, NATS DLQ, encrypted backup & restore verify', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'udc-v3-sec-'));
-    const prevPath = process.env.CONSOLE_SQLITE_PATH;
     const prevBackupDir = process.env.COLLECTOR_BACKUP_DIR;
-    process.env.CONSOLE_SQLITE_PATH = path.join(tmpDir, 'v3_sec.db');
     process.env.COLLECTOR_BACKUP_DIR = path.join(tmpDir, 'backups');
 
     // Spin up a real local HTTP OIDC IdP with RSA-2048 JWKS for cryptographic verification
@@ -656,7 +665,9 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
     let idpGroups: string[] = ['udc-admins'];
 
     const signIdToken = (issuer: string, clientId: string, nonce: string, groups: string[]) => {
-      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'udc-test-kid-1' })).toString('base64url');
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'udc-test-kid-1' })).toString(
+        'base64url',
+      );
       const nowSec = Math.floor(Date.now() / 1000);
       const payload = Buffer.from(
         JSON.stringify({
@@ -714,110 +725,118 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
     issuerBase = `http://127.0.0.1:${idpAddr.port}`;
 
     try {
-      const { closeConsoleDb } = await import('../server/db.js');
-      closeConsoleDb();
-      const { oidcBroker } = await import('../server/oidc.js');
-      const { enterpriseKms } = await import('../server/kms.js');
-      const { mtlsManager } = await import('../server/mtls.js');
-      const { natsQueue } = await import('../server/natsQueue.js');
-      const { backupManager } = await import('../server/backups.js');
-      const { TenantDataStore } = await import('../server/tenantStore.js');
-      const tenantStore = new TenantDataStore(process.cwd());
+      await withFreshPg18(async () => {
+        const { oidcBroker } = await import('../server/oidc.js');
+        const { enterpriseKms } = await import('../server/kms.js');
+        const { mtlsManager } = await import('../server/mtls.js');
+        const { natsQueue } = await import('../server/natsQueue.js');
+        const { backupManager } = await import('../server/backups.js');
+        const { TenantDataStore } = await import('../server/tenantStore.js');
+        const tenantStore = new TenantDataStore(process.cwd());
 
-      // 1. OIDC PKCE + Discovery + Cryptographic RS256 JWKS verification + Role Mapping
-      oidcBroker.saveConfig('default', {
-        enabled: true,
-        providerPreset: 'keycloak',
-        issuerUrl: issuerBase,
-        clientId: 'udc-client-v3',
-        clientSecret: 'super-secret-oidc',
-        groupClaim: 'groups',
-        roleMapping: { 'udc-admins': 'platform_admin' },
-      });
-      const authz = await oidcBroker.buildAuthorizationUrl('default', 'http://127.0.0.1:3000/api/auth/oidc/callback', true);
-      assert.equal(authz.ok, true);
-      if (authz.ok) {
-        const u = new URL(authz.url);
-        expectedNonce = u.searchParams.get('nonce') || '';
-        assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
-        const verified = await oidcBroker.exchangeCodeAndVerify(authz.state, 'auth-code-123');
-        assert.equal(verified.ok, true);
-        if (verified.ok) {
-          assert.equal(verified.email, 'alice.sso@company.it');
-          assert.equal(verified.roleCode, 'platform_admin');
+        // 1. OIDC PKCE + Discovery + Cryptographic RS256 JWKS verification + Role Mapping
+        await oidcBroker.saveConfig('default', {
+          enabled: true,
+          providerPreset: 'keycloak',
+          issuerUrl: issuerBase,
+          clientId: 'udc-client-v3',
+          clientSecret: 'super-secret-oidc',
+          groupClaim: 'groups',
+          roleMapping: { 'udc-admins': 'platform_admin' },
+        });
+        const authz = await oidcBroker.buildAuthorizationUrl(
+          'default',
+          'http://127.0.0.1:3000/api/auth/oidc/callback',
+          true,
+        );
+        assert.equal(authz.ok, true);
+        if (authz.ok) {
+          const u = new URL(authz.url);
+          expectedNonce = u.searchParams.get('nonce') || '';
+          assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
+          const verified = await oidcBroker.exchangeCodeAndVerify(authz.state, 'auth-code-123');
+          assert.equal(verified.ok, true);
+          if (verified.ok) {
+            assert.equal(verified.email, 'alice.sso@company.it');
+            assert.equal(verified.roleCode, 'platform_admin');
+          }
         }
-      }
 
-      // 2. OIDC Fail-Closed RBAC when user has no authorized group
-      idpGroups = ['unmapped-external-group'];
-      const authzFail = await oidcBroker.buildAuthorizationUrl('default', 'http://127.0.0.1:3000/api/auth/oidc/callback', true);
-      assert.equal(authzFail.ok, true);
-      if (authzFail.ok) {
-        expectedNonce = new URL(authzFail.url).searchParams.get('nonce') || '';
-        const denied = await oidcBroker.exchangeCodeAndVerify(authzFail.state, 'auth-code-456');
-        assert.equal(denied.ok, false);
-        if (!denied.ok) {
-          assert.match(denied.error, /fail-closed/i);
+        // 2. OIDC Fail-Closed RBAC when user has no authorized group
+        idpGroups = ['unmapped-external-group'];
+        const authzFail = await oidcBroker.buildAuthorizationUrl(
+          'default',
+          'http://127.0.0.1:3000/api/auth/oidc/callback',
+          true,
+        );
+        assert.equal(authzFail.ok, true);
+        if (authzFail.ok) {
+          expectedNonce = new URL(authzFail.url).searchParams.get('nonce') || '';
+          const denied = await oidcBroker.exchangeCodeAndVerify(authzFail.state, 'auth-code-456');
+          assert.equal(denied.ok, false);
+          if (!denied.ok) {
+            assert.match(denied.error, /fail-closed/i);
+          }
         }
-      }
 
-      // 3. KMS Zero-Downtime Master Key Rotation across encrypted connections & security secrets
-      const { config: connCfg } = tenantStore.getConnections('default');
-      connCfg.postgres.password = 'pg-secret-before-rotation';
-      tenantStore.saveConnections('default', connCfg);
+        // 3. KMS Zero-Downtime Master Key Rotation across encrypted connections & security secrets
+        const { config: connCfg } = await tenantStore.getConnections('default');
+        connCfg.postgres.password = 'pg-secret-before-rotation';
+        await tenantStore.saveConnections('default', connCfg);
 
-      const rot = enterpriseKms.rotateMasterKey('default', 'test_admin');
-      assert.equal(rot.newVersion, rot.previousVersion + 1);
-      assert.ok(rot.reencryptedEntities.totalSecretsReencrypted >= 1);
-      // Verify secrets still decrypt transparently after rotation
-      const afterConn = tenantStore.getConnections('default');
-      assert.equal(afterConn.config.postgres.password, 'pg-secret-before-rotation');
+        const rot = await enterpriseKms.rotateMasterKey('default', 'test_admin');
+        assert.equal(rot.newVersion, rot.previousVersion + 1);
+        assert.ok(rot.reencryptedEntities.totalSecretsReencrypted >= 1);
+        // Verify secrets still decrypt transparently after rotation
+        const afterConn = await tenantStore.getConnections('default');
+        assert.equal(afterConn.config.postgres.password, 'pg-secret-before-rotation');
 
-      // 4. mTLS X.509 PEM validation rejects malformed certificates honestly
-      const badMtls = mtlsManager.upsertCertificate('default', {
-        serviceKey: 'http_get',
-        certPem: 'not-a-cert',
-        keyPem: 'not-a-key',
+        // 4. mTLS X.509 PEM validation rejects malformed certificates honestly
+        const badMtls = await mtlsManager.upsertCertificate('default', {
+          serviceKey: 'http_get',
+          certPem: 'not-a-cert',
+          keyPem: 'not-a-key',
+        });
+        assert.equal(badMtls.ok, false);
+
+        // 5. NATS JetStream honest offline check + DLQ recording & replay attempt
+        await natsQueue.saveConfig('default', {
+          enabled: true,
+          natsUrl: 'nats://127.0.0.1:1',
+          offloadThresholdMb: 50,
+        });
+        const natsTest = await natsQueue.testConnection('default');
+        assert.equal(natsTest.ok, false);
+        assert.equal(natsTest.reachable, false);
+
+        const dispatched = await natsQueue.dispatchJob('default', {
+          sourceId: 'big_source_50mb',
+          payloadBytes: 60 * 1024 * 1024,
+          payloadMeta: { filename: 'huge.csv' },
+          actor: 'test_admin',
+        });
+        assert.equal(dispatched.dispatchedViaJetStream, false);
+        assert.equal(dispatched.job.status, 'DLQ');
+
+        const replayed = await natsQueue.replayDlqJob('default', dispatched.job.jobId, 'test_admin');
+        assert.equal(replayed.ok, true);
+
+        // 6. Encrypted Backup Snapshot + Real Automated PostgreSQL 18 Restore Verification
+        const snap = await backupManager.createEncryptedBackup('default', 'full', 'test_admin');
+        assert.equal(snap.encrypted, true);
+        assert.equal(snap.status, 'COMPLETED');
+        assert.ok(snap.sizeBytes > 0);
+        assert.equal(snap.restoreVerified, false);
+
+        const verifiedRestore = await backupManager.verifyBackupRestore('default', snap.id);
+        assert.equal(verifiedRestore.ok, true);
+        if (verifiedRestore.ok) {
+          assert.equal(verifiedRestore.snapshot.restoreVerified, true);
+          assert.match(verifiedRestore.detail, /PostgreSQL 18 .*restore OK/i);
+        }
       });
-      assert.equal(badMtls.ok, false);
-
-      // 5. NATS JetStream honest offline check + DLQ recording & replay attempt
-      natsQueue.saveConfig('default', { enabled: true, natsUrl: 'nats://127.0.0.1:1', offloadThresholdMb: 50 });
-      const natsTest = await natsQueue.testConnection('default');
-      assert.equal(natsTest.ok, false);
-      assert.equal(natsTest.reachable, false);
-
-      const dispatched = await natsQueue.dispatchJob('default', {
-        sourceId: 'big_source_50mb',
-        payloadBytes: 60 * 1024 * 1024,
-        payloadMeta: { filename: 'huge.csv' },
-        actor: 'test_admin',
-      });
-      assert.equal(dispatched.dispatchedViaJetStream, false);
-      assert.equal(dispatched.job.status, 'DLQ');
-
-      const replayed = await natsQueue.replayDlqJob('default', dispatched.job.jobId, 'test_admin');
-      assert.equal(replayed.ok, true);
-
-      // 6. Encrypted Backup Snapshot + Real Automated Restore Verification (PRAGMA integrity_check)
-      const snap = backupManager.createEncryptedBackup('default', 'full', 'test_admin');
-      assert.equal(snap.encrypted, true);
-      assert.equal(snap.status, 'COMPLETED');
-      assert.ok(snap.sizeBytes > 0);
-      assert.equal(snap.restoreVerified, false);
-
-      const verifiedRestore = backupManager.verifyBackupRestore('default', snap.id);
-      assert.equal(verifiedRestore.ok, true);
-      if (verifiedRestore.ok) {
-        assert.equal(verifiedRestore.snapshot.restoreVerified, true);
-        assert.match(verifiedRestore.detail, /integrity_check=ok/i);
-      }
-
-      closeConsoleDb();
     } finally {
       idpServer.close();
-      if (prevPath === undefined) delete process.env.CONSOLE_SQLITE_PATH;
-      else process.env.CONSOLE_SQLITE_PATH = prevPath;
       if (prevBackupDir === undefined) delete process.env.COLLECTOR_BACKUP_DIR;
       else process.env.COLLECTOR_BACKUP_DIR = prevBackupDir;
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -825,26 +844,16 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
   });
 
   it('Visual Schedule Builder codec, Reusable Operational Calendars CRUD, and blackout/exception evaluation', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'udc-calendars-'));
-    const prevPath = process.env.CONSOLE_SQLITE_PATH;
-    process.env.CONSOLE_SQLITE_PATH = path.join(tmpDir, 'calendars.sqlite');
-
-    try {
-      const { closeConsoleDb, DEFAULT_WORKSPACE_ID } = await import('../server/db.js');
-      closeConsoleDb();
-      const {
-        calendarManager,
-        cronToVisualConfig,
-        evaluateSchedule,
-        matchesJobScheduleAt,
-        visualConfigToCron,
-      } = await import('../server/calendars.js');
+    await withFreshPg18(async () => {
+      const { DEFAULT_WORKSPACE_ID } = await import('../server/db/migrate.js');
+      const { calendarManager, cronToVisualConfig, evaluateSchedule, matchesJobScheduleAt, visualConfigToCron } =
+        await import('../server/calendars.js');
       const { jobManager } = await import('../server/jobs.js');
       const { TenantDataStore } = await import('../server/tenantStore.js');
 
       const tenantId = DEFAULT_WORKSPACE_ID;
       const store = new TenantDataStore(process.cwd());
-      store.ensureTenantSeeded(tenantId);
+      await store.ensureTenantSeeded(tenantId);
 
       // 1. Visual <-> Cron round-trip across frequencies
       const weeklyParsed = cronToVisualConfig('30 8 * * 1-5');
@@ -869,12 +878,12 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       assert.equal(visualConfigToCron(monthlyParsed.config), '0 6 15 * *');
 
       // 2. Seeded calendars exist (Italy holidays + Sunday maintenance)
-      const initialCals = calendarManager.listCalendars(tenantId);
+      const initialCals = await calendarManager.listCalendars(tenantId);
       assert.ok(initialCals.some((c) => c.id === 'cal_italy_holidays'));
       assert.ok(initialCals.some((c) => c.id === 'cal_sunday_maintenance'));
 
       // 3. Create custom calendar with Christmas blackout and evaluate schedule skipping it + honoring include_date
-      const customCal = calendarManager.createCalendar(tenantId, {
+      const customCal = await calendarManager.createCalendar(tenantId, {
         name: 'Chiusura Dicembre Test',
         kind: 'holidays',
         timezone: 'Europe/Rome',
@@ -904,7 +913,13 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
           dayOfMonth: 1,
           calendarIds: [customCal.id],
           exceptions: [
-            { id: 'ex_extra', type: 'include_date', date: '2026-12-25', time: '14:30', reason: 'Chiusura fiscale extra' },
+            {
+              id: 'ex_extra',
+              type: 'include_date',
+              date: '2026-12-25',
+              time: '14:30',
+              reason: 'Chiusura fiscale extra',
+            },
           ],
         },
         [customCal],
@@ -922,7 +937,8 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       // Extra forced run on 2026-12-25 14:30 is present
       assert.ok(
         evalResult.upcomingRuns.some(
-          (r) => r.localLabel.includes('2026-12-25') && r.localLabel.includes('14:30') && r.source === 'extra_exception',
+          (r) =>
+            r.localLabel.includes('2026-12-25') && r.localLabel.includes('14:30') && r.source === 'extra_exception',
         ),
       );
       // Regular valid run on Sunday 2026-12-27 09:00 is present
@@ -955,8 +971,8 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       assert.ok(blockedMatch.blockReason && blockedMatch.blockReason.includes('Natale'));
 
       // 5. Link calendar to a created job and verify deleteCalendar auto-unlinks it cleanly
-      const sources = store.listSources(tenantId);
-      const job = jobManager.createJob(tenantId, {
+      const sources = await store.listSources(tenantId);
+      const job = await jobManager.createJob(tenantId, {
         name: 'Job Visual Calendar Test',
         sourceId: sources[0].id,
         mode: 'incremental',
@@ -973,23 +989,13 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       });
       assert.deepEqual(job.scheduleConfig.calendarIds, [customCal.id]);
 
-      const delRes = calendarManager.deleteCalendar(tenantId, customCal.id);
+      const delRes = await calendarManager.deleteCalendar(tenantId, customCal.id);
       assert.equal(delRes.deleted, true);
       assert.equal(delRes.unlinkedJobs, 1);
 
-      const reloadedJob = jobManager.getJob(tenantId, job.id);
+      const reloadedJob = await jobManager.getJob(tenantId, job.id);
       assert.ok(reloadedJob);
       assert.deepEqual(reloadedJob.scheduleConfig.calendarIds, []);
-
-      closeConsoleDb();
-    } finally {
-      if (prevPath === undefined) delete process.env.CONSOLE_SQLITE_PATH;
-      else process.env.CONSOLE_SQLITE_PATH = prevPath;
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
+    });
   });
 });
-
-
-
-

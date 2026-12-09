@@ -1,4 +1,3 @@
-import { Component, ErrorInfo, ReactNode, useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -23,6 +22,7 @@ import {
   Users,
   Workflow,
 } from 'lucide-react';
+import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { ApiManagementView } from './components/ApiManagementView';
 import { AuditLogsView } from './components/AuditLogsView';
@@ -42,13 +42,13 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { SourcesView } from './components/SourcesView';
 import { UsersView } from './components/UsersView';
 import { CommandPalette } from './components/ui/CommandPalette';
-import { PinnableSidebar, SidebarNavItem, SidebarSection } from './components/ui/PinnableSidebar';
+import { PinnableSidebar, type SidebarNavItem, type SidebarSection } from './components/ui/PinnableSidebar';
 import { TableDensityProvider } from './components/ui/TableDensityContext';
 import { ThemeProvider, ThemeQuickToggle } from './components/ui/ThemeContext';
 import { ToastProvider, useToast } from './components/ui/ToastContext';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { EventStreamProvider, useEventStream } from './realtime/EventStreamContext';
-import { ActiveSection, DemoExecutionSummary } from './types/collector';
+import type { ActiveSection, DemoExecutionSummary } from './types/collector';
 import { APP_VERSION_LABEL } from './version';
 
 interface NavEntry extends SidebarNavItem<ActiveSection> {
@@ -157,8 +157,7 @@ function AuthenticatedConsole() {
   ];
 
   const isSecuritySection = activeSection.startsWith('security_');
-  const isGovernanceSection =
-    activeSection === 'users' || activeSection === 'roles' || activeSection === 'audit';
+  const isGovernanceSection = activeSection === 'users' || activeSection === 'roles' || activeSection === 'audit';
 
   return (
     <div className="flex min-h-screen bg-[#f5f7fa] text-slate-900 dark:bg-[#0f141a] dark:text-slate-100">
@@ -276,9 +275,7 @@ function AuthenticatedConsole() {
           {activeSection === 'security_oidc' && (
             <EnterpriseSecurityView section="oidc" refreshSignal={combinedRefresh} />
           )}
-          {activeSection === 'security_kms' && (
-            <EnterpriseSecurityView section="kms" refreshSignal={combinedRefresh} />
-          )}
+          {activeSection === 'security_kms' && <EnterpriseSecurityView section="kms" refreshSignal={combinedRefresh} />}
           {activeSection === 'security_mtls' && (
             <EnterpriseSecurityView section="mtls" refreshSignal={combinedRefresh} />
           )}
@@ -327,10 +324,7 @@ function AppGate() {
   return <AuthenticatedConsole />;
 }
 
-class ConsoleErrorBoundary extends Component<
-  { children: ReactNode },
-  { hasError: boolean; message: string }
-> {
+class ConsoleErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; message: string }> {
   constructor(props: { children: ReactNode }) {
     super(props);
     this.state = { hasError: false, message: '' };
@@ -352,9 +346,7 @@ class ConsoleErrorBoundary extends Component<
             <h1 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               Errore di rendering della Console
             </h1>
-            <p className="font-mono text-xs text-red-700 break-words dark:text-red-400">
-              {this.state.message}
-            </p>
+            <p className="font-mono text-xs text-red-700 break-words dark:text-red-400">{this.state.message}</p>
             <button
               type="button"
               onClick={() => this.setState({ hasError: false, message: '' })}

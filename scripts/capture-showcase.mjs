@@ -5,9 +5,6 @@
  * WebSocket + fetch — zero extra npm packages) and FFmpeg to capture:
  *   - 13 Retina Dark-Mode screenshots in English (docs/assets/screenshots/)
  *   - 13 Retina Dark-Mode screenshots in Italian (docs/assets/screenshots/it/)
- *   - The portfolio showcase image docs/assets/showcase.png (English dashboard,
- *     PNG 1920 x 1200, under 1 MB). Its path is a public contract: see the
- *     "Showcase image" section of AGENTS.md before changing it.
  *   - Live end-to-end Job Execution simulation in EN and IT:
  *       docs/assets/demo/siftlake-job-demo.{mp4,gif}
  *       docs/assets/demo/siftlake-job-demo-it.{mp4,gif}
@@ -18,7 +15,7 @@
  *   node scripts/capture-showcase.mjs --lang=en
  */
 
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,19 +25,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const BASE_URL = process.env.SHOWCASE_BASE_URL || 'http://127.0.0.1:3000';
-const CHROME_BIN =
-  process.env.CHROME_BIN || '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
+const CHROME_BIN = process.env.CHROME_BIN || '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
 const FFMPEG_BIN = process.env.FFMPEG_BIN || 'ffmpeg';
 
 const DEMO_DIR = path.join(ROOT, 'docs', 'assets', 'demo');
-
-// Fixed public path read by the profile README and the portfolio site.
-const SHOWCASE = {
-  path: path.join(ROOT, 'docs', 'assets', 'showcase.png'),
-  width: 1920,
-  height: 1200,
-  maxBytes: 1024 * 1024,
-};
 
 const langArg = process.argv.find((a) => a.startsWith('--lang='))?.split('=')[1] || 'all';
 const TARGET_LOCALES = langArg === 'en' ? ['en'] : langArg === 'it' ? ['it'] : ['en', 'it'];
@@ -52,22 +40,23 @@ const LOCALE_CONFIG = {
     gifName: 'siftlake-job-demo.gif',
     verifySourceLabel: 'Sources',
     switchBtnRegex: '^\\s*English\\s*$',
+    kmsTabRegex: 'Keys\\s*&\\s*KMS',
     verifyChainRegex: 'Verify Hash Chain',
     runBtnRegex: 'run',
     sections: [
-      { nav: 'Dashboard', file: '00-dashboard-hero.png', showcase: true },
-      { nav: 'Sources', file: '01-sources.png' },
-      { nav: 'Jobs', file: '02-jobs.png' },
-      { nav: 'Scheduler', file: '03-scheduler.png' },
-      { nav: 'Executions', file: '04-executions.png' },
-      { nav: 'Schemas', file: '05-schemas.png' },
-      { nav: 'Datasets', file: '06-datasets.png' },
-      { nav: 'Quarantine', file: '07-quarantine.png' },
-      { nav: 'Connections', file: '08-connections.png' },
-      { nav: 'API', file: '09-api-management.png' },
-      { nav: 'Roles', file: '10-rbac-matrix.png' },
-      { nav: 'Keys & KMS', file: '11-enterprise-security.png' },
-      { nav: 'Audit Log', file: '12-audit-log.png' },
+      { nav: 'Dashboard', testId: 'nav-item-dashboard', file: '00-dashboard-hero.png' },
+      { nav: 'Sources', testId: 'nav-item-sources', file: '01-sources.png' },
+      { nav: 'Jobs', testId: 'nav-item-jobs', file: '02-jobs.png' },
+      { nav: 'Scheduler', testId: 'nav-item-scheduler', file: '03-scheduler.png' },
+      { nav: 'Executions', testId: 'nav-item-executions', file: '04-executions.png' },
+      { nav: 'Schemas', testId: 'nav-item-schemas', file: '05-schemas.png' },
+      { nav: 'Datasets', testId: 'nav-item-datasets', file: '06-datasets.png' },
+      { nav: 'Quarantine', testId: 'nav-item-quarantine', file: '07-quarantine.png' },
+      { nav: 'Connections', testId: 'nav-item-connections', file: '08-connections.png' },
+      { nav: 'API', testId: 'nav-item-api', file: '09-api-management.png' },
+      { nav: 'Roles', testId: 'nav-item-roles', file: '10-rbac-matrix.png' },
+      { nav: 'Keys & KMS', testId: 'nav-item-security_kms', file: '11-enterprise-security.png' },
+      { nav: 'Audit Log', testId: 'nav-item-audit', file: '12-audit-log.png' },
     ],
     demoNav: {
       jobs: 'Jobs',
@@ -92,22 +81,23 @@ const LOCALE_CONFIG = {
     gifName: 'siftlake-job-demo-it.gif',
     verifySourceLabel: 'Sorgenti',
     switchBtnRegex: '^\\s*Italiano\\s*$',
+    kmsTabRegex: 'Chiavi\\s*&\\s*KMS',
     verifyChainRegex: 'Verifica Catena Hash',
     runBtnRegex: 'esegui|run',
     sections: [
-      { nav: 'Dashboard', file: '00-dashboard-hero.png' },
-      { nav: 'Sorgenti', file: '01-sources.png' },
-      { nav: 'Job', file: '02-jobs.png' },
-      { nav: 'Scheduler', file: '03-scheduler.png' },
-      { nav: 'Esecuzioni', file: '04-executions.png' },
-      { nav: 'Schemi', file: '05-schemas.png' },
-      { nav: 'Dataset', file: '06-datasets.png' },
-      { nav: 'Quarantena', file: '07-quarantine.png' },
-      { nav: 'Connessioni', file: '08-connections.png' },
-      { nav: 'API', file: '09-api-management.png' },
-      { nav: 'Ruoli', file: '10-rbac-matrix.png' },
-      { nav: 'Chiavi & KMS', file: '11-enterprise-security.png' },
-      { nav: 'Audit Log', file: '12-audit-log.png' },
+      { nav: 'Dashboard', testId: 'nav-item-dashboard', file: '00-dashboard-hero.png' },
+      { nav: 'Sorgenti', testId: 'nav-item-sources', file: '01-sources.png' },
+      { nav: 'Job', testId: 'nav-item-jobs', file: '02-jobs.png' },
+      { nav: 'Scheduler', testId: 'nav-item-scheduler', file: '03-scheduler.png' },
+      { nav: 'Esecuzioni', testId: 'nav-item-executions', file: '04-executions.png' },
+      { nav: 'Schemi', testId: 'nav-item-schemas', file: '05-schemas.png' },
+      { nav: 'Dataset', testId: 'nav-item-datasets', file: '06-datasets.png' },
+      { nav: 'Quarantena', testId: 'nav-item-quarantine', file: '07-quarantine.png' },
+      { nav: 'Connessioni', testId: 'nav-item-connections', file: '08-connections.png' },
+      { nav: 'API', testId: 'nav-item-api', file: '09-api-management.png' },
+      { nav: 'Ruoli', testId: 'nav-item-roles', file: '10-rbac-matrix.png' },
+      { nav: 'Chiavi & KMS', testId: 'nav-item-security_kms', file: '11-enterprise-security.png' },
+      { nav: 'Audit Log', testId: 'nav-item-audit', file: '12-audit-log.png' },
     ],
     demoNav: {
       jobs: 'Job',
@@ -335,24 +325,38 @@ async function launchBrowser(port = 9224) {
   return {
     cdp,
     cleanup: () => {
-      try { cdp.close(); } catch {}
-      try { proc.kill('SIGTERM'); } catch {}
-      try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
+      try {
+        cdp.close();
+      } catch {}
+      try {
+        proc.kill('SIGTERM');
+      } catch {}
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+      } catch {}
     },
   };
 }
 
-async function clickSidebarNav(cdp, label) {
+async function clickSidebarNav(cdp, label, testId = '') {
   const ok = await cdp.eval(`(() => {
-    const btns = Array.from(document.querySelectorAll('aside nav button[aria-label]'));
-    const target = btns.find((b) => b.getAttribute('aria-label') === ${JSON.stringify(label)});
+    // Expand any collapsed desktop sidebar group before locating items
+    for (const grp of document.querySelectorAll('aside nav button[data-testid^="sidebar-section-"][aria-expanded="false"]')) {
+      grp.click();
+    }
+    let target = ${JSON.stringify(testId)} ? document.querySelector('aside nav button[data-testid=' + ${JSON.stringify(testId ? `"${testId}"` : '""')} + ']') : null;
+    if (!target) {
+      const btns = Array.from(document.querySelectorAll('aside nav button[aria-label]'));
+      target = btns.find((b) => b.getAttribute('aria-label') === ${JSON.stringify(label)});
+    }
     if (!target) return false;
+    target.scrollIntoView({ block: 'nearest' });
     target.click();
     window.scrollTo({ top: 0, behavior: 'instant' });
     return true;
   })()`);
   if (!ok) {
-    throw new Error(`Sidebar nav item not found: "${label}"`);
+    throw new Error(`Sidebar nav item not found: "${label}" (testId="${testId}")`);
   }
   await sleep(650);
 }
@@ -392,40 +396,6 @@ async function waitForConsoleReady(cdp, cfg) {
   throw new Error('Timed out waiting for authenticated SiftLake Console.');
 }
 
-/**
- * Derives docs/assets/showcase.png from a 16:10 Retina screenshot by scaling it
- * to the fixed showcase size, overwriting the same file on every capture.
- * Fails the capture when the result breaks the size rule, so a stale or
- * oversized image never ships silently.
- */
-function writeShowcase(sourcePng) {
-  execFileSync(
-    FFMPEG_BIN,
-    [
-      '-y',
-      '-loglevel',
-      'error',
-      '-i',
-      sourcePng,
-      '-vf',
-      `scale=${SHOWCASE.width}:${SHOWCASE.height}:flags=lanczos`,
-      '-frames:v',
-      '1',
-      '-compression_level',
-      '100',
-      SHOWCASE.path,
-    ],
-    { stdio: 'pipe' },
-  );
-  const bytes = fs.statSync(SHOWCASE.path).size;
-  if (bytes > SHOWCASE.maxBytes) {
-    throw new Error(
-      `${path.relative(ROOT, SHOWCASE.path)} is ${Math.round(bytes / 1024)} KB, over the ${SHOWCASE.maxBytes / 1024} KB limit.`,
-    );
-  }
-  console.log(`[showcase] Wrote ${path.relative(ROOT, SHOWCASE.path)} (${Math.round(bytes / 1024)} KB)`);
-}
-
 async function captureLocale(locale, port) {
   const cfg = LOCALE_CONFIG[locale];
   fs.mkdirSync(cfg.shotsDir, { recursive: true });
@@ -452,6 +422,7 @@ async function captureLocale(locale, port) {
       localStorage.setItem('udc_theme', 'dark');
       localStorage.setItem('udc_locale', ${JSON.stringify(locale)});
       localStorage.setItem('udc_sidebar_pinned', '1');
+      localStorage.setItem('udc_sidebar_collapsed_sections', '{}');
       document.documentElement.classList.add('dark');
       document.documentElement.style.colorScheme = 'dark';
       await fetch('/api/auth/demo-login', {
@@ -471,7 +442,7 @@ async function captureLocale(locale, port) {
     await sleep(400);
 
     for (const s of cfg.sections) {
-      await clickSidebarNav(cdp, s.nav);
+      await clickSidebarNav(cdp, s.nav, s.testId);
       if (s.file === '12-audit-log.png') {
         await cdp.eval(`(() => {
           const re = new RegExp(${JSON.stringify(cfg.verifyChainRegex)}, 'i');
@@ -481,10 +452,8 @@ async function captureLocale(locale, port) {
         await sleep(500);
       }
       await sleep(450);
-      const shotPath = path.join(cfg.shotsDir, s.file);
-      await cdp.screenshotPng(shotPath);
+      await cdp.screenshotPng(path.join(cfg.shotsDir, s.file));
       console.log(`[showcase:${locale}] Captured ${s.file}`);
-      if (s.showcase) writeShowcase(shotPath);
     }
 
     // Part 2: Live Job Execution Simulation (HD MP4 + Autoplay GIF)
@@ -583,33 +552,43 @@ async function captureLocale(locale, port) {
       await setHud(cfg.hud.s1Run);
       await captureFrames(10, 140);
     } else {
-      await cdp.eval(`fetch('/api/sources/run-all', { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'UDC-Console' } })`);
+      await cdp.eval(
+        `fetch('/api/sources/run-all', { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'UDC-Console' } })`,
+      );
       await captureFrames(8, 140);
     }
     await hideRing();
 
-    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.executions)}]')`);
+    await pulseElement(
+      `document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.executions)}]')`,
+    );
     await captureFrames(3, 120);
     await clickSidebarNav(cdp, cfg.demoNav.executions);
     await hideRing();
     await setHud(cfg.hud.s2);
     await captureFrames(12, 140);
 
-    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.datasets)}]')`);
+    await pulseElement(
+      `document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.datasets)}]')`,
+    );
     await captureFrames(3, 120);
     await clickSidebarNav(cdp, cfg.demoNav.datasets);
     await hideRing();
     await setHud(cfg.hud.s3);
     await captureFrames(12, 140);
 
-    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.quarantine)}]')`);
+    await pulseElement(
+      `document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.quarantine)}]')`,
+    );
     await captureFrames(3, 120);
     await clickSidebarNav(cdp, cfg.demoNav.quarantine);
     await hideRing();
     await setHud(cfg.hud.s4);
     await captureFrames(12, 140);
 
-    await pulseElement(`document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.dashboard)}]')`);
+    await pulseElement(
+      `document.querySelector('aside nav button[aria-label=${JSON.stringify(cfg.demoNav.dashboard)}]')`,
+    );
     await captureFrames(3, 120);
     await clickSidebarNav(cdp, cfg.demoNav.dashboard);
     await hideRing();
@@ -677,7 +656,9 @@ async function captureLocale(locale, port) {
 
     const mp4Kb = Math.round(fs.statSync(mp4Path).size / 1024);
     const gifKb = Math.round(fs.statSync(gifPath).size / 1024);
-    console.log(`[showcase:${locale}] Done! Recorded ${frameIdx} frames -> ${cfg.mp4Name} (${mp4Kb} KB) + ${cfg.gifName} (${gifKb} KB).`);
+    console.log(
+      `[showcase:${locale}] Done! Recorded ${frameIdx} frames -> ${cfg.mp4Name} (${mp4Kb} KB) + ${cfg.gifName} (${gifKb} KB).`,
+    );
   } finally {
     browser.cleanup();
   }

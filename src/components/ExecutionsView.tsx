@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, HardDrive, Play, RefreshCw, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { DemoExecutionSummary, DemoRunRecord, DemoRustFSObject } from '../types/collector';
+import type { DemoExecutionSummary, DemoRunRecord, DemoRustFSObject } from '../types/collector';
 import { formatBytes, formatEngineComponent, formatRunStatus } from '../utils/formatters';
 import {
   Button,
@@ -162,11 +162,7 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
   }, [data]);
 
   const totalForTab =
-    activeTab === 'runs'
-      ? filteredRuns.length
-      : activeTab === 'rustfs'
-        ? filteredObjects.length
-        : filteredLogs.length;
+    activeTab === 'runs' ? filteredRuns.length : activeTab === 'rustfs' ? filteredObjects.length : filteredLogs.length;
 
   const startIdx = (page - 1) * pageSize;
 
@@ -181,11 +177,7 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
         }
         actions={
           <>
-            <Button
-              variant="secondary"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              onClick={() => void loadData()}
-            >
+            <Button variant="secondary" icon={<RefreshCw className="h-3.5 w-3.5" />} onClick={() => void loadData()}>
               {t.common.refresh}
             </Button>
             {canRun && (
@@ -359,7 +351,10 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono text-[11px] tabular-nums">
                       <span className="text-slate-700 dark:text-slate-200">{r.rows_valid.toLocaleString(dateFmt)}</span>
-                      <span className="text-slate-400 dark:text-slate-500"> / {r.rows_read.toLocaleString(dateFmt)} {isIt ? 'valide' : 'valid'}</span>
+                      <span className="text-slate-400 dark:text-slate-500">
+                        {' '}
+                        / {r.rows_read.toLocaleString(dateFmt)} {isIt ? 'valide' : 'valid'}
+                      </span>
                       {r.rows_quarantined > 0 && (
                         <span className="ml-1.5 font-semibold text-amber-700 dark:text-amber-400">
                           · {r.rows_quarantined.toLocaleString(dateFmt)} {isIt ? 'quar.' : 'quar.'}
@@ -404,7 +399,9 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-slate-800 dark:text-slate-200">{obj.filename}</p>
-                      <p className="max-w-md truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">{obj.uri}</p>
+                      <p className="max-w-md truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                        {obj.uri}
+                      </p>
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono text-[11px] text-slate-700 tabular-nums whitespace-nowrap dark:text-slate-300">
                       {formatBytes(obj.sizeBytes, locale)}
@@ -465,9 +462,7 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
                       <td className="px-4 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
                         {String(log.source_id ?? '—')}
                       </td>
-                      <td className="px-4 py-2 text-xs text-slate-800 dark:text-slate-200">
-                        {String(log.msg ?? '')}
-                      </td>
+                      <td className="px-4 py-2 text-xs text-slate-800 dark:text-slate-200">{String(log.msg ?? '')}</td>
                     </tr>
                   );
                 })}
@@ -524,17 +519,32 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
           </Button>
         }
       >
-        {inspectingRun && (() => {
-          const durationMs =
-            inspectingRun.started_at && inspectingRun.finished_at
-              ? Math.max(0, new Date(inspectingRun.finished_at).getTime() - new Date(inspectingRun.started_at).getTime())
-              : null;
-          return (
-            <div className="space-y-5">
-              <DetailSection title={isIt ? 'Esito & Identità' : 'Outcome & Identity'}>
-                <DetailGrid>
-                  <DetailField label="Run ID" value={inspectingRun.run_id} mono copyValue={inspectingRun.run_id} fullWidth />
-                  <DetailField label={t.sources.colSource} value={inspectingRun.source_id} mono copyValue={inspectingRun.source_id} />
+        {inspectingRun &&
+          (() => {
+            const durationMs =
+              inspectingRun.started_at && inspectingRun.finished_at
+                ? Math.max(
+                    0,
+                    new Date(inspectingRun.finished_at).getTime() - new Date(inspectingRun.started_at).getTime(),
+                  )
+                : null;
+            return (
+              <div className="space-y-5">
+                <DetailSection title={isIt ? 'Esito & Identità' : 'Outcome & Identity'}>
+                  <DetailGrid>
+                    <DetailField
+                      label="Run ID"
+                      value={inspectingRun.run_id}
+                      mono
+                      copyValue={inspectingRun.run_id}
+                      fullWidth
+                    />
+                    <DetailField
+                      label={t.sources.colSource}
+                      value={inspectingRun.source_id}
+                      mono
+                      copyValue={inspectingRun.source_id}
+                    />
                     <DetailField
                       label={t.sources.colStatus}
                       value={
@@ -552,52 +562,65 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
                         />
                       }
                     />
-                  <DetailField
-                    label={isIt ? 'Avviato il' : 'Started At'}
-                    value={new Date(inspectingRun.started_at).toLocaleString(dateFmt)}
-                    mono
-                  />
-                  <DetailField
-                    label={t.sources.colFinished}
-                    value={new Date(inspectingRun.finished_at).toLocaleString(dateFmt)}
-                    mono
-                  />
-                  <DetailField
-                    label={isIt ? 'Durata' : 'Duration'}
-                    value={durationMs !== null ? `${durationMs} ms` : undefined}
-                    mono
-                  />
-                </DetailGrid>
-              </DetailSection>
-
-              <DetailSection title={isIt ? 'Metriche & Integrità' : 'Metrics & Integrity'} noDivider={!inspectingRun.error_summary}>
-                <DetailGrid>
-                  <DetailField label={isIt ? 'Righe lette' : 'Rows Read'} value={inspectingRun.rows_read.toLocaleString(dateFmt)} mono />
-                  <DetailField label={isIt ? 'Righe valide' : 'Rows Valid'} value={inspectingRun.rows_valid.toLocaleString(dateFmt)} mono />
-                  <DetailField
-                    label={isIt ? 'In quarantena' : 'Quarantined'}
-                    value={inspectingRun.rows_quarantined.toLocaleString(dateFmt)}
-                    mono
-                    valueClassName={inspectingRun.rows_quarantined > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}
-                  />
-                  <DetailField
-                    label={isIt ? 'Impronta file (SHA-256)' : 'Payload SHA-256'}
-                    value={inspectingRun.payload_sha256}
-                    mono
-                    copyValue={inspectingRun.payload_sha256}
-                    fullWidth
-                  />
-                </DetailGrid>
-              </DetailSection>
-
-              {inspectingRun.error_summary && (
-                <DetailSection title={isIt ? 'Dettaglio Errore' : 'Error Summary'} noDivider>
-                  <DetailCodeBlock content={inspectingRun.error_summary} />
+                    <DetailField
+                      label={isIt ? 'Avviato il' : 'Started At'}
+                      value={new Date(inspectingRun.started_at).toLocaleString(dateFmt)}
+                      mono
+                    />
+                    <DetailField
+                      label={t.sources.colFinished}
+                      value={new Date(inspectingRun.finished_at).toLocaleString(dateFmt)}
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'Durata' : 'Duration'}
+                      value={durationMs !== null ? `${durationMs} ms` : undefined}
+                      mono
+                    />
+                  </DetailGrid>
                 </DetailSection>
-              )}
-            </div>
-          );
-        })()}
+
+                <DetailSection
+                  title={isIt ? 'Metriche & Integrità' : 'Metrics & Integrity'}
+                  noDivider={!inspectingRun.error_summary}
+                >
+                  <DetailGrid>
+                    <DetailField
+                      label={isIt ? 'Righe lette' : 'Rows Read'}
+                      value={inspectingRun.rows_read.toLocaleString(dateFmt)}
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'Righe valide' : 'Rows Valid'}
+                      value={inspectingRun.rows_valid.toLocaleString(dateFmt)}
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'In quarantena' : 'Quarantined'}
+                      value={inspectingRun.rows_quarantined.toLocaleString(dateFmt)}
+                      mono
+                      valueClassName={
+                        inspectingRun.rows_quarantined > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''
+                      }
+                    />
+                    <DetailField
+                      label={isIt ? 'Impronta file (SHA-256)' : 'Payload SHA-256'}
+                      value={inspectingRun.payload_sha256}
+                      mono
+                      copyValue={inspectingRun.payload_sha256}
+                      fullWidth
+                    />
+                  </DetailGrid>
+                </DetailSection>
+
+                {inspectingRun.error_summary && (
+                  <DetailSection title={isIt ? 'Dettaglio Errore' : 'Error Summary'} noDivider>
+                    <DetailCodeBlock content={inspectingRun.error_summary} />
+                  </DetailSection>
+                )}
+              </div>
+            );
+          })()}
       </RightDrawer>
 
       {/* Read-only S3 Raw Object Inspector */}
@@ -616,17 +639,39 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
           <div className="space-y-5">
             <DetailSection title={isIt ? 'Metadati Oggetto' : 'Object Metadata'} noDivider={!inspectingObject.preview}>
               <DetailGrid>
-                <DetailField label="URI S3" value={inspectingObject.uri} mono copyValue={inspectingObject.uri} fullWidth />
+                <DetailField
+                  label="URI S3"
+                  value={inspectingObject.uri}
+                  mono
+                  copyValue={inspectingObject.uri}
+                  fullWidth
+                />
                 <DetailField label="Bucket" value={inspectingObject.bucket} mono />
                 <DetailField label={t.sources.colSource} value={inspectingObject.source_id} mono />
-                <DetailField label={isIt ? 'ID Esecuzione' : 'Run ID'} value={inspectingObject.run_id} mono copyValue={inspectingObject.run_id} fullWidth />
-                <DetailField label={isIt ? 'Dimensione' : 'Size'} value={formatBytes(inspectingObject.sizeBytes, locale)} mono />
+                <DetailField
+                  label={isIt ? 'ID Esecuzione' : 'Run ID'}
+                  value={inspectingObject.run_id}
+                  mono
+                  copyValue={inspectingObject.run_id}
+                  fullWidth
+                />
+                <DetailField
+                  label={isIt ? 'Dimensione' : 'Size'}
+                  value={formatBytes(inspectingObject.sizeBytes, locale)}
+                  mono
+                />
                 <DetailField
                   label={isIt ? 'Archiviato il' : 'Uploaded At'}
                   value={new Date(inspectingObject.uploadedAt).toLocaleString(dateFmt)}
                   mono
                 />
-                <DetailField label="SHA-256" value={inspectingObject.sha256} mono copyValue={inspectingObject.sha256} fullWidth />
+                <DetailField
+                  label="SHA-256"
+                  value={inspectingObject.sha256}
+                  mono
+                  copyValue={inspectingObject.sha256}
+                  fullWidth
+                />
               </DetailGrid>
             </DetailSection>
             {inspectingObject.preview && (
@@ -654,49 +699,51 @@ export function ExecutionsView({ refreshSignal }: { refreshSignal: number }) {
           </Button>
         }
       >
-        {inspectingLog && (() => {
-          const lvl = String(inspectingLog.level ?? 'info').toLowerCase();
-          return (
-            <div className="space-y-5">
-              <DetailSection title={isIt ? 'Evento' : 'Event'}>
-                <DetailGrid>
-                  <DetailField
-                    label={isIt ? 'Data / Ora' : 'Timestamp'}
-                    value={inspectingLog.timestamp ? new Date(String(inspectingLog.timestamp)).toLocaleString(dateFmt) : undefined}
-                    mono
-                  />
-                  <DetailField
-                    label={isIt ? 'Livello' : 'Level'}
-                    value={
-                      <DetailStatus
-                        tone={lvl === 'error' ? 'red' : lvl === 'warn' ? 'amber' : 'blue'}
-                        label={lvl.toUpperCase()}
-                      />
-                    }
-                  />
-                  <DetailField
-                    label={isIt ? 'Componente' : 'Component'}
-                    value={formatEngineComponent(String(inspectingLog.component ?? ''), locale)}
-                  />
-                  <DetailField label={t.sources.colSource} value={String(inspectingLog.source_id ?? '—')} mono />
-                </DetailGrid>
-              </DetailSection>
-              <DetailSection title={isIt ? 'Messaggio & Payload Completo' : 'Message & Full Event'} noDivider>
-                <DetailCodeBlock
-                  label={isIt ? 'Messaggio' : 'Message'}
-                  content={String(inspectingLog.msg ?? '')}
-                  maxHeightClass="max-h-40"
-                />
-                <div className="pt-2">
+        {inspectingLog &&
+          (() => {
+            const lvl = String(inspectingLog.level ?? 'info').toLowerCase();
+            return (
+              <div className="space-y-5">
+                <DetailSection title={isIt ? 'Evento' : 'Event'}>
+                  <DetailGrid>
+                    <DetailField
+                      label={isIt ? 'Data / Ora' : 'Timestamp'}
+                      value={
+                        inspectingLog.timestamp
+                          ? new Date(String(inspectingLog.timestamp)).toLocaleString(dateFmt)
+                          : undefined
+                      }
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'Livello' : 'Level'}
+                      value={
+                        <DetailStatus
+                          tone={lvl === 'error' ? 'red' : lvl === 'warn' ? 'amber' : 'blue'}
+                          label={lvl.toUpperCase()}
+                        />
+                      }
+                    />
+                    <DetailField
+                      label={isIt ? 'Componente' : 'Component'}
+                      value={formatEngineComponent(String(inspectingLog.component ?? ''), locale)}
+                    />
+                    <DetailField label={t.sources.colSource} value={String(inspectingLog.source_id ?? '—')} mono />
+                  </DetailGrid>
+                </DetailSection>
+                <DetailSection title={isIt ? 'Messaggio & Payload Completo' : 'Message & Full Event'} noDivider>
                   <DetailCodeBlock
-                    label="JSON"
-                    content={JSON.stringify(inspectingLog, null, 2)}
+                    label={isIt ? 'Messaggio' : 'Message'}
+                    content={String(inspectingLog.msg ?? '')}
+                    maxHeightClass="max-h-40"
                   />
-                </div>
-              </DetailSection>
-            </div>
-          );
-        })()}
+                  <div className="pt-2">
+                    <DetailCodeBlock label="JSON" content={JSON.stringify(inspectingLog, null, 2)} />
+                  </div>
+                </DetailSection>
+              </div>
+            );
+          })()}
       </RightDrawer>
     </div>
   );

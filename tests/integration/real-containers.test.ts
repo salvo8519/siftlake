@@ -2,7 +2,7 @@
  * Real-Container Integration Suite (Milestone 6 — Testcontainers / Docker CI)
  *
  * Tests real protocol adapters against real ephemeral containers or CI service containers:
- * - PostgreSQL 16 (with RLS migration 001..005)
+ * - PostgreSQL 18 (with Drizzle baseline + RLS migrations)
  * - NATS JetStream (streams UDC_JOBS / UDC_EVENTS / UDC_DLQ)
  * - SFTP (atmoz/sftp)
  * - FTP (fauria/vsftpd or pure-ftpd)
@@ -21,7 +21,7 @@ const ENABLED = process.env.RUN_CONTAINER_TESTS === '1';
 describe('Real Container Integration Suite (PostgreSQL, NATS JetStream, SFTP, S3/RustFS)', { skip: !ENABLED }, () => {
   it('connects to live NATS JetStream container, provisions streams, dispatches and replays job', async () => {
     const natsUrl = process.env.NATS_URL || 'nats://127.0.0.1:4222';
-    natsQueue.saveConfig('default', {
+    await natsQueue.saveConfig('default', {
       enabled: true,
       natsUrl,
       offloadThresholdMb: 50,
@@ -43,9 +43,9 @@ describe('Real Container Integration Suite (PostgreSQL, NATS JetStream, SFTP, S3
     assert.equal(dispatched.job.status, 'QUEUED');
   });
 
-  it('connects to live PostgreSQL 16 container via real sqlAdapter', async () => {
+  it('connects to live PostgreSQL 18 container via real sqlAdapter', async () => {
     const store = new TenantDataStore(process.cwd());
-    const { config: cfg } = store.getConnections('default');
+    const { config: cfg } = await store.getConnections('default');
     cfg.postgres.host = process.env.POSTGRES_HOST || '127.0.0.1';
     cfg.postgres.port = Number(process.env.POSTGRES_PORT || 5432);
     cfg.postgres.database = process.env.POSTGRES_DB || 'collector_db';
@@ -61,7 +61,7 @@ describe('Real Container Integration Suite (PostgreSQL, NATS JetStream, SFTP, S3
   it('connects to live SFTP container when SFTP_HOST is provided', async () => {
     if (!process.env.SFTP_HOST) return;
     const store = new TenantDataStore(process.cwd());
-    const { config: cfg } = store.getConnections('default');
+    const { config: cfg } = await store.getConnections('default');
     cfg.sftp.host = process.env.SFTP_HOST;
     cfg.sftp.port = Number(process.env.SFTP_PORT || 2222);
     cfg.sftp.username = process.env.SFTP_USER || 'collector_sftp';

@@ -1,20 +1,8 @@
-import { FormEvent, Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  Grid3X3,
-  List,
-  Loader2,
-  Lock,
-  Minus,
-  Pencil,
-  Plus,
-  Search,
-  ShieldAlert,
-  Trash2,
-} from 'lucide-react';
+import { Check, Grid3X3, List, Loader2, Lock, Minus, Pencil, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
+import { type FormEvent, Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { PermissionCode, RoleRecord } from '../types/collector';
+import type { PermissionCode, RoleRecord } from '../types/collector';
 import {
   Button,
   ConfirmModal,
@@ -213,9 +201,7 @@ export function RolesView() {
     if (!q) return roles;
     return roles.filter(
       (r) =>
-        r.name.toLowerCase().includes(q) ||
-        r.code.toLowerCase().includes(q) ||
-        r.description.toLowerCase().includes(q),
+        r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || r.description.toLowerCase().includes(q),
     );
   }, [roles, search]);
 
@@ -238,9 +224,7 @@ export function RolesView() {
     if (!q) return roles;
     const matchedRoles = roles.filter(
       (r) =>
-        r.name.toLowerCase().includes(q) ||
-        r.code.toLowerCase().includes(q) ||
-        r.description.toLowerCase().includes(q),
+        r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || r.description.toLowerCase().includes(q),
     );
     return matchedRoles.length > 0 ? matchedRoles : roles;
   }, [roles, search]);
@@ -343,9 +327,7 @@ export function RolesView() {
 
     if (form.permissions.length === 0) {
       setFormError(
-        isIt
-          ? 'Seleziona almeno un permesso per il ruolo.'
-          : 'Select at least one permission for this role.',
+        isIt ? 'Seleziona almeno un permesso per il ruolo.' : 'Select at least one permission for this role.',
       );
       return;
     }
@@ -406,10 +388,7 @@ export function RolesView() {
       if (!res.ok) {
         throw new Error(body.error ?? `HTTP ${res.status}`);
       }
-      pushToast(
-        'success',
-        isIt ? `Ruolo "${deleteTarget.name}" eliminato.` : `Role "${deleteTarget.name}" deleted.`,
-      );
+      pushToast('success', isIt ? `Ruolo "${deleteTarget.name}" eliminato.` : `Role "${deleteTarget.name}" deleted.`);
       setDeleteTarget(null);
       await loadRoles();
     } catch (err) {
@@ -443,12 +422,7 @@ export function RolesView() {
         subtitle={t.rolesView.subtitle}
         actions={
           canManageRoles ? (
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Plus className="h-3.5 w-3.5" />}
-              onClick={openCreateDrawer}
-            >
+            <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={openCreateDrawer}>
               {t.rolesView.newRoleBtn}
             </Button>
           ) : undefined
@@ -570,13 +544,7 @@ export function RolesView() {
                                     : 'font-medium text-emerald-700 dark:text-emerald-400'
                                 }
                               >
-                                {role.isSystem
-                                  ? isIt
-                                    ? 'Sistema'
-                                    : 'System'
-                                  : isIt
-                                    ? 'Custom'
-                                    : 'Custom'}
+                                {role.isSystem ? (isIt ? 'Sistema' : 'System') : isIt ? 'Custom' : 'Custom'}
                               </span>
                             </div>
                           </button>
@@ -652,7 +620,13 @@ export function RolesView() {
                                         disabled={locked || togglingCell !== null}
                                         onClick={() => void handleMatrixToggle(role, perm)}
                                         aria-label={`${role.name} — ${permName}: ${
-                                          granted ? (isIt ? 'abilitato' : 'enabled') : isIt ? 'disabilitato' : 'disabled'
+                                          granted
+                                            ? isIt
+                                              ? 'abilitato'
+                                              : 'enabled'
+                                            : isIt
+                                              ? 'disabilitato'
+                                              : 'disabled'
                                         }`}
                                         aria-pressed={granted}
                                         title={
@@ -754,7 +728,9 @@ export function RolesView() {
             </>
           )
         ) : filteredRoles.length === 0 ? (
-          <div className="px-5 py-12 text-center text-xs text-slate-500 dark:text-slate-400">{t.rolesView.emptyList}</div>
+          <div className="px-5 py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+            {t.rolesView.emptyList}
+          </div>
         ) : (
           <>
             {/* Mobile compact cards for List View */}
@@ -969,7 +945,12 @@ export function RolesView() {
           <div className="space-y-5">
             <DetailSection title={isIt ? 'Identità Ruolo' : 'Role Identity'}>
               <DetailGrid>
-                <DetailField label={t.rolesView.colCode} value={inspectingRole.code} mono copyValue={inspectingRole.code} />
+                <DetailField
+                  label={t.rolesView.colCode}
+                  value={inspectingRole.code}
+                  mono
+                  copyValue={inspectingRole.code}
+                />
                 <DetailField
                   label={t.rolesView.colType}
                   value={
@@ -1141,9 +1122,7 @@ export function RolesView() {
         open={Boolean(deleteTarget)}
         title={t.rolesView.deleteConfirmTitle}
         description={
-          deleteTarget
-            ? `${deleteTarget.name} — ${t.rolesView.deleteConfirmDesc}`
-            : t.rolesView.deleteConfirmDesc
+          deleteTarget ? `${deleteTarget.name} — ${t.rolesView.deleteConfirmDesc}` : t.rolesView.deleteConfirmDesc
         }
         confirmLabel={t.common.delete}
         cancelLabel={t.common.cancel}

@@ -25,7 +25,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 Lo stack Compose di produzione orchestra:
 
 - **SiftLake Console & API Gateway** (Node.js 22)
-- **PostgreSQL 16** con Row-Level Security (`migrations/003_rls_security.sql`)
+- **PostgreSQL 18.7** (`postgres:18.7-alpine`) con migrazioni Drizzle e Row-Level Security fail-closed (`migrations/0000_baseline.sql`, `migrations/0001_rls_and_roles.sql`)
 - **RustFS** object storage compatibile S3 per l'archivio raw immutabile Bronze
 - **Grafana Alloy + Loki + Grafana** per osservabilità strutturata
 
@@ -42,6 +42,6 @@ helm template siftlake deploy/helm/universal-data-collector > rendered.yaml
 
 1. Esponi SiftLake dietro un reverse proxy con terminazione TLS (Nginx, Traefik, Envoy o Cloud LB) così che i cookie di sessione applichino `Secure; HttpOnly; SameSite=None; Partitioned`.
 2. Verifica che `COLLECTOR_DEMO_LOGIN` sia **non impostato** o `false` (`NODE_ENV=production` lo disabilita automaticamente).
-3. Limita i permessi di sistema operativo su `CONSOLE_SQLITE_PATH` e `COLLECTOR_BACKUP_DIR` in caso di volumi locali.
+3. Limita i permessi di sistema operativo su `COLLECTOR_PGLITE_DIR` (sviluppo locale) e `COLLECTOR_BACKUP_DIR`, ed esegui `npm run db:migrate` (`make migrate`) su **PostgreSQL 18.7** in produzione per applicare il ruolo `collector_app` e le policy RLS.
 4. Pianifica la rotazione periodica della master key da **Sicurezza → Chiavi & KMS** e verifica la catena hash da **Audit Log**.
-5. Testa periodicamente l'esportazione e la verifica di ripristino dei backup cifrati da **Sicurezza → Backup & Ripristino**.
+5. Testa periodicamente l'esportazione dei backup logici PostgreSQL cifrati e la verifica automatica di ripristino su PGlite effimero da **Sicurezza → Backup & Ripristino**.

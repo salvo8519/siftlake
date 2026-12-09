@@ -2,7 +2,7 @@ name: universal-data-collector
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18.7-alpine
     container_name: udc-postgres
     restart: unless-stopped
     environment:
@@ -12,12 +12,7 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
-      - ./migrations/002_multitenant_console.sql:/docker-entrypoint-initdb.d/002_multitenant_console.sql:ro
-      - ./migrations/003_rls_security.sql:/docker-entrypoint-initdb.d/003_rls_security.sql:ro
-      - ./migrations/004_universal_schemas.sql:/docker-entrypoint-initdb.d/004_universal_schemas.sql:ro
-      - ./migrations/005_v3_enterprise.sql:/docker-entrypoint-initdb.d/005_v3_enterprise.sql:ro
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-collector} -d ${POSTGRES_DB:-collector_db}"]
       interval: 5s
@@ -31,7 +26,7 @@ services:
       - udc-net
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.7
     container_name: udc-rustfs
     restart: unless-stopped
     ports:

@@ -1,0 +1,168 @@
+{
+  "auditVerify": {
+    "body": {
+      "brokenAtId": null,
+      "checkedCount": 2,
+      "latestHash": "<SHA256>",
+      "legacyUnchainedCount": 0,
+      "valid": true
+    },
+    "status": 200
+  },
+  "metricsKeys": [
+    "auditIntegrity",
+    "observability",
+    "prometheusPath",
+    "storage"
+  ],
+  "metricsStatus": 200,
+  "roles": {
+    "body": {
+      "availablePermissions": [
+        "roles:manage",
+        "users:manage",
+        "apikeys:manage",
+        "connections:manage",
+        "pipeline:run",
+        "results:read",
+        "runs:read",
+        "quarantine:read"
+      ],
+      "roles": [
+        {
+          "code": "platform_admin",
+          "createdAt": "<ISO_TS>",
+          "description": "Amministratore globale della piattaforma: gestisce ruoli, permessi, utenti, connessioni, pipeline e chiavi API.",
+          "id": "role-platform-admin",
+          "isSystem": true,
+          "name": "Admin Piattaforma",
+          "permissions": [
+            "roles:manage",
+            "users:manage",
+            "apikeys:manage",
+            "connections:manage",
+            "pipeline:run",
+            "results:read",
+            "runs:read",
+            "quarantine:read"
+          ],
+          "updatedAt": "<ISO_TS>",
+          "userCount": 1
+        },
+        {
+          "code": "user_admin",
+          "createdAt": "<ISO_TS>",
+          "description": "Amministratore utenti: crea, modifica e disattiva utenti operativi, gestisce connessioni, pipeline e chiavi API.",
+          "id": "role-user-admin",
+          "isSystem": true,
+          "name": "Admin Utenti",
+          "permissions": [
+            "users:manage",
+            "apikeys:manage",
+            "connections:manage",
+            "pipeline:run",
+            "results:read",
+            "runs:read",
+            "quarantine:read"
+          ],
+          "updatedAt": "<ISO_TS>",
+          "userCount": 0
+        },
+        {
+          "code": "operator",
+          "createdAt": "<ISO_TS>",
+          "description": "Utente operativo: avvia pipeline, modifica connessioni, consulta risultati e gestisce chiavi API.",
+          "id": "role-operator",
+          "isSystem": true,
+          "name": "Operatore",
+          "permissions": [
+            "apikeys:manage",
+            "connections:manage",
+            "pipeline:run",
+            "results:read",
+            "runs:read",
+            "quarantine:read"
+          ],
+          "updatedAt": "<ISO_TS>",
+          "userCount": 1
+        },
+        {
+          "code": "viewer",
+          "createdAt": "<ISO_TS>",
+          "description": "Consultazione in sola lettura di risultati, storico run, quarantena, log e API v1.",
+          "id": "role-viewer",
+          "isSystem": true,
+          "name": "Viewer (Sola Lettura)",
+          "permissions": [
+            "results:read",
+            "runs:read",
+            "quarantine:read"
+          ],
+          "updatedAt": "<ISO_TS>",
+          "userCount": 0
+        }
+      ]
+    },
+    "status": 200
+  },
+  "users": {
+    "body": {
+      "users": [
+        {
+          "active": true,
+          "createdAt": "<ISO_TS>",
+          "email": "operatore@collector.local",
+          "fullName": "Utente Operativo",
+          "id": "<USR_ID>",
+          "permissions": [
+            "apikeys:manage",
+            "connections:manage",
+            "pipeline:run",
+            "results:read",
+            "runs:read",
+            "quarantine:read"
+          ],
+          "roleCode": "operator",
+          "roleName": "Operatore",
+          "username": "operatore"
+        },
+        {
+          "active": true,
+          "createdAt": "<ISO_TS>",
+          "email": "admin@collector.local",
+          "fullName": "Admin Piattaforma",
+          "id": "<USR_ID>",
+          "permissions": [
+            "roles:manage",
+            "users:manage",
+            "apikeys:manage",
+            "connections:manage",
+            "pipeline:run",
+            "results:read",
+            "runs:read",
+            "quarantine:read"
+          ],
+          "roleCode": "platform_admin",
+          "roleName": "Admin Piattaforma",
+          "username": "admin"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "webhooks": {
+    "body": {
+      "availableEvents": [
+        "pipeline.failed",
+        "pipeline.partial",
+        "pipeline.completed",
+        "quarantine.threshold",
+        "schema.drift",
+        "quality_gate.failed",
+        "security.auth_failed"
+      ],
+      "webhooks": []
+    },
+    "status": 200
+  }
+}

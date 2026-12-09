@@ -2,7 +2,7 @@
 
 # RBAC Matrix & API Key Tiers
 
-Generated directly from `server/platform.ts` and system role seeds in `server/db.ts`.
+Generated directly from `server/platform.ts` and system role seeds in `server/db/migrate.ts`.
 
 ## Built-in System Roles
 

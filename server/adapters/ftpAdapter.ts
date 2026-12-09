@@ -1,14 +1,14 @@
+import { Client as FtpClient } from 'basic-ftp';
 import path from 'path';
 import { Writable } from 'stream';
-import { Client as FtpClient } from 'basic-ftp';
 import { inferFormatFromFilename } from '../parsers.js';
 import type { ConnectionsConfigState, SourceFormat } from '../tenantStore.js';
 import {
-  AdapterTestResult,
+  type AdapterTestResult,
   encodeBufferForStorage,
-  FetchedSourcePayload,
+  type FetchedSourcePayload,
   MAX_PAYLOAD_BYTES,
-  RemoteFileDescriptor,
+  type RemoteFileDescriptor,
 } from './types.js';
 
 export async function testFtpConnector(cfg: ConnectionsConfigState['ftp']): Promise<AdapterTestResult> {
@@ -80,7 +80,12 @@ export async function listFtpRemoteFiles(
       secure: Boolean(cfg.tls),
     });
 
-    const startDir = basePath && basePath !== '/' ? (basePath.includes('.') ? path.posix.dirname(basePath) : basePath) : cfg.remoteDir || '/';
+    const startDir =
+      basePath && basePath !== '/'
+        ? basePath.includes('.')
+          ? path.posix.dirname(basePath)
+          : basePath
+        : cfg.remoteDir || '/';
     const walk = async (dir: string, depth: number) => {
       if (depth > 3) return;
       const entries = await client.list(dir);

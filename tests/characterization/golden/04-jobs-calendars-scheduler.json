@@ -1,0 +1,721 @@
+{
+  "calendars": {
+    "body": {
+      "calendars": [
+        {
+          "createdAt": "<ISO_TS>",
+          "description": "Esclude le festività nazionali italiane ufficiali (anno corrente e successivo).",
+          "id": "cal_italy_holidays",
+          "isDefault": true,
+          "kind": "holidays",
+          "linkedJobsCount": 0,
+          "name": "Festività Nazionali Italia",
+          "rules": [
+            {
+              "date": "2026-01-01",
+              "id": "it_2026_0101",
+              "label": "Capodanno (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-01-06",
+              "id": "it_2026_0106",
+              "label": "Epifania (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-04-25",
+              "id": "it_2026_0425",
+              "label": "Festa della Liberazione (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-05-01",
+              "id": "it_2026_0501",
+              "label": "Festa dei Lavoratori (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-06-02",
+              "id": "it_2026_0602",
+              "label": "Festa della Repubblica (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-08-15",
+              "id": "it_2026_0815",
+              "label": "Ferragosto (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-11-01",
+              "id": "it_2026_1101",
+              "label": "Ognissanti (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-08",
+              "id": "it_2026_1208",
+              "label": "Immacolata Concezione (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-25",
+              "id": "it_2026_1225",
+              "label": "Natale (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-26",
+              "id": "it_2026_1226",
+              "label": "Santo Stefano (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2027-01-01",
+              "id": "it_2027_0101",
+              "label": "Capodanno (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-01-06",
+              "id": "it_2027_0106",
+              "label": "Epifania (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-04-25",
+              "id": "it_2027_0425",
+              "label": "Festa della Liberazione (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-05-01",
+              "id": "it_2027_0501",
+              "label": "Festa dei Lavoratori (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-06-02",
+              "id": "it_2027_0602",
+              "label": "Festa della Repubblica (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-08-15",
+              "id": "it_2027_0815",
+              "label": "Ferragosto (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-11-01",
+              "id": "it_2027_1101",
+              "label": "Ognissanti (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-08",
+              "id": "it_2027_1208",
+              "label": "Immacolata Concezione (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-25",
+              "id": "it_2027_1225",
+              "label": "Natale (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-26",
+              "id": "it_2027_1226",
+              "label": "Santo Stefano (2027)",
+              "type": "date"
+            }
+          ],
+          "tenantId": "default",
+          "timezone": "Europe/Rome",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "createdAt": "<ISO_TS>",
+          "description": "Sospende le esecuzioni automatiche durante la finestra di backup e manutenzione domenicale.",
+          "id": "cal_sunday_maintenance",
+          "isDefault": false,
+          "kind": "maintenance",
+          "linkedJobsCount": 0,
+          "name": "Manutenzione Domenicale (02:00–04:00)",
+          "rules": [
+            {
+              "daysOfWeek": [
+                0
+              ],
+              "endTime": "04:00",
+              "id": "maint_sun_0200_0400",
+              "label": "Finestra manutenzione infrastrutturale domenica 02:00–04:00",
+              "startTime": "02:00",
+              "type": "time_window"
+            }
+          ],
+          "tenantId": "default",
+          "timezone": "Europe/Rome",
+          "updatedAt": "<ISO_TS>"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "jobs": {
+    "body": {
+      "calendars": [
+        {
+          "createdAt": "<ISO_TS>",
+          "description": "Esclude le festività nazionali italiane ufficiali (anno corrente e successivo).",
+          "id": "cal_italy_holidays",
+          "isDefault": true,
+          "kind": "holidays",
+          "linkedJobsCount": 0,
+          "name": "Festività Nazionali Italia",
+          "rules": [
+            {
+              "date": "2026-01-01",
+              "id": "it_2026_0101",
+              "label": "Capodanno (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-01-06",
+              "id": "it_2026_0106",
+              "label": "Epifania (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-04-25",
+              "id": "it_2026_0425",
+              "label": "Festa della Liberazione (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-05-01",
+              "id": "it_2026_0501",
+              "label": "Festa dei Lavoratori (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-06-02",
+              "id": "it_2026_0602",
+              "label": "Festa della Repubblica (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-08-15",
+              "id": "it_2026_0815",
+              "label": "Ferragosto (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-11-01",
+              "id": "it_2026_1101",
+              "label": "Ognissanti (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-08",
+              "id": "it_2026_1208",
+              "label": "Immacolata Concezione (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-25",
+              "id": "it_2026_1225",
+              "label": "Natale (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2026-12-26",
+              "id": "it_2026_1226",
+              "label": "Santo Stefano (2026)",
+              "type": "date"
+            },
+            {
+              "date": "2027-01-01",
+              "id": "it_2027_0101",
+              "label": "Capodanno (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-01-06",
+              "id": "it_2027_0106",
+              "label": "Epifania (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-04-25",
+              "id": "it_2027_0425",
+              "label": "Festa della Liberazione (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-05-01",
+              "id": "it_2027_0501",
+              "label": "Festa dei Lavoratori (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-06-02",
+              "id": "it_2027_0602",
+              "label": "Festa della Repubblica (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-08-15",
+              "id": "it_2027_0815",
+              "label": "Ferragosto (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-11-01",
+              "id": "it_2027_1101",
+              "label": "Ognissanti (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-08",
+              "id": "it_2027_1208",
+              "label": "Immacolata Concezione (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-25",
+              "id": "it_2027_1225",
+              "label": "Natale (2027)",
+              "type": "date"
+            },
+            {
+              "date": "2027-12-26",
+              "id": "it_2027_1226",
+              "label": "Santo Stefano (2027)",
+              "type": "date"
+            }
+          ],
+          "tenantId": "default",
+          "timezone": "Europe/Rome",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "createdAt": "<ISO_TS>",
+          "description": "Sospende le esecuzioni automatiche durante la finestra di backup e manutenzione domenicale.",
+          "id": "cal_sunday_maintenance",
+          "isDefault": false,
+          "kind": "maintenance",
+          "linkedJobsCount": 0,
+          "name": "Manutenzione Domenicale (02:00–04:00)",
+          "rules": [
+            {
+              "daysOfWeek": [
+                0
+              ],
+              "endTime": "04:00",
+              "id": "maint_sun_0200_0400",
+              "label": "Finestra manutenzione infrastrutturale domenica 02:00–04:00",
+              "startTime": "02:00",
+              "type": "time_window"
+            }
+          ],
+          "tenantId": "default",
+          "timezone": "Europe/Rome",
+          "updatedAt": "<ISO_TS>"
+        }
+      ],
+      "jobs": [
+        {
+          "basePath": "/api/v1/works",
+          "createdAt": "<ISO_TS>",
+          "cronExpression": "*/30 * * * *",
+          "description": "Polling incrementale JSON/JSONL/XML dell endpoint MIT con deduplica SHA-256.",
+          "enabled": true,
+          "excludeRegex": "",
+          "fileFormats": [
+            "json",
+            "jsonl",
+            "xml"
+          ],
+          "id": "job_mit_http_poll",
+          "includeRegex": ".*\\.(json|jsonl|xml)$",
+          "lastMatchedCount": 0,
+          "lastRunAt": null,
+          "lastStatus": null,
+          "mode": "incremental",
+          "name": "MIT Infrastructure API Poll",
+          "nextRunAt": "<NEXTRUNAT>",
+          "parserOptions": {
+            "unpackArchives": false
+          },
+          "recursive": false,
+          "retryMax": 3,
+          "scheduleConfig": {
+            "calendarIds": [],
+            "dayOfMonth": 1,
+            "daysOfWeek": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "exceptions": [],
+            "frequency": "minutes",
+            "hour": 2,
+            "interval": 30,
+            "minute": 0,
+            "mode": "visual",
+            "timezone": "Europe/Rome"
+          },
+          "scheduleSummaryEn": "Every 30 minutes · Europe/Rome",
+          "scheduleSummaryIt": "Ogni 30 minuti · Europe/Rome",
+          "skippedRunsCount": 0,
+          "sourceId": "infra_http_works",
+          "tenantId": "default",
+          "timeoutSeconds": 60,
+          "upcomingRuns": [
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            }
+          ],
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "basePath": "tests/fixtures",
+          "createdAt": "<ISO_TS>",
+          "cronExpression": "15 2 * * *",
+          "description": "Scansiona tests/fixtures e aggrega tutti i file CSV/TXT/XLSX/PDF corrispondenti in un unico batch.",
+          "enabled": true,
+          "excludeRegex": "^~\\$|.*\\.tmp$",
+          "fileFormats": [
+            "csv",
+            "txt",
+            "xlsx",
+            "pdf",
+            "zip"
+          ],
+          "id": "job_catasto_local_aggregate",
+          "includeRegex": "^sample_real_estate.*\\.(csv|txt|xlsx|pdf|zip)$",
+          "lastMatchedCount": 0,
+          "lastRunAt": null,
+          "lastStatus": null,
+          "mode": "aggregate",
+          "name": "Real Estate Multi-File Aggregation",
+          "nextRunAt": "<NEXTRUNAT>",
+          "parserOptions": {
+            "delimiter": "auto",
+            "unpackArchives": true
+          },
+          "recursive": true,
+          "retryMax": 3,
+          "scheduleConfig": {
+            "calendarIds": [],
+            "dayOfMonth": 1,
+            "daysOfWeek": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "exceptions": [],
+            "frequency": "daily",
+            "hour": 2,
+            "interval": 6,
+            "minute": 15,
+            "mode": "visual",
+            "timezone": "Europe/Rome"
+          },
+          "scheduleSummaryEn": "Daily at 02:15 · Europe/Rome",
+          "scheduleSummaryIt": "Ogni giorno alle 02:15 · Europe/Rome",
+          "skippedRunsCount": 0,
+          "sourceId": "public_csv_feed",
+          "tenantId": "default",
+          "timeoutSeconds": 60,
+          "upcomingRuns": [
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            }
+          ],
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "basePath": "/upload",
+          "createdAt": "<ISO_TS>",
+          "cronExpression": "0 */6 * * *",
+          "description": "Estrae i file CSV/XLSX OMI caricati su SFTP filtrati per prefisso listings e scompatta eventuali ZIP.",
+          "enabled": true,
+          "excludeRegex": ".*(_tmp|\\.bak)$",
+          "fileFormats": [
+            "csv",
+            "xlsx",
+            "zip"
+          ],
+          "id": "job_omi_sftp_sync",
+          "includeRegex": "^listings_.*\\.(csv|xlsx|zip)$",
+          "lastMatchedCount": 0,
+          "lastRunAt": null,
+          "lastStatus": null,
+          "mode": "latest",
+          "name": "OMI SFTP Listings Sync",
+          "nextRunAt": "<NEXTRUNAT>",
+          "parserOptions": {
+            "delimiter": "auto",
+            "unpackArchives": true
+          },
+          "recursive": true,
+          "retryMax": 3,
+          "scheduleConfig": {
+            "calendarIds": [],
+            "dayOfMonth": 1,
+            "daysOfWeek": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "exceptions": [],
+            "frequency": "hours",
+            "hour": 2,
+            "interval": 6,
+            "minute": 0,
+            "mode": "visual",
+            "timezone": "Europe/Rome"
+          },
+          "scheduleSummaryEn": "Every 6 hours at :00 · Europe/Rome",
+          "scheduleSummaryIt": "Ogni 6 ore al minuto :00 · Europe/Rome",
+          "skippedRunsCount": 0,
+          "sourceId": "re_sftp_listings",
+          "tenantId": "default",
+          "timeoutSeconds": 60,
+          "upcomingRuns": [
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            },
+            {
+              "localLabel": "<LOCALLABEL>",
+              "runAt": "<RUNAT>",
+              "source": "cron"
+            }
+          ],
+          "updatedAt": "<ISO_TS>"
+        }
+      ],
+      "scheduler": {
+        "activeSourcesCount": 3,
+        "enabled": true,
+        "lastTickAt": null,
+        "nextScheduledSource": {
+          "nextRunAt": "<NEXTRUNAT>",
+          "schedule": "<CRON>",
+          "sourceId": "<SOURCE_ID>",
+          "sourceName": "<SOURCE_NAME>"
+        },
+        "schedules": [
+          {
+            "enabled": true,
+            "nextRunAt": "<NEXTRUNAT>",
+            "schedule": "*/15 * * * *",
+            "sourceId": "infra_http_works",
+            "sourceName": "Cantieri Infrastrutturali HTTP",
+            "validCron": true
+          },
+          {
+            "enabled": true,
+            "nextRunAt": "<NEXTRUNAT>",
+            "schedule": "0 2 * * *",
+            "sourceId": "public_csv_feed",
+            "sourceName": "Feed Immobiliare Directory Locale",
+            "validCron": true
+          },
+          {
+            "enabled": true,
+            "nextRunAt": "<NEXTRUNAT>",
+            "schedule": "0 */6 * * *",
+            "sourceId": "re_sftp_listings",
+            "sourceName": "Quotazioni Immobiliari SFTP",
+            "validCron": true
+          }
+        ],
+        "totalScheduledRuns": 0
+      },
+      "sources": [
+        {
+          "batchSize": 250,
+          "conflictKey": "work_code",
+          "connector": "http_get",
+          "createdAt": "<ISO_TS>",
+          "description": "Endpoint JSON REST per monitoraggio avanzamento opere pubbliche e cantieri.",
+          "enabled": true,
+          "endpointOrPath": "http://localhost:8088/api/v1/works",
+          "format": "json",
+          "httpEtag": null,
+          "httpLastModified": null,
+          "id": "infra_http_works",
+          "name": "Cantieri Infrastrutturali HTTP",
+          "schedule": "*/15 * * * *",
+          "targetTable": "infrastructure_works",
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "batchSize": 500,
+          "conflictKey": "asset_code",
+          "connector": "local_dir",
+          "createdAt": "<ISO_TS>",
+          "description": "Ingestione batch da cartella locale con validazione streaming e quarantena righe sporche.",
+          "enabled": true,
+          "endpointOrPath": "./tests/fixtures/sample_real_estate_dirty.csv",
+          "format": "csv",
+          "httpEtag": null,
+          "httpLastModified": null,
+          "id": "public_csv_feed",
+          "name": "Feed Immobiliare Directory Locale",
+          "schedule": "0 2 * * *",
+          "targetTable": "real_estate_assets",
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>"
+        },
+        {
+          "batchSize": 500,
+          "conflictKey": "asset_code",
+          "connector": "sftp",
+          "createdAt": "<ISO_TS>",
+          "description": "Flusso CSV quotazioni immobiliari OMI scaricato via SFTP con archiviazione raw su RustFS.",
+          "enabled": true,
+          "endpointOrPath": "/upload/listings_latest.csv",
+          "format": "csv",
+          "httpEtag": null,
+          "httpLastModified": null,
+          "id": "re_sftp_listings",
+          "name": "Quotazioni Immobiliari SFTP",
+          "schedule": "0 */6 * * *",
+          "targetTable": "real_estate_assets",
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "preview": {
+    "cronExpression": "0 9 * * 1-5",
+    "sources": [
+      "cron",
+      "cron",
+      "cron"
+    ],
+    "status": 200,
+    "summaryEn": "Every Mon–Fri at 09:00 · Europe/Rome",
+    "summaryIt": "Ogni Lun–Ven alle 09:00 · Europe/Rome",
+    "timezone": "Europe/Rome",
+    "upcomingCount": 3,
+    "valid": true
+  },
+  "schedStatus": {
+    "body": {
+      "activeSourcesCount": 3,
+      "enabled": true,
+      "lastTickAt": null,
+      "nextScheduledSource": {
+        "nextRunAt": "<NEXTRUNAT>",
+        "schedule": "<CRON>",
+        "sourceId": "<SOURCE_ID>",
+        "sourceName": "<SOURCE_NAME>"
+      },
+      "schedules": [
+        {
+          "enabled": true,
+          "nextRunAt": "<NEXTRUNAT>",
+          "schedule": "*/15 * * * *",
+          "sourceId": "infra_http_works",
+          "sourceName": "Cantieri Infrastrutturali HTTP",
+          "validCron": true
+        },
+        {
+          "enabled": true,
+          "nextRunAt": "<NEXTRUNAT>",
+          "schedule": "0 2 * * *",
+          "sourceId": "public_csv_feed",
+          "sourceName": "Feed Immobiliare Directory Locale",
+          "validCron": true
+        },
+        {
+          "enabled": true,
+          "nextRunAt": "<NEXTRUNAT>",
+          "schedule": "0 */6 * * *",
+          "sourceId": "re_sftp_listings",
+          "sourceName": "Quotazioni Immobiliari SFTP",
+          "validCron": true
+        }
+      ],
+      "totalScheduledRuns": 0
+    },
+    "status": 200
+  }
+}

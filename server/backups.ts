@@ -1,42 +1,67 @@
+import { execFileSync } from 'node:child_process';
 import crypto from 'crypto';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
-import { DatabaseSync } from 'node:sqlite';
-import { getConsoleDb } from './db.js';
-import { ensureActiveKeyVersion, getRootSecretMaterial } from './crypto.js';
+import type { BackupSnapshotRecord, BackupTarget } from '../shared/types/security.js';
+import { ensureActiveKeyVersionAsync, getKeySaltForVersionAsync, getRootSecretMaterial } from './crypto.js';
+import { closeDbHandle, createDbHandle, execRawSql, getDbHandle, queryRaw, resolveDatabaseUrl } from './db/client.js';
+import { runMigrations } from './db/migrate.js';
+import { type BackupSnapshotDbRow, backupsRepo } from './db/repositories/backupsRepo.js';
+import { toIso, toIsoOrNull } from './db/repositories/utils.js';
 
-export type BackupTarget = 'sqlite_console' | 'postgres' | 'rustfs' | 'full';
-
-export interface BackupSnapshotRecord {
-  id: string;
-  tenantId: string;
-  target: BackupTarget;
-  storageUri: string;
-  checksumSha256: string;
-  sizeBytes: number;
-  encrypted: boolean;
-  keyVersion: number;
-  status: 'COMPLETED' | 'FAILED';
-  restoreVerified: boolean;
-  restoreVerifiedAt: string | null;
-  restoreDetail: string | null;
-  createdBy: string;
-  createdAt: string;
-}
+export type { BackupSnapshotRecord, BackupTarget };
 
 const BACKUP_MAGIC = Buffer.from('UDCBK2', 'ascii');
+const LOGICAL_BUNDLE_FORMAT = 'siftlake-pg18-logical-v1';
 
-function deriveBackupEncryptionKey(keyVersion: number): Buffer {
-  const db = getConsoleDb();
-  const row = db.prepare('SELECT salt FROM encryption_keys WHERE version = ?').get(keyVersion) as
-    | { salt: string }
-    | undefined;
+// Core tables in foreign-key-safe topological order for deterministic logical dumps & restores.
+const BACKUP_TABLES_ORDER = [
+  'tenants',
+  'console_roles',
+  'console_users',
+  'tenant_memberships',
+  'user_sessions',
+  'tenant_api_keys',
+  'audit_logs',
+  'encryption_keys',
+  'enterprise_security_config',
+  'mtls_certificates',
+  'tenant_connections',
+  'tenant_virtual_files',
+  'collector_sources',
+  'dataset_schemas',
+  'dataset_schema_versions',
+  'source_mappings',
+  'collector_runs',
+  'collector_locks',
+  'collector_logs',
+  'quarantine_rows',
+  'rustfs_objects',
+  'dataset_records',
+  'column_lineage_edges',
+  'alert_webhooks',
+  'webhook_deliveries',
+  'schedule_calendars',
+  'collector_jobs',
+  'scheduler_state',
+  'worker_queue_jobs',
+  'backup_snapshots',
+] as const;
+
+interface LogicalBackupBundle {
+  format: typeof LOGICAL_BUNDLE_FORMAT;
+  postgresVersion: string;
+  exportedAt: string;
+  tables: Record<string, Array<Record<string, unknown>>>;
+}
+
+async function deriveBackupEncryptionKey(keyVersion: number): Promise<Buffer> {
+  const salt = await getKeySaltForVersionAsync(keyVersion);
   const root = getRootSecretMaterial();
   return crypto
     .createHash('sha256')
-    .update(`udc:backup:v2:${keyVersion}:${row?.salt ?? 'default'}:${root}`, 'utf8')
+    .update(`udc:backup:v2:${keyVersion}:${salt ?? 'default'}:${root}`, 'utf8')
     .digest();
 }
 
@@ -48,63 +73,207 @@ function getBackupDirectory(): string {
   return dir;
 }
 
-function resolveConsoleSqlitePath(): string {
-  return path.resolve(process.cwd(), process.env.CONSOLE_SQLITE_PATH?.trim() || './data/collector_console.db');
+function mapSnapshotRow(r: BackupSnapshotDbRow): BackupSnapshotRecord {
+  return {
+    id: r.id,
+    tenantId: r.tenantId,
+    target: r.target as BackupTarget,
+    storageUri: r.storageUri,
+    checksumSha256: r.checksumSha256,
+    sizeBytes: Number(r.sizeBytes ?? 0),
+    encrypted: Boolean(r.encrypted),
+    keyVersion: Number(r.keyVersion ?? 1),
+    status: (r.status === 'FAILED' ? 'FAILED' : 'COMPLETED') as 'COMPLETED' | 'FAILED',
+    restoreVerified: Boolean(r.restoreVerified),
+    restoreVerifiedAt: toIsoOrNull(r.restoreVerifiedAt),
+    restoreDetail: r.restoreDetail ?? null,
+    createdBy: r.createdBy ?? 'system',
+    createdAt: toIso(r.createdAt),
+  };
+}
+
+function tryPgDump(databaseUrl: string): Buffer | null {
+  try {
+    return execFileSync('pg_dump', ['--format=plain', '--no-owner', '--no-privileges', '--inserts', databaseUrl], {
+      maxBuffer: 100 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function buildLogicalPgDumpBuffer(): Promise<{ payload: Buffer; engineLabel: string }> {
+  const handle = await getDbHandle();
+
+  if (handle.driver === 'postgresql') {
+    const dbUrl = resolveDatabaseUrl();
+    if (dbUrl) {
+      const dumped = tryPgDump(dbUrl);
+      if (dumped && dumped.length > 0) {
+        return { payload: dumped, engineLabel: 'pg_dump (PostgreSQL 18)' };
+      }
+    }
+  }
+
+  const versionRows = await queryRaw<{ version: string }>(handle, 'SELECT version() AS version');
+  const existingTablesRows = await queryRaw<{ tablename: string }>(
+    handle,
+    "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+  );
+  const existingSet = new Set(existingTablesRows.map((r) => r.tablename));
+
+  const tables: Record<string, Array<Record<string, unknown>>> = {};
+  for (const tbl of BACKUP_TABLES_ORDER) {
+    if (!existingSet.has(tbl)) continue;
+    const rows = await queryRaw<Record<string, unknown>>(handle, `SELECT * FROM "${tbl}"`);
+    tables[tbl] = rows;
+  }
+
+  const bundle: LogicalBackupBundle = {
+    format: LOGICAL_BUNDLE_FORMAT,
+    postgresVersion: versionRows[0]?.version ?? 'PostgreSQL 18',
+    exportedAt: new Date().toISOString(),
+    tables,
+  };
+
+  return {
+    payload: Buffer.from(JSON.stringify(bundle), 'utf8'),
+    engineLabel: handle.driver === 'postgresql' ? 'PG18 Logical Bundle' : 'PGlite PG18 Logical Bundle',
+  };
+}
+
+async function restoreAndVerifyInEphemeralPg18(restoredBytes: Buffer): Promise<{
+  schemasCnt: number;
+  sourcesCnt: number;
+  recordsCnt: number;
+  auditCnt: number;
+  modeLabel: string;
+}> {
+  const tempHandle = await createDbHandle({ forceDriver: 'pglite', pgliteDataDir: 'memory://' });
+  try {
+    const text = restoredBytes.toString('utf8').trim();
+
+    if (text.startsWith('{')) {
+      const parsed = JSON.parse(text) as Partial<LogicalBackupBundle>;
+      if (parsed.format !== LOGICAL_BUNDLE_FORMAT || !parsed.tables || typeof parsed.tables !== 'object') {
+        throw new Error('Formato bundle logico PostgreSQL non valido.');
+      }
+
+      await runMigrations({
+        handle: tempHandle,
+        seedSystemRecords: false,
+        seedDemoTables: false,
+      });
+
+      const allowedTables = new Set<string>(BACKUP_TABLES_ORDER);
+      const colInfoRows = await queryRaw<{ table_name: string; column_name: string; data_type: string }>(
+        tempHandle,
+        `SELECT table_name, column_name, data_type
+         FROM information_schema.columns
+         WHERE table_schema = 'public'`,
+      );
+      const columnMetaByTable = new Map<string, Map<string, string>>();
+      for (const c of colInfoRows) {
+        let map = columnMetaByTable.get(c.table_name);
+        if (!map) {
+          map = new Map<string, string>();
+          columnMetaByTable.set(c.table_name, map);
+        }
+        map.set(c.column_name, c.data_type);
+      }
+
+      for (const tableName of BACKUP_TABLES_ORDER) {
+        if (!allowedTables.has(tableName)) continue;
+        const rows = parsed.tables[tableName];
+        if (!Array.isArray(rows) || rows.length === 0) continue;
+        const tableCols = columnMetaByTable.get(tableName);
+        if (!tableCols) continue;
+
+        for (const row of rows) {
+          const validCols = Object.keys(row).filter((col) => tableCols.has(col));
+          if (validCols.length === 0) continue;
+          const colList = validCols.map((c) => `"${c}"`).join(', ');
+          const placeholders = validCols.map((_, idx) => `$${idx + 1}`).join(', ');
+          const values = validCols.map((c) => {
+            const val = row[c];
+            const dataType = tableCols.get(c);
+            if (val === null || val === undefined) return null;
+            if ((dataType === 'jsonb' || dataType === 'json') && typeof val === 'object') {
+              return JSON.stringify(val);
+            }
+            return val;
+          });
+          await queryRaw(
+            tempHandle,
+            `INSERT INTO "${tableName}" (${colList}) VALUES (${placeholders}) ON CONFLICT DO NOTHING`,
+            values,
+          );
+        }
+      }
+
+      const [schemasRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM dataset_schemas');
+      const [sourcesRow] = await queryRaw<{ c: number }>(
+        tempHandle,
+        'SELECT COUNT(*)::int AS c FROM collector_sources',
+      );
+      const [recordsRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM dataset_records');
+      const [auditRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM audit_logs');
+
+      return {
+        schemasCnt: Number(schemasRow?.c ?? 0),
+        sourcesCnt: Number(sourcesRow?.c ?? 0),
+        recordsCnt: Number(recordsRow?.c ?? 0),
+        auditCnt: Number(auditRow?.c ?? 0),
+        modeLabel: 'PostgreSQL 18 logical restore OK',
+      };
+    }
+
+    // Plain SQL dump generated by pg_dump
+    await execRawSql(tempHandle, text);
+    const [schemasRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM dataset_schemas');
+    const [sourcesRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM collector_sources');
+    const [recordsRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM dataset_records');
+    const [auditRow] = await queryRaw<{ c: number }>(tempHandle, 'SELECT COUNT(*)::int AS c FROM audit_logs');
+
+    return {
+      schemasCnt: Number(schemasRow?.c ?? 0),
+      sourcesCnt: Number(sourcesRow?.c ?? 0),
+      recordsCnt: Number(recordsRow?.c ?? 0),
+      auditCnt: Number(auditRow?.c ?? 0),
+      modeLabel: 'PostgreSQL 18 pg_dump restore OK',
+    };
+  } finally {
+    await closeDbHandle(tempHandle);
+  }
 }
 
 class VerifiedBackupManager {
-  public listSnapshots(tenantId: string): BackupSnapshotRecord[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM backup_snapshots WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 50')
-      .all(tenantId) as Array<Record<string, unknown>>;
-
-    return rows.map((r) => ({
-      id: String(r.id),
-      tenantId: String(r.tenant_id),
-      target: String(r.target) as BackupTarget,
-      storageUri: String(r.storage_uri),
-      checksumSha256: String(r.checksum_sha256),
-      sizeBytes: Number(r.size_bytes ?? 0),
-      encrypted: Boolean(r.encrypted),
-      keyVersion: Number(r.key_version ?? 1),
-      status: (String(r.status) === 'FAILED' ? 'FAILED' : 'COMPLETED') as 'COMPLETED' | 'FAILED',
-      restoreVerified: Boolean(r.restore_verified),
-      restoreVerifiedAt: r.restore_verified_at ? String(r.restore_verified_at) : null,
-      restoreDetail: r.restore_detail ? String(r.restore_detail) : null,
-      createdBy: String(r.created_by ?? 'system'),
-      createdAt: String(r.created_at),
-    }));
+  public async listSnapshots(tenantId: string): Promise<BackupSnapshotRecord[]> {
+    const rows = await backupsRepo.listSnapshots(tenantId, 50);
+    return rows.map(mapSnapshotRow);
   }
 
   /**
-   * Creates a real gzipped + AES-256-GCM encrypted backup snapshot of the active SQLite WAL DB
-   * (with safe checkpointing) and persists checksum + metadata.
+   * Creates a gzipped + AES-256-GCM encrypted logical PostgreSQL 18 backup snapshot
+   * (`pg_dump` when running on external PostgreSQL 18, or deterministic logical PG18 bundle on PGlite)
+   * and persists checksum + metadata under RLS.
    */
-  public createEncryptedBackup(
+  public async createEncryptedBackup(
     tenantId: string,
     target: BackupTarget,
     actor: string,
-  ): BackupSnapshotRecord {
-    const db = getConsoleDb();
-    const activeKey = ensureActiveKeyVersion();
-    const id = `bkp-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${crypto.randomBytes(3).toString('hex')}`;
-    const now = new Date().toISOString();
+  ): Promise<BackupSnapshotRecord> {
+    const activeKey = await ensureActiveKeyVersionAsync();
+    const nowDate = new Date();
+    const id = `bkp-${nowDate.toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${crypto.randomBytes(3).toString('hex')}`;
     const backupDir = getBackupDirectory();
     const filePath = path.join(backupDir, `${id}.udcbkp`);
 
-    // Ensure WAL changes are flushed before snapshot copy
-    try {
-      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-    } catch {
-      // ignore checkpoint busy
-    }
+    const { payload } = await buildLogicalPgDumpBuffer();
+    const compressed = zlib.gzipSync(payload, { level: 6 });
 
-    const dbPath = resolveConsoleSqlitePath();
-    const rawBytes = fs.readFileSync(dbPath);
-    const compressed = zlib.gzipSync(rawBytes, { level: 6 });
-
-    const key = deriveBackupEncryptionKey(activeKey.version);
+    const key = await deriveBackupEncryptionKey(activeKey.version);
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
     const ciphertext = Buffer.concat([cipher.update(compressed), cipher.final()]);
@@ -117,26 +286,34 @@ class VerifiedBackupManager {
 
     const checksumSha256 = crypto.createHash('sha256').update(artifact).digest('hex');
 
-    db.prepare(
-      `INSERT INTO backup_snapshots
-        (id, tenant_id, target, storage_uri, checksum_sha256, size_bytes, encrypted, key_version, status, restore_verified, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'COMPLETED', 0, ?, ?)`,
-    ).run(id, tenantId, target, filePath, checksumSha256, artifact.length, activeKey.version, actor, now);
+    const inserted = await backupsRepo.insertSnapshot(tenantId, {
+      id,
+      target,
+      storageUri: filePath,
+      checksumSha256,
+      sizeBytes: artifact.length,
+      encrypted: true,
+      keyVersion: activeKey.version,
+      status: 'COMPLETED',
+      createdBy: actor,
+      createdAt: nowDate,
+    });
 
-    return this.listSnapshots(tenantId).find((s) => s.id === id)!;
+    return mapSnapshotRow(inserted);
   }
 
   /**
    * Real Restore Verification: validates SHA-256 checksum, decrypts AES-256-GCM artifact,
-   * decompresses into an isolated temporary SQLite database, executes PRAGMA integrity_check
-   * and verifies core schema & source row counts, then cleans up the temp file.
+   * decompresses and restores into an isolated ephemeral in-memory PostgreSQL 18 (PGlite) instance,
+   * verifies core schema & source row counts, and tears down the ephemeral instance.
    */
-  public verifyBackupRestore(
+  public async verifyBackupRestore(
     tenantId: string,
     backupId: string,
-  ): { ok: true; snapshot: BackupSnapshotRecord; detail: string } | { ok: false; error: string } {
-    const snapshot = this.listSnapshots(tenantId).find((s) => s.id === backupId);
-    if (!snapshot) return { ok: false, error: `Snapshot backup '${backupId}' non trovato.` };
+  ): Promise<{ ok: true; snapshot: BackupSnapshotRecord; detail: string } | { ok: false; error: string }> {
+    const snapshotRow = await backupsRepo.getSnapshot(tenantId, backupId);
+    if (!snapshotRow) return { ok: false, error: `Snapshot backup '${backupId}' non trovato.` };
+    const snapshot = mapSnapshotRow(snapshotRow);
 
     const resolvedBase = getBackupDirectory();
     const resolvedArtifact = path.resolve(snapshot.storageUri);
@@ -164,7 +341,7 @@ class VerifiedBackupManager {
 
     let restoredBytes: Buffer;
     try {
-      const key = deriveBackupEncryptionKey(keyVersion);
+      const key = await deriveBackupEncryptionKey(keyVersion);
       const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAuthTag(tag);
       const gunzippedInput = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
@@ -176,42 +353,22 @@ class VerifiedBackupManager {
       };
     }
 
-    const tempPath = path.join(os.tmpdir(), `udc-restore-verify-${backupId}-${Date.now()}.db`);
     let detail = '';
     try {
-      fs.writeFileSync(tempPath, restoredBytes);
-      const testDb = new DatabaseSync(tempPath, { readOnly: true });
-      try {
-        const integrity = testDb.prepare('PRAGMA integrity_check;').get() as { integrity_check: string };
-        if (integrity?.integrity_check !== 'ok') {
-          return { ok: false, error: `PRAGMA integrity_check fallito: ${integrity?.integrity_check}` };
-        }
-        const schemasCnt = Number((testDb.prepare('SELECT COUNT(*) AS c FROM dataset_schemas').get() as { c: number }).c);
-        const sourcesCnt = Number((testDb.prepare('SELECT COUNT(*) AS c FROM collector_sources').get() as { c: number }).c);
-        const recordsCnt = Number((testDb.prepare('SELECT COUNT(*) AS c FROM dataset_records').get() as { c: number }).c);
-        const auditCnt = Number((testDb.prepare('SELECT COUNT(*) AS c FROM audit_logs').get() as { c: number }).c);
-        detail = `SHA-256 OK · AES-256-GCM (v${keyVersion}) OK · PRAGMA integrity_check=ok · Tabelle verificate: ${schemasCnt} schemi, ${sourcesCnt} sorgenti, ${recordsCnt} record dataset, ${auditCnt} eventi audit.`;
-      } finally {
-        testDb.close();
-      }
-    } finally {
-      try {
-        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
-      } catch {
-        // ignore temp cleanup error
-      }
+      const verified = await restoreAndVerifyInEphemeralPg18(restoredBytes);
+      detail = `SHA-256 OK · AES-256-GCM (v${keyVersion}) OK · ${verified.modeLabel} · Tabelle verificate: ${verified.schemasCnt} schemi, ${verified.sourcesCnt} sorgenti, ${verified.recordsCnt} record dataset, ${verified.auditCnt} eventi audit.`;
+    } catch (err) {
+      return {
+        ok: false,
+        error: `Verifica restore PostgreSQL 18 fallita: ${err instanceof Error ? err.message : String(err)}`,
+      };
     }
 
-    const now = new Date().toISOString();
-    const db = getConsoleDb();
-    db.prepare(
-      `UPDATE backup_snapshots
-       SET restore_verified = 1, restore_verified_at = ?, restore_detail = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(now, detail, tenantId, backupId);
-
-    const updated = this.listSnapshots(tenantId).find((s) => s.id === backupId)!;
-    return { ok: true, snapshot: updated, detail };
+    const updatedRow = await backupsRepo.markRestoreVerified(tenantId, backupId, new Date(), detail);
+    if (!updatedRow) {
+      return { ok: false, error: `Snapshot backup '${backupId}' non trovato durante il salvataggio.` };
+    }
+    return { ok: true, snapshot: mapSnapshotRow(updatedRow), detail };
   }
 }
 

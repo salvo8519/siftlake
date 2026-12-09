@@ -1,0 +1,269 @@
+{
+  "datasetRecords": {
+    "body": {
+      "items": [],
+      "page": 1,
+      "pageSize": 10,
+      "schema": {
+        "createdAt": "<ISO_TS>",
+        "crossFieldRules": [],
+        "description": "Dataset strutturato predefinito per quotazioni immobiliari con validazione superficie, prezzo e data rilevazione.",
+        "driftPolicy": "IGNORE_EXTRA",
+        "fields": [
+          {
+            "label": "Codice Immobile",
+            "maxLength": 64,
+            "minLength": 2,
+            "name": "asset_code",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "label": "Codice Comune",
+            "maxLength": 16,
+            "minLength": 2,
+            "name": "municipality_code",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "label": "Zona OMI",
+            "maxLength": 16,
+            "minLength": 1,
+            "name": "zone_code",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "label": "Tipologia",
+            "name": "property_type",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "label": "Superficie (mq)",
+            "max": 1000000,
+            "min": 0.01,
+            "name": "area_sqm",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "label": "Prezzo (EUR)",
+            "max": 1000000000,
+            "min": 0.01,
+            "name": "price_eur",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "label": "Data Rilevazione",
+            "name": "quote_date",
+            "required": true,
+            "type": "date"
+          }
+        ],
+        "id": "real_estate_assets",
+        "isSystem": true,
+        "name": "Quotazioni Immobiliari (OMI)",
+        "primaryKey": [
+          "asset_code"
+        ],
+        "qualityGate": {
+          "duplicateStrategy": "last_wins",
+          "maxQuarantinePct": 100,
+          "minRows": 0
+        },
+        "recordCount": 0,
+        "tenantId": "default",
+        "updatedAt": "<ISO_TS>",
+        "version": 1
+      },
+      "total": 0,
+      "totalPages": 1
+    },
+    "status": 200
+  },
+  "quarantine": {
+    "body": {
+      "counts": {
+        "ALL": 0,
+        "IGNORED": 0,
+        "OPEN": 0,
+        "RESOLVED": 0
+      },
+      "items": [],
+      "page": 1,
+      "pageSize": 10,
+      "sources": [
+        {
+          "id": "infra_http_works",
+          "name": "Cantieri Infrastrutturali HTTP",
+          "targetTable": "infrastructure_works"
+        },
+        {
+          "id": "public_csv_feed",
+          "name": "Feed Immobiliare Directory Locale",
+          "targetTable": "real_estate_assets"
+        },
+        {
+          "id": "re_sftp_listings",
+          "name": "Quotazioni Immobiliari SFTP",
+          "targetTable": "real_estate_assets"
+        }
+      ],
+      "total": 0,
+      "totalPages": 1
+    },
+    "status": 200
+  },
+  "schemas": {
+    "body": {
+      "schemas": [
+        {
+          "createdAt": "<ISO_TS>",
+          "crossFieldRules": [],
+          "description": "Dataset strutturato predefinito per quotazioni immobiliari con validazione superficie, prezzo e data rilevazione.",
+          "driftPolicy": "IGNORE_EXTRA",
+          "fields": [
+            {
+              "label": "Codice Immobile",
+              "maxLength": 64,
+              "minLength": 2,
+              "name": "asset_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Codice Comune",
+              "maxLength": 16,
+              "minLength": 2,
+              "name": "municipality_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Zona OMI",
+              "maxLength": 16,
+              "minLength": 1,
+              "name": "zone_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Tipologia",
+              "name": "property_type",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Superficie (mq)",
+              "max": 1000000,
+              "min": 0.01,
+              "name": "area_sqm",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Prezzo (EUR)",
+              "max": 1000000000,
+              "min": 0.01,
+              "name": "price_eur",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Data Rilevazione",
+              "name": "quote_date",
+              "required": true,
+              "type": "date"
+            }
+          ],
+          "id": "real_estate_assets",
+          "isSystem": true,
+          "name": "Quotazioni Immobiliari (OMI)",
+          "primaryKey": [
+            "asset_code"
+          ],
+          "qualityGate": {
+            "duplicateStrategy": "last_wins",
+            "maxQuarantinePct": 100,
+            "minRows": 0
+          },
+          "recordCount": 0,
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>",
+          "version": 1
+        },
+        {
+          "createdAt": "<ISO_TS>",
+          "crossFieldRules": [],
+          "description": "Dataset strutturato predefinito per avanzamento opere pubbliche, imprese appaltatrici e budget cantieri.",
+          "driftPolicy": "IGNORE_EXTRA",
+          "fields": [
+            {
+              "label": "Codice Cantiere",
+              "maxLength": 64,
+              "minLength": 2,
+              "name": "work_code",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Impresa",
+              "maxLength": 160,
+              "minLength": 2,
+              "name": "contractor_name",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Categoria",
+              "name": "category",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "label": "Avanzamento %",
+              "max": 100,
+              "min": 0,
+              "name": "progress_pct",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Budget (EUR)",
+              "max": 10000000000,
+              "min": 0,
+              "name": "budget_eur",
+              "required": true,
+              "type": "decimal"
+            },
+            {
+              "label": "Data Report",
+              "name": "reported_at",
+              "required": true,
+              "type": "timestamp"
+            }
+          ],
+          "id": "infrastructure_works",
+          "isSystem": true,
+          "name": "Cantieri & Opere Infrastrutturali",
+          "primaryKey": [
+            "work_code"
+          ],
+          "qualityGate": {
+            "duplicateStrategy": "last_wins",
+            "maxQuarantinePct": 100,
+            "minRows": 0
+          },
+          "recordCount": 0,
+          "tenantId": "default",
+          "updatedAt": "<ISO_TS>",
+          "version": 1
+        }
+      ]
+    },
+    "status": 200
+  }
+}

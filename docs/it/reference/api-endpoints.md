@@ -2,7 +2,7 @@
 
 # Riferimento REST API v1
 
-- **Versione Piattaforma**: `4.0.0`
+- **Versione Piattaforma**: `5.0.0`
 - **Versione Contratto API**: `1.0.0`
 - **Specifica OpenAPI**: `GET /api/v1/openapi.json` (esportata anche in `docs/reference/openapi.json`)
 - **UI Interattiva Scalar**: `/api/docs`

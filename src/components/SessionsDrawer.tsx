@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
 import { LogOut, RefreshCw, ShieldOff } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { UserSessionRecord } from '../types/collector';
+import type { UserSessionRecord } from '../types/collector';
 import { formatRoleLabel } from '../utils/formatters';
 import { Button, RightDrawer, RowActionMenu, SectionCard, TablePagination, usePagination, useToast } from './ui';
 
@@ -63,9 +63,7 @@ export function SessionsDrawer({ open, onClose }: SessionsDrawerProps) {
       }
       pushToast(
         'success',
-        locale === 'it'
-          ? `Sessione di ${session.username} revocata.`
-          : `Session for ${session.username} revoked.`,
+        locale === 'it' ? `Sessione di ${session.username} revocata.` : `Session for ${session.username} revoked.`,
       );
       await loadSessions();
     } catch (err) {
@@ -86,9 +84,7 @@ export function SessionsDrawer({ open, onClose }: SessionsDrawerProps) {
       const revokedCount = Number(body.revokedCount ?? 0);
       pushToast(
         'success',
-        locale === 'it'
-          ? `${revokedCount} altre sessioni revocate.`
-          : `${revokedCount} other session(s) revoked.`,
+        locale === 'it' ? `${revokedCount} altre sessioni revocate.` : `${revokedCount} other session(s) revoked.`,
       );
       await loadSessions();
     } catch (err) {
@@ -191,11 +187,18 @@ export function SessionsDrawer({ open, onClose }: SessionsDrawerProps) {
                     <tr key={s.jti} className="hover:bg-[#f5f7fa] dark:hover:bg-[#1c2532] transition-colors">
                       <td className="px-4 py-2.5">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{s.username}</div>
-                        <div className="text-[11px] text-slate-400 dark:text-slate-500">{formatRoleLabel(s.roleCode, locale)}</div>
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500">
+                          {formatRoleLabel(s.roleCode, locale)}
+                        </div>
                       </td>
                       <td className="px-3 py-2.5">
-                        <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200">{s.ipAddress || '—'}</div>
-                        <div className="max-w-[180px] truncate text-[10px] text-slate-400 dark:text-slate-500" title={s.userAgent}>
+                        <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                          {s.ipAddress || '—'}
+                        </div>
+                        <div
+                          className="max-w-[180px] truncate text-[10px] text-slate-400 dark:text-slate-500"
+                          title={s.userAgent}
+                        >
                           {s.userAgent || '—'}
                         </div>
                       </td>

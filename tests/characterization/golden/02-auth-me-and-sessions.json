@@ -1,0 +1,35 @@
+{
+  "me": {
+    "body": {
+      "user": {
+        "active": true,
+        "createdAt": "<ISO_TS>",
+        "email": "admin@collector.local",
+        "fullName": "Admin Piattaforma",
+        "id": "<USR_ID>",
+        "permissions": [
+          "roles:manage",
+          "users:manage",
+          "apikeys:manage",
+          "connections:manage",
+          "pipeline:run",
+          "results:read",
+          "runs:read",
+          "quarantine:read"
+        ],
+        "roleCode": "platform_admin",
+        "roleName": "Admin Piattaforma",
+        "username": "admin"
+      },
+      "workspace": {
+        "id": "default",
+        "mode": "mono-tenant",
+        "name": "SiftLake",
+        "slug": "default"
+      }
+    },
+    "status": 200
+  },
+  "sessionsCount": 1,
+  "sessionsStatus": 200
+}

@@ -10,9 +10,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { after, describe, it } from 'node:test';
+import { sql } from 'drizzle-orm';
 import { fetchLocalDiskFile } from '../server/adapters/localDirAdapter.js';
 import { verifyWebhookSignature } from '../server/crypto.js';
-import { closeConsoleDb, getConsoleDb } from '../server/db.js';
+import { closeDb, getDb } from '../server/db/client.js';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3000';
 
@@ -447,7 +448,12 @@ describe('E2E Full-Channel Verification Suite', () => {
           token: adminToken,
           body: {
             ...connRes.data.config,
-            webhookPush: { ...connRes.data.config.webhookPush, enabled: true, requireHmac: true, signingSecret: testSecret },
+            webhookPush: {
+              ...connRes.data.config.webhookPush,
+              enabled: true,
+              requireHmac: true,
+              signingSecret: testSecret,
+            },
           },
         });
         const sig = crypto.createHmac('sha256', testSecret).update(`${ts}.${rawBody}`, 'utf8').digest('hex');
@@ -461,7 +467,10 @@ describe('E2E Full-Channel Verification Suite', () => {
         headers: ingestHeaders,
         body: rawBody,
       });
-      assert.ok(pushRes.status === 200 || pushRes.status === 201 || pushRes.status === 202, JSON.stringify(pushRes.data));
+      assert.ok(
+        pushRes.status === 200 || pushRes.status === 201 || pushRes.status === 202,
+        JSON.stringify(pushRes.data),
+      );
 
       // Query ingested records via Public REST v1 API using X-API-Key
       const v1Recs = await apiJson(`/api/v1/datasets/${schemaId}/records`, { apiKey });
@@ -544,7 +553,10 @@ describe('E2E Full-Channel Verification Suite', () => {
       const reader = res.body!.getReader();
       const firstChunk = await reader.read();
       const text = Buffer.from(firstChunk.value ?? []).toString('utf8');
-      assert.ok(text.includes('event:') || text.includes('data:') || text.includes(':'), `Unexpected SSE frame: ${text}`);
+      assert.ok(
+        text.includes('event:') || text.includes('data:') || text.includes(':'),
+        `Unexpected SSE frame: ${text}`,
+      );
       controller.abort();
     } finally {
       clearTimeout(timer);
@@ -555,8 +567,8 @@ describe('E2E Full-Channel Verification Suite', () => {
     // Path confinement security assertions
     const rootDir = process.cwd();
     assert.equal(fetchLocalDiskFile(rootDir, '.env', 'txt').ok, false, 'Must block .env');
-    assert.equal(fetchLocalDiskFile(rootDir, 'data/collector_console.db', 'txt').ok, false, 'Must block SQLite DB');
-    assert.equal(fetchLocalDiskFile(rootDir, 'server/db.ts', 'txt').ok, false, 'Must block server source code');
+    assert.equal(fetchLocalDiskFile(rootDir, 'data/pglite/PG_VERSION', 'txt').ok, false, 'Must block PG18 data dir');
+    assert.equal(fetchLocalDiskFile(rootDir, 'server/db/client.ts', 'txt').ok, false, 'Must block server source code');
     assert.equal(fetchLocalDiskFile(rootDir, '../etc/passwd', 'txt').ok, false, 'Must block parent traversal');
 
     // Run diagnostic check across all 10 protocol channels to confirm clean structured responses
@@ -624,7 +636,7 @@ describe('E2E Full-Channel Verification Suite', () => {
     const bkpRun = await apiJson('/api/admin/backups/run', {
       method: 'POST',
       token: adminToken,
-      body: { target: 'sqlite_console' },
+      body: { target: 'postgres' },
     });
     assert.equal(bkpRun.status, 201, JSON.stringify(bkpRun.data));
     const bkpId = bkpRun.data.snapshot.id;
@@ -637,15 +649,15 @@ describe('E2E Full-Channel Verification Suite', () => {
     assert.equal(bkpVerify.data.snapshot.restoreVerified, true);
   });
 
-  after(() => {
+  after(async () => {
     // Keep the live dashboard clean from ephemeral e2e_* test runs/objects (preserving audit_logs hash chain)
     try {
-      const db = getConsoleDb();
-      db.prepare("DELETE FROM quarantine_rows WHERE source_id LIKE 'e2e_%'").run();
-      db.prepare("DELETE FROM rustfs_objects WHERE source_id LIKE 'e2e_%'").run();
-      db.prepare("DELETE FROM collector_logs WHERE source_id LIKE 'e2e_%'").run();
-      db.prepare("DELETE FROM collector_runs WHERE source_id LIKE 'e2e_%'").run();
-      closeConsoleDb();
+      const db = await getDb();
+      await db.execute(sql`DELETE FROM quarantine_rows WHERE source_id LIKE 'e2e_%'`);
+      await db.execute(sql`DELETE FROM rustfs_objects WHERE source_id LIKE 'e2e_%'`);
+      await db.execute(sql`DELETE FROM collector_logs WHERE source_id LIKE 'e2e_%'`);
+      await db.execute(sql`DELETE FROM collector_runs WHERE source_id LIKE 'e2e_%'`);
+      await closeDb();
     } catch {
       // Best-effort cleanup when running against a remote E2E_BASE_URL
     }

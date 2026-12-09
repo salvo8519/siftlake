@@ -1,8 +1,8 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { AuthUser, RoleRecord } from '../types/collector';
+import type { AuthUser, RoleRecord } from '../types/collector';
 import { formatPermissionLabel } from '../utils/formatters';
 import {
   Button,
@@ -73,10 +73,7 @@ export function UsersView() {
     }
     setLoading(true);
     try {
-      const [usersRes, rolesRes] = await Promise.all([
-        authFetch('/api/admin/users'),
-        authFetch('/api/admin/roles'),
-      ]);
+      const [usersRes, rolesRes] = await Promise.all([authFetch('/api/admin/users'), authFetch('/api/admin/roles')]);
       const usersBody = await usersRes.json().catch(() => ({}));
       const rolesBody = await rolesRes.json().catch(() => ({}));
       if (!usersRes.ok) {
@@ -162,9 +159,7 @@ export function UsersView() {
 
     if (!editingUser && form.password.length < 8) {
       setFormError(
-        locale === 'it'
-          ? 'La password deve contenere almeno 8 caratteri.'
-          : 'Password must be at least 8 characters.',
+        locale === 'it' ? 'La password deve contenere almeno 8 caratteri.' : 'Password must be at least 8 characters.',
       );
       return;
     }
@@ -235,9 +230,7 @@ export function UsersView() {
       }
       pushToast(
         'success',
-        locale === 'it'
-          ? `Utente "${deleteTarget.username}" eliminato.`
-          : `User "${deleteTarget.username}" deleted.`,
+        locale === 'it' ? `Utente "${deleteTarget.username}" eliminato.` : `User "${deleteTarget.username}" deleted.`,
       );
       setDeleteTarget(null);
       await loadData();
@@ -268,12 +261,7 @@ export function UsersView() {
         title={t.usersView.heading}
         subtitle={t.usersView.subtitle}
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            icon={<Plus className="h-3.5 w-3.5" />}
-            onClick={openCreateDrawer}
-          >
+          <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={openCreateDrawer}>
             {t.usersView.newUserBtn}
           </Button>
         }
@@ -320,7 +308,9 @@ export function UsersView() {
         {loading ? (
           <div className="px-5 py-12 text-center text-xs text-slate-500 dark:text-slate-400">{t.usersView.loading}</div>
         ) : filteredUsers.length === 0 ? (
-          <div className="px-5 py-12 text-center text-xs text-slate-500 dark:text-slate-400">{t.usersView.emptyList}</div>
+          <div className="px-5 py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+            {t.usersView.emptyList}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
@@ -372,9 +362,7 @@ export function UsersView() {
                       <td className="px-4 py-3">
                         <span
                           className={`font-mono text-[11px] font-semibold ${
-                            u.active
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-400 dark:text-slate-500'
+                            u.active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                           }`}
                         >
                           {u.active ? t.usersView.activeLabel : t.usersView.disabledLabel}
@@ -466,7 +454,12 @@ export function UsersView() {
                   copyValue={inspectingUser.id}
                   fullWidth
                 />
-                <DetailField label={t.usersView.colUsername} value={inspectingUser.username} mono copyValue={inspectingUser.username} />
+                <DetailField
+                  label={t.usersView.colUsername}
+                  value={inspectingUser.username}
+                  mono
+                  copyValue={inspectingUser.username}
+                />
                 <DetailField
                   label={t.usersView.colStatus}
                   value={
@@ -476,7 +469,13 @@ export function UsersView() {
                     />
                   }
                 />
-                <DetailField label="Email" value={inspectingUser.email} mono copyValue={inspectingUser.email} fullWidth />
+                <DetailField
+                  label="Email"
+                  value={inspectingUser.email}
+                  mono
+                  copyValue={inspectingUser.email}
+                  fullWidth
+                />
                 <DetailField label={t.usersView.colRole} value={inspectingUser.roleName} />
                 <DetailField
                   label={t.usersView.colCreated}

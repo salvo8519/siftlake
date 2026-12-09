@@ -1,72 +1,30 @@
 import crypto from 'crypto';
-import { getConsoleDb } from './db.js';
+import type {
+  CalendarRule,
+  JobScheduleConfig,
+  JobScheduleException,
+  ScheduleCalendarKind,
+  ScheduleCalendarRecord,
+  ScheduleEvaluationResult,
+  ScheduleFrequency,
+  SchedulePreviewRun,
+  ScheduleSkippedRun,
+} from '../shared/types/schedules.js';
+import { parseCronExpression, parseCronField } from './cron.js';
+import { calendarsRepo, type ScheduleCalendarDbRow } from './db/repositories/calendarsRepo.js';
+import { toIso } from './db/repositories/utils.js';
 
-export type ScheduleFrequency = 'minutes' | 'hours' | 'daily' | 'weekly' | 'monthly';
-export type ScheduleCalendarKind = 'holidays' | 'maintenance' | 'business_hours' | 'custom';
-
-export type CalendarRule =
-  | { id: string; type: 'date'; date: string; label?: string }
-  | { id: string; type: 'date_range'; startDate: string; endDate: string; label?: string }
-  | { id: string; type: 'weekday_block'; daysOfWeek: number[]; label?: string }
-  | { id: string; type: 'time_window'; startTime: string; endTime: string; daysOfWeek?: number[]; label?: string };
-
-export interface ScheduleCalendarRecord {
-  id: string;
-  tenantId: string;
-  name: string;
-  description: string;
-  timezone: string;
-  kind: ScheduleCalendarKind;
-  rules: CalendarRule[];
-  isDefault: boolean;
-  linkedJobsCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type JobScheduleException =
-  | { id: string; type: 'exclude_date'; date: string; reason?: string }
-  | { id: string; type: 'exclude_range'; startDate: string; endDate: string; reason?: string }
-  | { id: string; type: 'blackout_window'; startTime: string; endTime: string; daysOfWeek?: number[]; reason?: string }
-  | { id: string; type: 'include_date'; date: string; time: string; reason?: string };
-
-export interface JobScheduleConfig {
-  mode: 'visual' | 'cron';
-  timezone: string;
-  frequency: ScheduleFrequency;
-  interval: number;
-  hour: number;
-  minute: number;
-  daysOfWeek: number[];
-  dayOfMonth: number;
-  calendarIds: string[];
-  exceptions: JobScheduleException[];
-}
-
-export interface SchedulePreviewRun {
-  runAt: string;
-  localLabel: string;
-  source: 'cron' | 'extra_exception';
-  note?: string;
-}
-
-export interface ScheduleSkippedRun {
-  runAt: string;
-  localLabel: string;
-  reason: string;
-  calendarName?: string;
-}
-
-export interface ScheduleEvaluationResult {
-  valid: boolean;
-  cronExpression: string;
-  timezone: string;
-  summaryIt: string;
-  summaryEn: string;
-  nextRunAt: string | null;
-  upcomingRuns: SchedulePreviewRun[];
-  skippedRuns: ScheduleSkippedRun[];
-}
+export type {
+  CalendarRule,
+  JobScheduleConfig,
+  JobScheduleException,
+  ScheduleCalendarKind,
+  ScheduleCalendarRecord,
+  ScheduleEvaluationResult,
+  ScheduleFrequency,
+  SchedulePreviewRun,
+  ScheduleSkippedRun,
+};
 
 export const SUPPORTED_TIMEZONES = [
   'Europe/Rome',
@@ -99,70 +57,6 @@ export function normalizeTimezone(tz?: string): string {
   return clean && isValidTimezone(clean) ? clean : DEFAULT_SCHEDULE_TIMEZONE;
 }
 
-function parseCronFieldLocal(field: string, min: number, max: number): Set<number> | null {
-  const trimmed = field.trim();
-  if (!trimmed) return null;
-  const values = new Set<number>();
-
-  for (const part of trimmed.split(',')) {
-    const token = part.trim();
-    if (!token) return null;
-
-    const [rangePart, stepPart] = token.split('/');
-    const step = stepPart !== undefined ? Number(stepPart) : 1;
-    if (!Number.isInteger(step) || step <= 0) return null;
-
-    if (rangePart === '*') {
-      for (let v = min; v <= max; v += step) values.add(v);
-      continue;
-    }
-
-    if (rangePart.includes('-')) {
-      const [startStr, endStr] = rangePart.split('-');
-      const start = Number(startStr);
-      const end = Number(endStr);
-      if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) {
-        return null;
-      }
-      for (let v = start; v <= end; v += step) values.add(v);
-      continue;
-    }
-
-    const single = Number(rangePart);
-    if (!Number.isInteger(single) || single < min || single > max) return null;
-    if (stepPart !== undefined) {
-      for (let v = single; v <= max; v += step) values.add(v);
-    } else {
-      values.add(single);
-    }
-  }
-
-  return values.size > 0 ? values : null;
-}
-
-interface ParsedCronFields {
-  minutes: Set<number>;
-  hours: Set<number>;
-  daysOfMonth: Set<number>;
-  months: Set<number>;
-  daysOfWeek: Set<number>;
-}
-
-function parseCron5(expr: string): ParsedCronFields | null {
-  const parts = expr.trim().split(/\s+/);
-  if (parts.length !== 5) return null;
-  const minutes = parseCronFieldLocal(parts[0], 0, 59);
-  const hours = parseCronFieldLocal(parts[1], 0, 23);
-  const daysOfMonth = parseCronFieldLocal(parts[2], 1, 31);
-  const months = parseCronFieldLocal(parts[3], 1, 12);
-  const daysOfWeekRaw = parseCronFieldLocal(parts[4], 0, 7);
-  if (!minutes || !hours || !daysOfMonth || !months || !daysOfWeekRaw) return null;
-
-  const daysOfWeek = new Set<number>();
-  for (const d of daysOfWeekRaw) daysOfWeek.add(d === 7 ? 0 : d);
-  return { minutes, hours, daysOfMonth, months, daysOfWeek };
-}
-
 export function createDefaultScheduleConfig(): JobScheduleConfig {
   return {
     mode: 'visual',
@@ -178,7 +72,9 @@ export function createDefaultScheduleConfig(): JobScheduleConfig {
   };
 }
 
-export function visualConfigToCron(config: Pick<JobScheduleConfig, 'frequency' | 'interval' | 'hour' | 'minute' | 'daysOfWeek' | 'dayOfMonth'>): string {
+export function visualConfigToCron(
+  config: Pick<JobScheduleConfig, 'frequency' | 'interval' | 'hour' | 'minute' | 'daysOfWeek' | 'dayOfMonth'>,
+): string {
   const minute = Math.max(0, Math.min(59, Math.trunc(Number(config.minute ?? 0))));
   const hour = Math.max(0, Math.min(23, Math.trunc(Number(config.hour ?? 0))));
   const interval = Math.max(1, Math.trunc(Number(config.interval ?? 1)));
@@ -196,7 +92,11 @@ export function visualConfigToCron(config: Pick<JobScheduleConfig, 'frequency' |
       return `${minute} ${hour} * * *`;
     case 'weekly': {
       const uniqueDays = Array.from(
-        new Set((config.daysOfWeek ?? []).map((d) => (d === 7 ? 0 : d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
+        new Set(
+          (config.daysOfWeek ?? [])
+            .map((d) => (d === 7 ? 0 : d))
+            .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
+        ),
       ).sort((a, b) => a - b);
       const days = uniqueDays.length > 0 ? uniqueDays : [1, 2, 3, 4, 5];
       if (days.length === 7) return `${minute} ${hour} * * *`;
@@ -220,12 +120,14 @@ export function cronToVisualConfig(
     ...createDefaultScheduleConfig(),
     ...(base ?? {}),
     timezone: normalizeTimezone(base?.timezone),
-    calendarIds: Array.isArray(base?.calendarIds) ? base.calendarIds.filter((s) => typeof s === 'string' && s.trim()) : [],
+    calendarIds: Array.isArray(base?.calendarIds)
+      ? base.calendarIds.filter((s) => typeof s === 'string' && s.trim())
+      : [],
     exceptions: Array.isArray(base?.exceptions) ? base.exceptions : [],
   };
 
   const parts = expr.trim().split(/\s+/);
-  if (parts.length !== 5 || !parseCron5(expr)) {
+  if (parts.length !== 5 || !parseCronExpression(expr)) {
     return { compatible: false, config: { ...defaults, mode: 'cron' } };
   }
   const [minPart, hourPart, domPart, monPart, dowPart] = parts;
@@ -233,13 +135,19 @@ export function cronToVisualConfig(
   // Every N minutes: */N * * * * or * * * * *
   if (hourPart === '*' && domPart === '*' && monPart === '*' && dowPart === '*') {
     if (minPart === '*') {
-      return { compatible: true, config: { ...defaults, mode: 'visual', frequency: 'minutes', interval: 1, minute: 0 } };
+      return {
+        compatible: true,
+        config: { ...defaults, mode: 'visual', frequency: 'minutes', interval: 1, minute: 0 },
+      };
     }
     const minStep = /^\*\/(\d+)$/.exec(minPart);
     if (minStep) {
       const step = Number(minStep[1]);
       if (step >= 1 && step <= 59) {
-        return { compatible: true, config: { ...defaults, mode: 'visual', frequency: 'minutes', interval: step, minute: 0 } };
+        return {
+          compatible: true,
+          config: { ...defaults, mode: 'visual', frequency: 'minutes', interval: step, minute: 0 },
+        };
       }
     }
   }
@@ -278,7 +186,7 @@ export function cronToVisualConfig(
 
   // Weekly: M H * * <days>
   if (singleMin !== null && singleHour !== null && domPart === '*' && monPart === '*' && dowPart !== '*') {
-    const dowSet = parseCronFieldLocal(dowPart, 0, 7);
+    const dowSet = parseCronField(dowPart, 0, 7);
     if (dowSet && dowSet.size > 0) {
       const days = Array.from(new Set(Array.from(dowSet).map((d) => (d === 7 ? 0 : d)))).sort((a, b) => a - b);
       return {
@@ -328,14 +236,19 @@ export function sanitizeScheduleConfig(
 
   const timezone = normalizeTimezone(raw.timezone);
   const mode: 'visual' | 'cron' = raw.mode === 'cron' ? 'cron' : 'visual';
-  const frequency: ScheduleFrequency = ['minutes', 'hours', 'daily', 'weekly', 'monthly'].includes(String(raw.frequency))
+  const frequency: ScheduleFrequency = ['minutes', 'hours', 'daily', 'weekly', 'monthly'].includes(
+    String(raw.frequency),
+  )
     ? (raw.frequency as ScheduleFrequency)
     : parsedFallback.config.frequency;
 
   const interval = Math.max(1, Math.min(59, Math.trunc(Number(raw.interval ?? parsedFallback.config.interval) || 1)));
   const hour = Math.max(0, Math.min(23, Math.trunc(Number(raw.hour ?? parsedFallback.config.hour) || 0)));
   const minute = Math.max(0, Math.min(59, Math.trunc(Number(raw.minute ?? parsedFallback.config.minute) || 0)));
-  const dayOfMonth = Math.max(1, Math.min(31, Math.trunc(Number(raw.dayOfMonth ?? parsedFallback.config.dayOfMonth) || 1)));
+  const dayOfMonth = Math.max(
+    1,
+    Math.min(31, Math.trunc(Number(raw.dayOfMonth ?? parsedFallback.config.dayOfMonth) || 1)),
+  );
   const daysOfWeek = Array.isArray(raw.daysOfWeek)
     ? Array.from(
         new Set(raw.daysOfWeek.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
@@ -371,7 +284,8 @@ export function sanitizeJobExceptions(raw: unknown): JobScheduleException[] {
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
-    const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `exc_${crypto.randomBytes(4).toString('hex')}`;
+    const id =
+      typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `exc_${crypto.randomBytes(4).toString('hex')}`;
     const reason = typeof obj.reason === 'string' ? obj.reason.trim().slice(0, 140) : undefined;
     const type = String(obj.type ?? '');
 
@@ -403,7 +317,8 @@ export function sanitizeJobExceptions(raw: unknown): JobScheduleException[] {
         type: 'blackout_window',
         startTime,
         endTime,
-        daysOfWeek: daysOfWeek && daysOfWeek.length > 0 ? Array.from(new Set(daysOfWeek)).sort((a, b) => a - b) : undefined,
+        daysOfWeek:
+          daysOfWeek && daysOfWeek.length > 0 ? Array.from(new Set(daysOfWeek)).sort((a, b) => a - b) : undefined,
         reason,
       });
     } else if (type === 'include_date') {
@@ -423,7 +338,8 @@ export function sanitizeCalendarRules(raw: unknown): CalendarRule[] {
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
-    const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `rule_${crypto.randomBytes(4).toString('hex')}`;
+    const id =
+      typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `rule_${crypto.randomBytes(4).toString('hex')}`;
     const label = typeof obj.label === 'string' ? obj.label.trim().slice(0, 120) : undefined;
     const type = String(obj.type ?? '');
 
@@ -443,7 +359,9 @@ export function sanitizeCalendarRules(raw: unknown): CalendarRule[] {
       out.push({ id, type: 'date_range', startDate, endDate, label });
     } else if (type === 'weekday_block') {
       const daysOfWeek = Array.isArray(obj.daysOfWeek)
-        ? Array.from(new Set(obj.daysOfWeek.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b)
+        ? Array.from(new Set(obj.daysOfWeek.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort(
+            (a, b) => a - b,
+          )
         : [];
       if (daysOfWeek.length === 0) throw new Error('Weekday block rule requires at least one day.');
       out.push({ id, type: 'weekday_block', daysOfWeek, label });
@@ -454,7 +372,9 @@ export function sanitizeCalendarRules(raw: unknown): CalendarRule[] {
         throw new Error('Invalid time window (expected HH:mm).');
       }
       const daysOfWeek = Array.isArray(obj.daysOfWeek)
-        ? Array.from(new Set(obj.daysOfWeek.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b)
+        ? Array.from(new Set(obj.daysOfWeek.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort(
+            (a, b) => a - b,
+          )
         : undefined;
       out.push({
         id,
@@ -596,7 +516,8 @@ export function checkDateExclusion(
         return { blocked: true, reason: rule.label || `${cal.name} (blocked weekday)`, calendarName: cal.name };
       }
       if (rule.type === 'time_window') {
-        const dayMatches = !rule.daysOfWeek || rule.daysOfWeek.length === 0 || rule.daysOfWeek.includes(parts.dayOfWeek);
+        const dayMatches =
+          !rule.daysOfWeek || rule.daysOfWeek.length === 0 || rule.daysOfWeek.includes(parts.dayOfWeek);
         if (dayMatches && isTimeInsideWindow(parts.timeStr, rule.startTime, rule.endTime)) {
           return {
             blocked: true,
@@ -632,14 +553,8 @@ export function describeScheduleHuman(
       baseIt = config.interval === 1 ? 'Ogni minuto' : `Ogni ${config.interval} minuti`;
       baseEn = config.interval === 1 ? 'Every minute' : `Every ${config.interval} minutes`;
     } else if (config.frequency === 'hours') {
-      baseIt =
-        config.interval === 1
-          ? `Ogni ora al minuto :${mm}`
-          : `Ogni ${config.interval} ore al minuto :${mm}`;
-      baseEn =
-        config.interval === 1
-          ? `Hourly at :${mm}`
-          : `Every ${config.interval} hours at :${mm}`;
+      baseIt = config.interval === 1 ? `Ogni ora al minuto :${mm}` : `Ogni ${config.interval} ore al minuto :${mm}`;
+      baseEn = config.interval === 1 ? `Hourly at :${mm}` : `Every ${config.interval} hours at :${mm}`;
     } else if (config.frequency === 'daily') {
       baseIt = `Ogni giorno alle ${time}`;
       baseEn = `Daily at ${time}`;
@@ -698,7 +613,7 @@ export function matchesJobScheduleAt(
   }
 
   // 2. Standard 5-field cron evaluation in configured timezone
-  const parsed = parseCron5(cronExpression);
+  const parsed = parseCronExpression(cronExpression);
   if (!parsed) return { shouldRun: false, blocked: false };
 
   const matches =
@@ -733,7 +648,7 @@ export function evaluateSchedule(
   const cfg = scheduleConfig ?? cronToVisualConfig(cronExpression).config;
   const tz = normalizeTimezone(cfg.timezone);
   const effectiveCron = cfg.mode === 'visual' ? visualConfigToCron(cfg) : cronExpression.trim();
-  const parsed = parseCron5(effectiveCron);
+  const parsed = parseCronExpression(effectiveCron);
   const { summaryIt, summaryEn } = describeScheduleHuman(effectiveCron, cfg, calendars);
 
   if (!parsed) {
@@ -770,7 +685,9 @@ export function evaluateSchedule(
   // Fast-forward smart stepping: check minute-by-minute up to maxMinutes,
   // skipping whole hours/days when hour/day doesn't match and no include_date matches that day.
   const includeDatesSet = new Set(
-    cfg.exceptions.filter((e): e is Extract<JobScheduleException, { type: 'include_date' }> => e.type === 'include_date').map((e) => e.date),
+    cfg.exceptions
+      .filter((e): e is Extract<JobScheduleException, { type: 'include_date' }> => e.type === 'include_date')
+      .map((e) => e.date),
   );
 
   let steps = 0;
@@ -869,48 +786,36 @@ function buildDefaultItalianHolidays(year: number): CalendarRule[] {
   }));
 }
 
-function mapCalendarRow(row: Record<string, unknown>, linkedCount: number): ScheduleCalendarRecord {
-  let rules: CalendarRule[] = [];
-  try {
-    const parsed = JSON.parse(String(row.rules_json ?? '[]'));
-    if (Array.isArray(parsed)) rules = parsed as CalendarRule[];
-  } catch {
-    rules = [];
-  }
-  const rawKind = String(row.kind ?? 'custom');
+function mapCalendarRow(row: ScheduleCalendarDbRow, linkedCount: number): ScheduleCalendarRecord {
+  const rules = Array.isArray(row.rules) ? (row.rules as CalendarRule[]) : [];
+  const rawKind = row.kind ?? 'custom';
   const kind: ScheduleCalendarKind = ['holidays', 'maintenance', 'business_hours', 'custom'].includes(rawKind)
     ? (rawKind as ScheduleCalendarKind)
     : 'custom';
 
   return {
-    id: String(row.id),
-    tenantId: String(row.tenant_id),
-    name: String(row.name),
-    description: String(row.description ?? ''),
-    timezone: normalizeTimezone(String(row.timezone ?? DEFAULT_SCHEDULE_TIMEZONE)),
+    id: row.id,
+    tenantId: row.tenantId,
+    name: row.name,
+    description: row.description ?? '',
+    timezone: normalizeTimezone(row.timezone ?? DEFAULT_SCHEDULE_TIMEZONE),
     kind,
     rules,
-    isDefault: Number(row.is_default ?? 0) === 1,
+    isDefault: Boolean(row.isDefault),
     linkedJobsCount: linkedCount,
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
   };
 }
 
 class ScheduleCalendarManager {
-  public ensureDefaultCalendars(tenantId: string): void {
-    const db = getConsoleDb();
-    const existing = db
-      .prepare('SELECT COUNT(*) AS cnt FROM schedule_calendars WHERE tenant_id = ?')
-      .get(tenantId) as { cnt: number };
-    if (Number(existing?.cnt ?? 0) > 0) return;
+  public async ensureDefaultCalendars(tenantId: string): Promise<void> {
+    const existingCount = await calendarsRepo.countByTenant(tenantId);
+    if (existingCount > 0) return;
 
-    const now = new Date().toISOString();
-    const currentYear = new Date().getUTCFullYear();
-    const holidayRules = [
-      ...buildDefaultItalianHolidays(currentYear),
-      ...buildDefaultItalianHolidays(currentYear + 1),
-    ];
+    const now = new Date();
+    const currentYear = now.getUTCFullYear();
+    const holidayRules = [...buildDefaultItalianHolidays(currentYear), ...buildDefaultItalianHolidays(currentYear + 1)];
 
     const maintRules: CalendarRule[] = [
       {
@@ -923,90 +828,55 @@ class ScheduleCalendarManager {
       },
     ];
 
-    const stmt = db.prepare(
-      `INSERT OR IGNORE INTO schedule_calendars (
-        id, tenant_id, name, description, timezone, kind, rules_json, is_default, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-
-    stmt.run(
-      'cal_italy_holidays',
-      tenantId,
-      'Festività Nazionali Italia',
-      'Esclude le festività nazionali italiane ufficiali (anno corrente e successivo).',
-      'Europe/Rome',
-      'holidays',
-      JSON.stringify(holidayRules),
-      1,
-      now,
-      now,
-    );
-
-    stmt.run(
-      'cal_sunday_maintenance',
-      tenantId,
-      'Manutenzione Domenicale (02:00–04:00)',
-      'Sospende le esecuzioni automatiche durante la finestra di backup e manutenzione domenicale.',
-      'Europe/Rome',
-      'maintenance',
-      JSON.stringify(maintRules),
-      0,
-      now,
-      now,
-    );
+    await calendarsRepo.insertDefaultsIfMissing(tenantId, [
+      {
+        id: 'cal_italy_holidays',
+        name: 'Festività Nazionali Italia',
+        description: 'Esclude le festività nazionali italiane ufficiali (anno corrente e successivo).',
+        timezone: 'Europe/Rome',
+        kind: 'holidays',
+        rules: holidayRules,
+        isDefault: true,
+        now,
+      },
+      {
+        id: 'cal_sunday_maintenance',
+        name: 'Manutenzione Domenicale (02:00–04:00)',
+        description: 'Sospende le esecuzioni automatiche durante la finestra di backup e manutenzione domenicale.',
+        timezone: 'Europe/Rome',
+        kind: 'maintenance',
+        rules: maintRules,
+        isDefault: false,
+        now,
+      },
+    ]);
   }
 
-  private getLinkedCountsByCalendar(tenantId: string): Map<string, number> {
-    const counts = new Map<string, number>();
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT schedule_config_json FROM collector_jobs WHERE tenant_id = ?')
-      .all(tenantId) as Array<{ schedule_config_json: string | null }>;
-    for (const row of rows) {
-      if (!row.schedule_config_json) continue;
-      try {
-        const cfg = JSON.parse(row.schedule_config_json) as Partial<JobScheduleConfig>;
-        if (Array.isArray(cfg.calendarIds)) {
-          for (const cid of new Set(cfg.calendarIds)) {
-            counts.set(cid, (counts.get(cid) ?? 0) + 1);
-          }
-        }
-      } catch {
-        // Ignore malformed legacy JSON
-      }
-    }
-    return counts;
+  public async listCalendars(tenantId: string): Promise<ScheduleCalendarRecord[]> {
+    await this.ensureDefaultCalendars(tenantId);
+    const [counts, rows] = await Promise.all([
+      calendarsRepo.getLinkedJobCounts(tenantId),
+      calendarsRepo.list(tenantId),
+    ]);
+    return rows.map((r) => mapCalendarRow(r, counts.get(r.id) ?? 0));
   }
 
-  public listCalendars(tenantId: string): ScheduleCalendarRecord[] {
-    this.ensureDefaultCalendars(tenantId);
-    const db = getConsoleDb();
-    const counts = this.getLinkedCountsByCalendar(tenantId);
-    const rows = db
-      .prepare('SELECT * FROM schedule_calendars WHERE tenant_id = ? ORDER BY is_default DESC, created_at ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
-    return rows.map((r) => mapCalendarRow(r, counts.get(String(r.id)) ?? 0));
-  }
-
-  public getCalendar(tenantId: string, id: string): ScheduleCalendarRecord | null {
-    this.ensureDefaultCalendars(tenantId);
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT * FROM schedule_calendars WHERE tenant_id = ? AND id = ?')
-      .get(tenantId, id) as Record<string, unknown> | undefined;
+  public async getCalendar(tenantId: string, id: string): Promise<ScheduleCalendarRecord | null> {
+    await this.ensureDefaultCalendars(tenantId);
+    const row = await calendarsRepo.getById(tenantId, id);
     if (!row) return null;
-    const counts = this.getLinkedCountsByCalendar(tenantId);
+    const counts = await calendarsRepo.getLinkedJobCounts(tenantId);
     return mapCalendarRow(row, counts.get(id) ?? 0);
   }
 
-  public getCalendarsByIds(tenantId: string, ids: string[]): ScheduleCalendarRecord[] {
+  public async getCalendarsByIds(tenantId: string, ids: string[]): Promise<ScheduleCalendarRecord[]> {
     if (!ids || ids.length === 0) return [];
-    const all = this.listCalendars(tenantId);
+    const all = await this.listCalendars(tenantId);
     const wanted = new Set(ids);
     return all.filter((c) => wanted.has(c.id));
   }
 
-  public createCalendar(
+  public async createCalendar(
     tenantId: string,
     input: {
       name: string;
@@ -1016,40 +886,35 @@ class ScheduleCalendarManager {
       rules?: CalendarRule[];
       isDefault?: boolean;
     },
-  ): ScheduleCalendarRecord {
-    this.ensureDefaultCalendars(tenantId);
+  ): Promise<ScheduleCalendarRecord> {
+    await this.ensureDefaultCalendars(tenantId);
     const name = (input.name ?? '').trim();
     if (!name) throw new Error('Calendar name is required.');
     const timezone = normalizeTimezone(input.timezone);
-    const kind: ScheduleCalendarKind = ['holidays', 'maintenance', 'business_hours', 'custom'].includes(String(input.kind))
+    const kind: ScheduleCalendarKind = ['holidays', 'maintenance', 'business_hours', 'custom'].includes(
+      String(input.kind),
+    )
       ? (input.kind as ScheduleCalendarKind)
       : 'custom';
     const rules = sanitizeCalendarRules(input.rules ?? []);
     const id = `cal_${crypto.randomBytes(5).toString('hex')}`;
-    const now = new Date().toISOString();
+    const now = new Date();
 
-    const db = getConsoleDb();
-    db.prepare(
-      `INSERT INTO schedule_calendars (
-        id, tenant_id, name, description, timezone, kind, rules_json, is_default, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+    const inserted = await calendarsRepo.insert(tenantId, {
       id,
-      tenantId,
       name,
-      (input.description ?? '').trim(),
+      description: (input.description ?? '').trim(),
       timezone,
       kind,
-      JSON.stringify(rules),
-      input.isDefault ? 1 : 0,
+      rules,
+      isDefault: Boolean(input.isDefault),
       now,
-      now,
-    );
+    });
 
-    return this.getCalendar(tenantId, id)!;
+    return mapCalendarRow(inserted, 0);
   }
 
-  public updateCalendar(
+  public async updateCalendar(
     tenantId: string,
     id: string,
     patch: Partial<{
@@ -1060,8 +925,8 @@ class ScheduleCalendarManager {
       rules: CalendarRule[];
       isDefault: boolean;
     }>,
-  ): ScheduleCalendarRecord | null {
-    const current = this.getCalendar(tenantId, id);
+  ): Promise<ScheduleCalendarRecord | null> {
+    const current = await this.getCalendar(tenantId, id);
     if (!current) return null;
 
     const nextName = patch.name !== undefined ? patch.name.trim() : current.name;
@@ -1072,58 +937,24 @@ class ScheduleCalendarManager {
         ? patch.kind
         : current.kind;
     const nextRules = patch.rules !== undefined ? sanitizeCalendarRules(patch.rules) : current.rules;
-    const now = new Date().toISOString();
 
-    const db = getConsoleDb();
-    db.prepare(
-      `UPDATE schedule_calendars
-       SET name = ?, description = ?, timezone = ?, kind = ?, rules_json = ?, is_default = ?, updated_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(
-      nextName,
-      patch.description !== undefined ? patch.description.trim() : current.description,
-      nextTz,
-      nextKind,
-      JSON.stringify(nextRules),
-      (patch.isDefault ?? current.isDefault) ? 1 : 0,
-      now,
-      tenantId,
-      id,
-    );
+    const updated = await calendarsRepo.update(tenantId, id, {
+      name: nextName,
+      description: patch.description !== undefined ? patch.description.trim() : current.description,
+      timezone: nextTz,
+      kind: nextKind,
+      rules: nextRules,
+      isDefault: patch.isDefault ?? current.isDefault,
+      now: new Date(),
+    });
 
-    return this.getCalendar(tenantId, id);
+    if (!updated) return null;
+    const counts = await calendarsRepo.getLinkedJobCounts(tenantId);
+    return mapCalendarRow(updated, counts.get(id) ?? 0);
   }
 
-  public deleteCalendar(tenantId: string, id: string): { deleted: boolean; unlinkedJobs: number } {
-    const db = getConsoleDb();
-    const res = db
-      .prepare('DELETE FROM schedule_calendars WHERE tenant_id = ? AND id = ?')
-      .run(tenantId, id);
-    if (Number(res.changes) === 0) return { deleted: false, unlinkedJobs: 0 };
-
-    // Safely unlink deleted calendar from any job referencing it
-    const jobs = db
-      .prepare('SELECT id, schedule_config_json FROM collector_jobs WHERE tenant_id = ?')
-      .all(tenantId) as Array<{ id: string; schedule_config_json: string | null }>;
-    let unlinkedJobs = 0;
-    const now = new Date().toISOString();
-    const upd = db.prepare('UPDATE collector_jobs SET schedule_config_json = ?, updated_at = ? WHERE tenant_id = ? AND id = ?');
-
-    for (const j of jobs) {
-      if (!j.schedule_config_json) continue;
-      try {
-        const cfg = JSON.parse(j.schedule_config_json) as Partial<JobScheduleConfig>;
-        if (Array.isArray(cfg.calendarIds) && cfg.calendarIds.includes(id)) {
-          cfg.calendarIds = cfg.calendarIds.filter((c) => c !== id);
-          upd.run(JSON.stringify(cfg), now, tenantId, j.id);
-          unlinkedJobs++;
-        }
-      } catch {
-        // Ignore malformed legacy JSON
-      }
-    }
-
-    return { deleted: true, unlinkedJobs };
+  public async deleteCalendar(tenantId: string, id: string): Promise<{ deleted: boolean; unlinkedJobs: number }> {
+    return calendarsRepo.deleteAndUnlinkJobs(tenantId, id);
   }
 }
 

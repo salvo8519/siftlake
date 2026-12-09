@@ -12,6 +12,8 @@ pub const SUPPORTED_CONTRACT_VERSIONS: &[&str] = &["1.0", "1.1"];
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct JobSpec {
     pub contract_version: String,
+    #[serde(default = "default_tenant_id")]
+    pub tenant_id: String,
     pub run_id: Uuid,
     pub source_id: String,
     pub payload_sha256: String,
@@ -19,6 +21,10 @@ pub struct JobSpec {
     pub input: InputSpec,
     pub target: TargetSpec,
     pub schema: SchemaSpec,
+}
+
+fn default_tenant_id() -> String {
+    "default".to_string()
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -342,5 +348,23 @@ mod tests {
         let str_payload = r#"{"field":"area_sqm","type":"decimal","gt":"0.25"}"#;
         let str_rule: FieldRule = serde_json::from_str(str_payload).expect("should parse string bounds");
         assert_eq!(str_rule.gt, Some(Decimal::from_str("0.25").expect("valid decimal")));
+    }
+
+    #[test]
+    fn validates_shared_contract_v1_1_fixtures() {
+        let job_raw = include_str!("../../tests/fixtures/contract_v1_1_job.json");
+        let job: JobSpec = serde_json::from_str(job_raw).expect("shared v1.1 JobSpec fixture must deserialize");
+        assert_eq!(job.contract_version, CONTRACT_VERSION);
+        assert!(job.validate_contract().is_ok(), "shared v1.1 JobSpec fixture must pass validate_contract");
+        assert_eq!(job.schema.drift_policy, Some(DriftPolicy::IgnoreExtra));
+        assert!(job.schema.quality_gate.is_some());
+
+        let report_raw = include_str!("../../tests/fixtures/contract_v1_1_report.json");
+        let report: EngineReport =
+            serde_json::from_str(report_raw).expect("shared v1.1 EngineReport fixture must deserialize");
+        assert_eq!(report.contract_version, CONTRACT_VERSION);
+        assert_eq!(report.status, RunStatus::Partial);
+        assert_eq!(report.rows_read, 7);
+        assert_eq!(report.rows_quarantined, 4);
     }
 }

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/universal-data-collector/go-collector/internal/db"
+	"github.com/universal-data-collector/go-collector/internal/db/sqlc"
 )
 
 // Locker coordinates exclusive execution per source_id with TTL lease expiration.
@@ -15,38 +17,54 @@ type Locker interface {
 	Release(ctx context.Context, sourceID, ownerID string) error
 }
 
-// PostgresLocker implements distributed lease locks on the collector_locks table.
+// PostgresLocker implements distributed lease locks on the collector_locks table
+// using sqlc queries inside RLS-scoped transactions.
 type PostgresLocker struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	tenantID string
 }
 
 func NewPostgresLocker(pool *pgxpool.Pool) *PostgresLocker {
-	return &PostgresLocker{pool: pool}
+	return NewPostgresLockerForTenant(pool, db.DefaultTenantID)
+}
+
+func NewPostgresLockerForTenant(pool *pgxpool.Pool, tenantID string) *PostgresLocker {
+	return &PostgresLocker{
+		pool:     pool,
+		tenantID: db.NormalizeTenantID(tenantID),
+	}
 }
 
 func (l *PostgresLocker) Acquire(ctx context.Context, sourceID, ownerID string, ttl time.Duration) (bool, error) {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
-	const query = `
-		INSERT INTO collector_locks (source_id, locked_by, acquired_at, expires_at)
-		VALUES ($1, $2, now(), now() + make_interval(secs => $3))
-		ON CONFLICT (source_id) DO UPDATE
-		SET locked_by = EXCLUDED.locked_by,
-		    acquired_at = EXCLUDED.acquired_at,
-		    expires_at = EXCLUDED.expires_at
-		WHERE collector_locks.expires_at <= now()
-	`
-	tag, err := l.pool.Exec(ctx, query, sourceID, ownerID, ttl.Seconds())
+	var rowsAffected int64
+	err := db.WithTenantTx(ctx, l.pool, l.tenantID, func(q *sqlc.Queries) error {
+		var qErr error
+		rowsAffected, qErr = q.AcquireLock(ctx, sqlc.AcquireLockParams{
+			TenantID:   l.tenantID,
+			SourceID:   sourceID,
+			LockedBy:   ownerID,
+			TtlSeconds: ttl.Seconds(),
+		})
+		return qErr
+	})
 	if err != nil {
 		return false, fmt.Errorf("acquire lock for %q: %w", sourceID, err)
 	}
-	return tag.RowsAffected() == 1, nil
+	return rowsAffected == 1, nil
 }
 
 func (l *PostgresLocker) Release(ctx context.Context, sourceID, ownerID string) error {
-	const query = `DELETE FROM collector_locks WHERE source_id = $1 AND locked_by = $2`
-	if _, err := l.pool.Exec(ctx, query, sourceID, ownerID); err != nil {
+	err := db.WithTenantTx(ctx, l.pool, l.tenantID, func(q *sqlc.Queries) error {
+		return q.ReleaseLock(ctx, sqlc.ReleaseLockParams{
+			TenantID: l.tenantID,
+			SourceID: sourceID,
+			LockedBy: ownerID,
+		})
+	})
+	if err != nil {
 		return fmt.Errorf("release lock for %q: %w", sourceID, err)
 	}
 	return nil

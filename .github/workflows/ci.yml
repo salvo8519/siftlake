@@ -19,8 +19,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install
       - run: npm run lint
+      - run: npm run check
       - run: npm run build
       - run: npm test
+      - run: npm run test:characterization
       - run: npm run docs:sync -- --check
 
   benchmark-smoke:
@@ -41,27 +43,60 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy, Build & Test Rust Engine
+        working-directory: rust-engine
+        env:
+          SQLX_OFFLINE: "true"
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo build
+          cargo test
       - uses: actions/setup-go@v6
         with:
           go-version: "stable"
           cache: false
-      - name: Verify Go Collector
+      - name: Verify sqlc Queries, Go Collector & Cross-Binary Contract v1.1
         working-directory: go-collector
         run: |
           go version
-          go mod tidy
+          test -s go.sum || (echo "Missing or empty go-collector/go.sum; commit go.sum via 'go mod tidy'" && exit 1)
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.28.0 compile
           go vet ./...
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Verify Rust Engine
-        working-directory: rust-engine
-        run: cargo test
+          RUST_ENGINE_BIN="$(pwd)/../rust-engine/target/debug/rust-engine" go test -v -race ./...
+
+  playwright-smoke:
+    name: Playwright E2E Smoke
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}
+      - name: Install Playwright & Chromium
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run Playwright Smoke Suite
+        env:
+          COLLECTOR_DEMO_LOGIN: "true"
+        run: npx playwright test --workers=1
 
   real-containers-integration:
-    name: Real Containers Integration (PostgreSQL 16 + NATS JetStream)
+    name: Real Containers Integration (PostgreSQL 18 + NATS JetStream)
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_DB: collector_db
           POSTGRES_USER: collector
@@ -80,6 +115,16 @@ jobs:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
       - run: bun install
+      - name: Apply Drizzle Migrations (PostgreSQL 18)
+        env:
+          DATABASE_URL: "postgres://collector:collector_dev_secret@127.0.0.1:5432/collector_db"
+          SEED_DEMO_TABLES: "true"
+        run: npm run db:migrate
+      - name: Run PostgreSQL 18 RLS & Policy Suite
+        env:
+          DATABASE_URL: "postgres://collector:collector_dev_secret@127.0.0.1:5432/collector_db"
+          SEED_DEMO_TABLES: "true"
+        run: npm run test:rls
       - name: Start NATS JetStream Container (-js)
         run: |
           docker run -d --name nats-ci -p 4222:4222 -p 8222:8222 nats:2.10-alpine -js -m 8222

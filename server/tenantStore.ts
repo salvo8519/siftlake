@@ -1,117 +1,48 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import type {
+  CollectorSourceRecord,
+  ConnectionsConfig,
+  ConnectorType,
+  DemoExecutionSummary,
+  DemoLockRecord,
+  DemoQuarantineRow,
+  DemoRunRecord,
+  DemoRustFSObject,
+  DemoStageStep,
+  QuarantineResolutionStatus,
+  SourceFormat,
+  TargetTableType,
+  VirtualSourceFile,
+} from '../shared/types/sources.js';
 import { decryptSecret, encryptSecret, maskSecretForUi, resolveSecretUpdate } from './crypto.js';
-import { getConsoleDb } from './db.js';
+import {
+  type CollectorSourceDbRow,
+  type QuarantineRowDbRow,
+  tenantDataRepo,
+} from './db/repositories/tenantDataRepo.js';
+import { toIso, toIsoOrNull } from './db/repositories/utils.js';
 import {
   ALL_UNIVERSAL_FORMATS,
   buildSimplePdfBuffer,
   buildXlsxBuffer,
   buildZipBuffer,
   inferFormatFromFilename,
-  UniversalFormat,
 } from './parsers.js';
 
-export interface ConnectionsConfigState {
-  postgres: {
-    host: string;
-    port: number;
-    database: string;
-    username: string;
-    password: string;
-    sslMode: 'disable' | 'require' | 'verify-full';
-    lockTtlSeconds: number;
-  };
-  rustfs: {
-    endpoint: string;
-    region: string;
-    bucket: string;
-    accessKey: string;
-    secretKey: string;
-    forcePathStyle: boolean;
-  };
-  sftp: {
-    host: string;
-    port: number;
-    username: string;
-    authMethod: 'password' | 'private_key';
-    password: string;
-    privateKeyPath: string;
-    knownHostsPath: string;
-    remotePath: string;
-    schedule: string;
-    timeoutSeconds: number;
-    maxRetries: number;
-  };
-  httpGet: {
-    url: string;
-    bearerToken: string;
-    useConditionalHeaders: boolean;
-    schedule: string;
-    timeoutSeconds: number;
-    maxRetries: number;
-  };
-  localDir: {
-    directory: string;
-    filePattern: string;
-    schedule: string;
-    batchSize: number;
-  };
-  sqlQuery: {
-    dialect: 'postgresql' | 'mysql' | 'mssql' | 'oracle';
-    host: string;
-    port: number;
-    database: string;
-    username: string;
-    password: string;
-    query: string;
-    sslMode: 'disable' | 'require';
-    timeoutSeconds?: number;
-  };
-  s3Bucket: {
-    endpoint: string;
-    region: string;
-    bucket: string;
-    prefix: string;
-    accessKey: string;
-    secretKey: string;
-    forcePathStyle: boolean;
-  };
-  ftp: {
-    host: string;
-    port: number;
-    username: string;
-    password: string;
-    tls: boolean;
-    remoteDir: string;
-    timeoutSeconds?: number;
-  };
-  webhookPush: {
-    enabled: boolean;
-    requireHmac: boolean;
-    signingSecret: string;
-    maxPayloadMb: number;
-  };
-  observability: {
-    env: string;
-    lokiUrl: string;
-    alloyUrl: string;
-    updateManifestUrl: string;
-  };
-}
+export type { CollectorSourceRecord, ConnectorType, QuarantineResolutionStatus, SourceFormat, TargetTableType };
 
-export type ConnectorType =
-  | 'sftp'
-  | 'http_get'
-  | 'local_dir'
-  | 'sql_query'
-  | 's3_bucket'
-  | 'ftp'
-  | 'webhook_push';
-export type SourceFormat = UniversalFormat;
-export type TargetTableType = string;
+export type ConnectionsConfigState = ConnectionsConfig;
+export type VirtualFile = VirtualSourceFile;
+export type DemoStage = DemoStageStep;
+export type DemoRunRow = DemoRunRecord;
+export type DemoLockRow = DemoLockRecord;
+export type DemoQuarantineEntry = DemoQuarantineRow;
+export type DemoRustFSObj = DemoRustFSObject;
+export type DemoExecution = DemoExecutionSummary;
+
 export const DATASET_ID_RE = /^[a-z][a-z0-9_]{1,62}$/;
-export type QuarantineResolutionStatus = 'OPEN' | 'RESOLVED' | 'IGNORED';
 
 export const ALL_CONNECTOR_TYPES: ConnectorType[] = [
   'sftp',
@@ -124,110 +55,13 @@ export const ALL_CONNECTOR_TYPES: ConnectorType[] = [
 ];
 export const ALL_SOURCE_FORMATS: SourceFormat[] = [...ALL_UNIVERSAL_FORMATS];
 
-export interface CollectorSourceRecord {
-  id: string;
-  tenantId: string;
-  name: string;
-  description: string;
-  connector: ConnectorType;
-  format: SourceFormat;
-  schedule: string;
-  endpointOrPath: string;
-  targetTable: TargetTableType;
-  conflictKey: string;
-  batchSize: number;
-  enabled: boolean;
-  httpEtag?: string | null;
-  httpLastModified?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface VirtualFile {
-  id: string;
-  sourceId: string;
-  connector: ConnectorType;
-  remotePath: string;
-  filename: string;
-  format: SourceFormat;
-  content: string;
-  sizeBytes: number;
-  updatedAt: string;
-  active: boolean;
-}
-
-export interface DemoStage {
-  stage: string;
-  label: string;
-  status: 'OK' | 'WARN' | 'SKIPPED' | 'ERROR';
-  durationMs: number;
-  detail: string;
-}
-
-export interface DemoRunRow {
-  run_id: string;
-  source_id: string;
-  payload_sha256: string;
-  started_at: string;
-  finished_at: string;
-  status: 'RUNNING' | 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
-  rows_read: number;
-  rows_valid: number;
-  rows_quarantined: number;
-  error_summary: string | null;
-}
-
-export interface DemoLockRow {
-  source_id: string;
-  locked_by: string;
-  acquired_at: string;
-  expires_at: string;
-  active: boolean;
-}
-
-export interface DemoQuarantineEntry {
-  id: number;
-  run_id: string;
-  source_id: string;
-  row_index: number;
-  error_code: string;
-  error_detail: string;
-  raw_record: unknown;
-  created_at: string;
-  resolution_status: QuarantineResolutionStatus;
-  resolution_note: string | null;
-  resolved_by: string | null;
-  resolved_at: string | null;
-}
-
-export interface DemoRustFSObj {
-  uri: string;
-  bucket: string;
-  key: string;
-  source_id: string;
-  run_id: string;
-  filename: string;
-  sha256: string;
-  sizeBytes: number;
-  uploadedAt: string;
-  preview: string;
-}
-
-export interface DemoExecution {
-  runId: string;
-  sourceId: string;
-  status: 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
-  payloadSha256: string;
-  rawObjectUri: string | null;
-  stages: DemoStage[];
-  executedAt: string;
-  rowsRead?: number;
-  rowsValid?: number;
-  rowsQuarantined?: number;
-}
-
 export function createDefaultConnections(tenantId: string): ConnectionsConfigState {
-  const safeBucket = `collector-raw-${tenantId.replace(/^tenant-/, '').replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'main'}`;
+  const safeBucket = `collector-raw-${
+    tenantId
+      .replace(/^tenant-/, '')
+      .replace(/[^a-z0-9-]/g, '')
+      .slice(0, 24) || 'main'
+  }`;
   return {
     postgres: {
       host: process.env.POSTGRES_HOST || 'localhost',
@@ -280,7 +114,8 @@ export function createDefaultConnections(tenantId: string): ConnectionsConfigSta
       database: 'erp_production',
       username: 'udc_readonly',
       password: '',
-      query: 'SELECT asset_code, municipality_code, zone_code, property_type, area_sqm, price_eur, quote_date FROM vw_real_estate_export WHERE updated_at >= NOW() - INTERVAL \'1 day\'',
+      query:
+        "SELECT asset_code, municipality_code, zone_code, property_type, area_sqm, price_eur, quote_date FROM vw_real_estate_export WHERE updated_at >= NOW() - INTERVAL '1 day'",
       sslMode: 'require',
       timeoutSeconds: 15,
     },
@@ -413,84 +248,70 @@ export class TenantDataStore {
     return fs.readFileSync(abs, 'utf8');
   }
 
-  public ensureTenantSeeded(tenantId: string): void {
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
+  public async ensureTenantSeeded(tenantId: string): Promise<void> {
+    const now = new Date();
 
-    const connRow = db.prepare('SELECT tenant_id FROM tenant_connections WHERE tenant_id = ?').get(tenantId);
+    const connRow = await tenantDataRepo.getConnection(tenantId);
     if (!connRow) {
       const seeded = this.encryptConnectionsConfig(createDefaultConnections(tenantId), null);
-      db.prepare('INSERT INTO tenant_connections (tenant_id, config_json, updated_at) VALUES (?, ?, ?)').run(
-        tenantId,
-        JSON.stringify(seeded),
-        now,
-      );
+      await tenantDataRepo.insertConnectionIfMissing(tenantId, seeded as unknown as Record<string, unknown>, now);
     }
 
-    const fileCnt = db
-      .prepare('SELECT COUNT(*) AS cnt FROM tenant_virtual_files WHERE tenant_id = ?')
-      .get(tenantId) as { cnt: number };
-    if (Number(fileCnt.cnt) === 0) {
+    const fileCnt = await tenantDataRepo.countVirtualFiles(tenantId);
+    if (fileCnt === 0) {
       const dirtyCsv = this.readFixture('tests/fixtures/sample_real_estate_dirty.csv');
       const cleanCsv = this.readFixture('tests/fixtures/sample_real_estate.csv');
       const infraJson = this.readFixture('tests/fixtures/sample_infra_works.json');
-      const ins = db.prepare(
-        `INSERT INTO tenant_virtual_files
-          (id, tenant_id, source_id, connector, remote_path, filename, format, content, size_bytes, updated_at, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      );
-      ins.run(
-        'sftp-listings-latest',
-        tenantId,
-        're_sftp_listings',
-        'sftp',
-        '/upload/listings_latest.csv',
-        'listings_latest.csv',
-        'csv',
-        dirtyCsv,
-        Buffer.byteLength(dirtyCsv, 'utf8'),
-        now,
-        1,
-      );
-      ins.run(
-        'sftp-listings-clean',
-        tenantId,
-        're_sftp_listings',
-        'sftp',
-        '/upload/listings_clean.csv',
-        'listings_clean.csv',
-        'csv',
-        cleanCsv,
-        Buffer.byteLength(cleanCsv, 'utf8'),
-        now,
-        0,
-      );
-      ins.run(
-        'http-infra-works',
-        tenantId,
-        'infra_http_works',
-        'http_get',
-        '/api/v1/works',
-        'works.json',
-        'json',
-        infraJson,
-        Buffer.byteLength(infraJson, 'utf8'),
-        now,
-        1,
-      );
-      ins.run(
-        'local-real-estate-dirty',
-        tenantId,
-        'public_csv_feed',
-        'local_dir',
-        './tests/fixtures/sample_real_estate_dirty.csv',
-        'sample_real_estate_dirty.csv',
-        'csv',
-        dirtyCsv,
-        Buffer.byteLength(dirtyCsv, 'utf8'),
-        now,
-        1,
-      );
+      await tenantDataRepo.insertVirtualFilesIfMissing(tenantId, [
+        {
+          id: 'sftp-listings-latest',
+          sourceId: 're_sftp_listings',
+          connector: 'sftp',
+          remotePath: '/upload/listings_latest.csv',
+          filename: 'listings_latest.csv',
+          format: 'csv',
+          content: dirtyCsv,
+          sizeBytes: Buffer.byteLength(dirtyCsv, 'utf8'),
+          updatedAt: now,
+          active: true,
+        },
+        {
+          id: 'sftp-listings-clean',
+          sourceId: 're_sftp_listings',
+          connector: 'sftp',
+          remotePath: '/upload/listings_clean.csv',
+          filename: 'listings_clean.csv',
+          format: 'csv',
+          content: cleanCsv,
+          sizeBytes: Buffer.byteLength(cleanCsv, 'utf8'),
+          updatedAt: now,
+          active: false,
+        },
+        {
+          id: 'http-infra-works',
+          sourceId: 'infra_http_works',
+          connector: 'http_get',
+          remotePath: '/api/v1/works',
+          filename: 'works.json',
+          format: 'json',
+          content: infraJson,
+          sizeBytes: Buffer.byteLength(infraJson, 'utf8'),
+          updatedAt: now,
+          active: true,
+        },
+        {
+          id: 'local-real-estate-dirty',
+          sourceId: 'public_csv_feed',
+          connector: 'local_dir',
+          remotePath: './tests/fixtures/sample_real_estate_dirty.csv',
+          filename: 'sample_real_estate_dirty.csv',
+          format: 'csv',
+          content: dirtyCsv,
+          sizeBytes: Buffer.byteLength(dirtyCsv, 'utf8'),
+          updatedAt: now,
+          active: true,
+        },
+      ]);
     }
   }
 
@@ -588,28 +409,26 @@ export class TenantDataStore {
     };
   }
 
-  private getRawConnections(tenantId: string): { config: ConnectionsConfigState; updatedAt: string } {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT config_json, updated_at FROM tenant_connections WHERE tenant_id = ?')
-      .get(tenantId) as { config_json: string; updated_at: string };
+  private async getRawConnections(tenantId: string): Promise<{ config: ConnectionsConfigState; updatedAt: string }> {
+    await this.ensureTenantSeeded(tenantId);
+    const row = await tenantDataRepo.getConnection(tenantId);
+    const rawConfig = (row?.config ?? {}) as Partial<ConnectionsConfigState>;
     return {
-      config: this.mergeWithDefaults(tenantId, JSON.parse(row.config_json) as Partial<ConnectionsConfigState>),
-      updatedAt: row.updated_at,
+      config: this.mergeWithDefaults(tenantId, rawConfig),
+      updatedAt: toIso(row?.updatedAt),
     };
   }
 
-  public getConnections(tenantId: string): { config: ConnectionsConfigState; updatedAt: string } {
-    const raw = this.getRawConnections(tenantId);
+  public async getConnections(tenantId: string): Promise<{ config: ConnectionsConfigState; updatedAt: string }> {
+    const raw = await this.getRawConnections(tenantId);
     return {
       config: this.decryptConnectionsConfig(raw.config),
       updatedAt: raw.updatedAt,
     };
   }
 
-  public getConnectionsMasked(tenantId: string): { config: ConnectionsConfigState; updatedAt: string } {
-    const raw = this.getRawConnections(tenantId);
+  public async getConnectionsMasked(tenantId: string): Promise<{ config: ConnectionsConfigState; updatedAt: string }> {
+    const raw = await this.getRawConnections(tenantId);
     return {
       config: {
         ...raw.config,
@@ -620,94 +439,77 @@ export class TenantDataStore {
         sqlQuery: { ...raw.config.sqlQuery, password: maskSecretForUi(raw.config.sqlQuery.password) },
         s3Bucket: { ...raw.config.s3Bucket, secretKey: maskSecretForUi(raw.config.s3Bucket.secretKey) },
         ftp: { ...raw.config.ftp, password: maskSecretForUi(raw.config.ftp.password) },
-        webhookPush: { ...raw.config.webhookPush, signingSecret: maskSecretForUi(raw.config.webhookPush.signingSecret) },
+        webhookPush: {
+          ...raw.config.webhookPush,
+          signingSecret: maskSecretForUi(raw.config.webhookPush.signingSecret),
+        },
       },
       updatedAt: raw.updatedAt,
     };
   }
 
-  public saveConnections(tenantId: string, config: ConnectionsConfigState): { config: ConnectionsConfigState; updatedAt: string } {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const existingRow = db
-      .prepare('SELECT config_json FROM tenant_connections WHERE tenant_id = ?')
-      .get(tenantId) as { config_json: string } | undefined;
-    const existingRaw = existingRow ? (JSON.parse(existingRow.config_json) as ConnectionsConfigState) : null;
+  public async saveConnections(
+    tenantId: string,
+    config: ConnectionsConfigState,
+  ): Promise<{ config: ConnectionsConfigState; updatedAt: string }> {
+    await this.ensureTenantSeeded(tenantId);
+    const existingRow = await tenantDataRepo.getConnection(tenantId);
+    const existingRaw = existingRow ? (existingRow.config as unknown as ConnectionsConfigState) : null;
     const encrypted = this.encryptConnectionsConfig(config, existingRaw);
 
-    const now = new Date().toISOString();
-    db.prepare('INSERT OR REPLACE INTO tenant_connections (tenant_id, config_json, updated_at) VALUES (?, ?, ?)').run(
+    await tenantDataRepo.saveConnectionAndSyncVirtualFile(
       tenantId,
-      JSON.stringify(encrypted),
-      now,
+      encrypted as unknown as Record<string, unknown>,
+      config.sftp.remotePath,
+      new Date(),
     );
-    // Sync active SFTP virtual file if path matches
-    const match = db
-      .prepare('SELECT id FROM tenant_virtual_files WHERE tenant_id = ? AND source_id = ? AND remote_path = ?')
-      .get(tenantId, 're_sftp_listings', config.sftp.remotePath) as { id: string } | undefined;
-    if (match) {
-      db.prepare('UPDATE tenant_virtual_files SET active = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE tenant_id = ? AND source_id = ?').run(
-        match.id,
-        tenantId,
-        're_sftp_listings',
-      );
-    }
     return this.getConnectionsMasked(tenantId);
   }
 
   // ---------------------------------------------------------------------------
   // Config-Driven Collector Sources CRUD
   // ---------------------------------------------------------------------------
-  private mapSourceRow(r: Record<string, unknown>): CollectorSourceRecord {
+  private mapSourceRow(r: CollectorSourceDbRow): CollectorSourceRecord {
     const rawFmt = String(r.format ?? 'csv') as SourceFormat;
     const format: SourceFormat = ALL_SOURCE_FORMATS.includes(rawFmt) ? rawFmt : 'csv';
     return {
-      id: String(r.id),
-      tenantId: String(r.tenant_id),
-      name: String(r.name),
-      description: String(r.description ?? ''),
-      connector: String(r.connector) as ConnectorType,
+      id: r.id,
+      tenantId: r.tenantId,
+      name: r.name,
+      description: r.description ?? '',
+      connector: r.connector as ConnectorType,
       format,
-      schedule: String(r.schedule),
-      endpointOrPath: String(r.endpoint_or_path ?? ''),
-      targetTable: String(r.target_table || 'real_estate_assets'),
-      conflictKey: String(r.conflict_key),
-      batchSize: Number(r.batch_size),
-      enabled: Number(r.enabled) === 1,
-      httpEtag: r.http_etag ? String(r.http_etag) : null,
-      httpLastModified: r.http_last_modified ? String(r.http_last_modified) : null,
-      createdAt: String(r.created_at),
-      updatedAt: String(r.updated_at),
+      schedule: r.schedule,
+      endpointOrPath: r.endpointOrPath ?? '',
+      targetTable: r.targetTable || 'real_estate_assets',
+      conflictKey: r.conflictKey,
+      batchSize: Number(r.batchSize),
+      enabled: Boolean(r.enabled),
+      httpEtag: r.httpEtag ?? null,
+      httpLastModified: r.httpLastModified ?? null,
+      createdAt: toIso(r.createdAt),
+      updatedAt: toIso(r.updatedAt),
     };
   }
 
-  public updateSourceHttpCache(
+  public async updateSourceHttpCache(
     tenantId: string,
     sourceId: string,
     etag: string | null,
     lastModified: string | null,
-  ): void {
-    const db = getConsoleDb();
-    db.prepare(
-      'UPDATE collector_sources SET http_etag = ?, http_last_modified = ?, updated_at = ? WHERE tenant_id = ? AND id = ?',
-    ).run(etag, lastModified, new Date().toISOString(), tenantId, sourceId);
+  ): Promise<void> {
+    await tenantDataRepo.updateSourceHttpCache(tenantId, sourceId, etag, lastModified, new Date());
   }
 
-  public listSources(tenantId: string): CollectorSourceRecord[] {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM collector_sources WHERE tenant_id = ? ORDER BY created_at ASC, id ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listSources(tenantId: string): Promise<CollectorSourceRecord[]> {
+    await this.ensureTenantSeeded(tenantId);
+    const rows = await tenantDataRepo.listSources(tenantId);
     return rows.map((r) => this.mapSourceRow(r));
   }
 
-  public getSource(tenantId: string, sourceId: string): CollectorSourceRecord | null {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT * FROM collector_sources WHERE tenant_id = ? AND id = ?')
-      .get(tenantId, sourceId) as Record<string, unknown> | undefined;
+  public async getSource(tenantId: string, sourceId: string): Promise<CollectorSourceRecord | null> {
+    await this.ensureTenantSeeded(tenantId);
+    const row = await tenantDataRepo.getSource(tenantId, sourceId);
     return row ? this.mapSourceRow(row) : null;
   }
 
@@ -717,7 +519,11 @@ export class TenantDataStore {
     sourceId: string,
     schemaFields?: Array<{ name: string; type: string; enumValues?: string[] }>,
   ): string {
-    const codePrefix = sourceId.replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase() || 'SRC';
+    const codePrefix =
+      sourceId
+        .replace(/[^a-z0-9]/gi, '')
+        .slice(0, 6)
+        .toUpperCase() || 'SRC';
     const today = new Date().toISOString().slice(0, 10);
     const nowIso = new Date().toISOString();
 
@@ -800,10 +606,7 @@ export class TenantDataStore {
       return [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<records>',
-        ...rows.map(
-          (r) =>
-            `  <record>${headers.map((h) => `<${h}>${String(r[h])}</${h}>`).join('')}</record>`,
-        ),
+        ...rows.map((r) => `  <record>${headers.map((h) => `<${h}>${String(r[h])}</${h}>`).join('')}</record>`),
         '</records>',
       ].join('\n');
     }
@@ -826,7 +629,7 @@ export class TenantDataStore {
     return csvLines.join('\n');
   }
 
-  public createSource(
+  public async createSource(
     tenantId: string,
     input: {
       id: string;
@@ -843,10 +646,9 @@ export class TenantDataStore {
       initialPayload?: string;
       schemaFields?: Array<{ name: string; type: string; enumValues?: string[] }>;
     },
-  ): CollectorSourceRecord {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
+  ): Promise<CollectorSourceRecord> {
+    await this.ensureTenantSeeded(tenantId);
+    const now = new Date();
     const conflictKey =
       input.conflictKey?.trim() ||
       (input.targetTable === 'infrastructure_works'
@@ -855,40 +657,34 @@ export class TenantDataStore {
           ? 'asset_code'
           : 'id');
     const batchSize = Math.max(10, Math.min(50000, Number(input.batchSize || 500)));
-    const enabled = input.enabled !== false ? 1 : 0;
+    const enabled = input.enabled !== false;
 
-    db.prepare(
-      `INSERT INTO collector_sources
-        (id, tenant_id, name, description, connector, format, schedule, endpoint_or_path, target_table, conflict_key, batch_size, enabled, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      input.id,
-      tenantId,
-      input.name.trim(),
-      (input.description ?? '').trim(),
-      input.connector,
-      input.format,
-      input.schedule.trim() || '0 */6 * * *',
-      input.endpointOrPath.trim(),
-      input.targetTable,
+    const inserted = await tenantDataRepo.insertSource(tenantId, {
+      id: input.id,
+      name: input.name.trim(),
+      description: (input.description ?? '').trim(),
+      connector: input.connector,
+      format: input.format,
+      schedule: input.schedule.trim() || '0 */6 * * *',
+      endpointOrPath: input.endpointOrPath.trim(),
+      targetTable: input.targetTable,
       conflictKey,
       batchSize,
       enabled,
       now,
-      now,
-    );
+    });
 
     const payload =
       input.initialPayload && input.initialPayload.trim().length > 0
         ? input.initialPayload
         : this.buildSamplePayloadForSource(input.targetTable, input.format, input.id, input.schemaFields);
     const filename = `${input.id}_latest.${input.format}`;
-    this.upsertVirtualFile(tenantId, input.id, filename, payload);
+    await this.upsertVirtualFile(tenantId, input.id, filename, payload);
 
-    return this.getSource(tenantId, input.id)!;
+    return this.mapSourceRow(inserted);
   }
 
-  public updateSource(
+  public async updateSource(
     tenantId: string,
     sourceId: string,
     updates: {
@@ -903,10 +699,10 @@ export class TenantDataStore {
       batchSize?: number;
       enabled?: boolean;
     },
-  ): CollectorSourceRecord | null {
-    const existing = this.getSource(tenantId, sourceId);
+  ): Promise<CollectorSourceRecord | null> {
+    const existing = await this.getSource(tenantId, sourceId);
     if (!existing) return null;
-    const db = getConsoleDb();
+
     const nextTable = updates.targetTable ?? existing.targetTable;
     const nextConflict =
       updates.conflictKey?.trim() ||
@@ -921,99 +717,76 @@ export class TenantDataStore {
     const nextFormat = updates.format ?? existing.format;
     const nextBatch =
       updates.batchSize !== undefined ? Math.max(10, Math.min(50000, Number(updates.batchSize))) : existing.batchSize;
-    const nextEnabled = typeof updates.enabled === 'boolean' ? (updates.enabled ? 1 : 0) : existing.enabled ? 1 : 0;
-    const now = new Date().toISOString();
+    const nextEnabled = typeof updates.enabled === 'boolean' ? updates.enabled : existing.enabled;
 
-    db.prepare(
-      `UPDATE collector_sources
-       SET name = ?, description = ?, connector = ?, format = ?, schedule = ?, endpoint_or_path = ?,
-           target_table = ?, conflict_key = ?, batch_size = ?, enabled = ?, updated_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(
-      updates.name?.trim() || existing.name,
-      updates.description !== undefined ? updates.description.trim() : existing.description,
-      nextConnector,
-      nextFormat,
-      updates.schedule?.trim() || existing.schedule,
-      updates.endpointOrPath !== undefined ? updates.endpointOrPath.trim() : existing.endpointOrPath,
-      nextTable,
-      nextConflict,
-      nextBatch,
-      nextEnabled,
-      now,
-      tenantId,
-      sourceId,
-    );
+    const updated = await tenantDataRepo.updateSource(tenantId, sourceId, {
+      name: updates.name?.trim() || existing.name,
+      description: updates.description !== undefined ? updates.description.trim() : existing.description,
+      connector: nextConnector,
+      format: nextFormat,
+      schedule: updates.schedule?.trim() || existing.schedule,
+      endpointOrPath: updates.endpointOrPath !== undefined ? updates.endpointOrPath.trim() : existing.endpointOrPath,
+      targetTable: nextTable,
+      conflictKey: nextConflict,
+      batchSize: nextBatch,
+      enabled: nextEnabled,
+      now: new Date(),
+    });
 
-    return this.getSource(tenantId, sourceId);
+    return updated ? this.mapSourceRow(updated) : null;
   }
 
-  public deleteSource(tenantId: string, sourceId: string): boolean {
-    const db = getConsoleDb();
-    db.prepare('DELETE FROM tenant_virtual_files WHERE tenant_id = ? AND source_id = ?').run(tenantId, sourceId);
-    db.prepare('DELETE FROM collector_locks WHERE tenant_id = ? AND source_id = ?').run(tenantId, sourceId);
-    db.prepare('DELETE FROM source_mappings WHERE tenant_id = ? AND source_id = ?').run(tenantId, sourceId);
-    const res = db.prepare('DELETE FROM collector_sources WHERE tenant_id = ? AND id = ?').run(tenantId, sourceId);
-    return Number(res.changes) > 0;
+  public async deleteSource(tenantId: string, sourceId: string): Promise<boolean> {
+    return tenantDataRepo.deleteSourceCascade(tenantId, sourceId);
   }
 
-  public listVirtualFiles(tenantId: string): VirtualFile[] {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM tenant_virtual_files WHERE tenant_id = ? ORDER BY source_id, id')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listVirtualFiles(tenantId: string): Promise<VirtualFile[]> {
+    await this.ensureTenantSeeded(tenantId);
+    const rows = await tenantDataRepo.listVirtualFiles(tenantId);
     return rows.map((r) => {
       const rawFmt = String(r.format ?? 'csv') as SourceFormat;
       const format: SourceFormat = ALL_SOURCE_FORMATS.includes(rawFmt)
         ? rawFmt
-        : inferFormatFromFilename(String(r.filename), 'csv');
+        : inferFormatFromFilename(r.filename, 'csv');
       return {
-        id: String(r.id),
-        sourceId: String(r.source_id),
-        connector: String(r.connector) as ConnectorType,
-        remotePath: String(r.remote_path),
-        filename: String(r.filename),
+        id: r.id,
+        sourceId: r.sourceId,
+        connector: r.connector as ConnectorType,
+        remotePath: r.remotePath,
+        filename: r.filename,
         format,
-        content: String(r.content),
-        sizeBytes: Number(r.size_bytes),
-        updatedAt: String(r.updated_at),
-        active: Number(r.active) === 1,
+        content: r.content,
+        sizeBytes: Number(r.sizeBytes),
+        updatedAt: toIso(r.updatedAt),
+        active: Boolean(r.active),
       };
     });
   }
 
-  public selectVirtualFile(tenantId: string, sourceId: string, fileId: string): boolean {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const target = db
-      .prepare('SELECT remote_path FROM tenant_virtual_files WHERE tenant_id = ? AND source_id = ? AND id = ?')
-      .get(tenantId, sourceId, fileId) as { remote_path: string } | undefined;
+  public async selectVirtualFile(tenantId: string, sourceId: string, fileId: string): Promise<boolean> {
+    await this.ensureTenantSeeded(tenantId);
+    const target = await tenantDataRepo.selectVirtualFile(tenantId, sourceId, fileId);
     if (!target) return false;
-    db.prepare('UPDATE tenant_virtual_files SET active = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE tenant_id = ? AND source_id = ?').run(
-      fileId,
-      tenantId,
-      sourceId,
-    );
     if (sourceId === 're_sftp_listings') {
-      const { config } = this.getConnections(tenantId);
-      config.sftp.remotePath = target.remote_path;
-      this.saveConnections(tenantId, config);
+      const { config } = await this.getConnections(tenantId);
+      config.sftp.remotePath = target.remotePath;
+      await this.saveConnections(tenantId, config);
     }
     return true;
   }
 
-  public upsertVirtualFile(
+  public async upsertVirtualFile(
     tenantId: string,
     sourceId: string,
     filename: string,
     content: string,
     fileId?: string,
-  ): void {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const { config } = this.getConnections(tenantId);
-    const sourceRec = this.getSource(tenantId, sourceId);
+  ): Promise<void> {
+    await this.ensureTenantSeeded(tenantId);
+    const [{ config }, sourceRec] = await Promise.all([
+      this.getConnections(tenantId),
+      this.getSource(tenantId, sourceId),
+    ]);
     const connector: ConnectorType =
       sourceRec?.connector ??
       (sourceId === 're_sftp_listings' ? 'sftp' : sourceId === 'infra_http_works' ? 'http_get' : 'local_dir');
@@ -1028,157 +801,142 @@ export class TenantDataStore {
             : connector === 'sql_query'
               ? `sql://${config.sqlQuery.host}/${config.sqlQuery.database}/${filename}`
               : `${config.localDir.directory}/${filename}`;
-    const now = new Date().toISOString();
+    const now = new Date();
     const sizeBytes = content.startsWith('base64:')
       ? Buffer.from(content.slice(7), 'base64').length
       : Buffer.byteLength(content, 'utf8');
 
-    const existing = db
-      .prepare('SELECT id FROM tenant_virtual_files WHERE tenant_id = ? AND source_id = ? AND (id = ? OR filename = ?)')
-      .get(tenantId, sourceId, fileId ?? '', filename) as { id: string } | undefined;
-
-    const activeId = existing?.id ?? `${connector}-${crypto.randomUUID().slice(0, 8)}`;
-    db.prepare(
-      `INSERT OR REPLACE INTO tenant_virtual_files
-        (id, tenant_id, source_id, connector, remote_path, filename, format, content, size_bytes, updated_at, active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    ).run(activeId, tenantId, sourceId, connector, remotePath, filename, format, content, sizeBytes, now);
-
-    db.prepare('UPDATE tenant_virtual_files SET active = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE tenant_id = ? AND source_id = ?').run(
-      activeId,
-      tenantId,
+    await tenantDataRepo.upsertVirtualFileAndActivate(tenantId, {
       sourceId,
-    );
+      connector,
+      remotePath,
+      filename,
+      format,
+      content,
+      sizeBytes,
+      now,
+      fileId,
+      fallbackId: `${connector}-${crypto.randomUUID().slice(0, 8)}`,
+    });
 
     if (sourceId === 're_sftp_listings') {
       config.sftp.remotePath = remotePath;
-      this.saveConnections(tenantId, config);
+      await this.saveConnections(tenantId, config);
     } else if (sourceId === 'public_csv_feed') {
       config.localDir.filePattern = filename;
-      this.saveConnections(tenantId, config);
+      await this.saveConnections(tenantId, config);
     }
   }
 
-  public setSimulatedLock(tenantId: string, sourceId: string, acquire: boolean): void {
-    this.ensureTenantSeeded(tenantId);
-    const db = getConsoleDb();
-    const { config } = this.getConnections(tenantId);
+  public async setSimulatedLock(tenantId: string, sourceId: string, acquire: boolean): Promise<void> {
+    await this.ensureTenantSeeded(tenantId);
+    const { config } = await this.getConnections(tenantId);
     const now = new Date();
     if (acquire) {
-      db.prepare(
-        `INSERT OR REPLACE INTO collector_locks (tenant_id, source_id, locked_by, acquired_at, expires_at, active)
-         VALUES (?, ?, ?, ?, ?, 1)`,
-      ).run(
+      await tenantDataRepo.upsertLock(
         tenantId,
         sourceId,
         'external-worker-simulated:pid-9412',
-        now.toISOString(),
-        new Date(now.getTime() + config.postgres.lockTtlSeconds * 1000).toISOString(),
+        now,
+        new Date(now.getTime() + config.postgres.lockTtlSeconds * 1000),
       );
     } else {
-      db.prepare('UPDATE collector_locks SET active = 0 WHERE tenant_id = ? AND source_id = ?').run(tenantId, sourceId);
+      await tenantDataRepo.releaseLock(tenantId, sourceId);
     }
   }
 
-  public listRuns(tenantId: string): DemoRunRow[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM collector_runs WHERE tenant_id = ? ORDER BY started_at DESC LIMIT 200')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listRuns(tenantId: string): Promise<DemoRunRow[]> {
+    const rows = await tenantDataRepo.listRuns(tenantId, 200);
     return rows.map((r) => ({
-      run_id: String(r.run_id),
-      source_id: String(r.source_id),
-      payload_sha256: String(r.payload_sha256),
-      started_at: String(r.started_at),
-      finished_at: String(r.finished_at),
-      status: String(r.status) as DemoRunRow['status'],
-      rows_read: Number(r.rows_read),
-      rows_valid: Number(r.rows_valid),
-      rows_quarantined: Number(r.rows_quarantined),
-      error_summary: r.error_summary ? String(r.error_summary) : null,
+      run_id: r.runId,
+      source_id: r.sourceId,
+      payload_sha256: r.payloadSha256,
+      started_at: toIso(r.startedAt),
+      finished_at: toIso(r.finishedAt ?? r.startedAt),
+      status: r.status as DemoRunRow['status'],
+      rows_read: Number(r.rowsRead),
+      rows_valid: Number(r.rowsValid),
+      rows_quarantined: Number(r.rowsQuarantined),
+      error_summary: r.errorSummary ?? null,
     }));
   }
 
-  public listLocks(tenantId: string): DemoLockRow[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM collector_locks WHERE tenant_id = ? ORDER BY source_id ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listLocks(tenantId: string): Promise<DemoLockRow[]> {
+    const rows = await tenantDataRepo.listLocks(tenantId);
     return rows.map((r) => ({
-      source_id: String(r.source_id),
-      locked_by: String(r.locked_by),
-      acquired_at: String(r.acquired_at),
-      expires_at: String(r.expires_at),
-      active: Number(r.active) === 1,
+      source_id: r.sourceId,
+      locked_by: r.lockedBy,
+      acquired_at: toIso(r.acquiredAt),
+      expires_at: toIso(r.expiresAt),
+      active: Boolean(r.active),
     }));
   }
 
-  private mapQuarantineRow(r: Record<string, unknown>): DemoQuarantineEntry {
-    const rawStatus = String(r.resolution_status ?? 'OPEN').toUpperCase();
+  private mapQuarantineRow(r: QuarantineRowDbRow): DemoQuarantineEntry {
+    const rawStatus = String(r.resolutionStatus ?? 'OPEN').toUpperCase();
     const resolution_status: QuarantineResolutionStatus =
       rawStatus === 'RESOLVED' || rawStatus === 'IGNORED' ? rawStatus : 'OPEN';
     return {
       id: Number(r.id),
-      run_id: String(r.run_id),
-      source_id: String(r.source_id),
-      row_index: Number(r.row_index),
-      error_code: String(r.error_code),
-      error_detail: String(r.error_detail),
-      raw_record: JSON.parse(String(r.raw_record_json)),
-      created_at: String(r.created_at),
+      run_id: r.runId,
+      source_id: r.sourceId,
+      row_index: Number(r.rowIndex),
+      error_code: r.errorCode,
+      error_detail: r.errorDetail,
+      raw_record: r.rawRecord ?? {},
+      created_at: toIso(r.createdAt),
       resolution_status,
-      resolution_note: r.resolution_note ? String(r.resolution_note) : null,
-      resolved_by: r.resolved_by ? String(r.resolved_by) : null,
-      resolved_at: r.resolved_at ? String(r.resolved_at) : null,
+      resolution_note: r.resolutionNote ?? null,
+      resolved_by: r.resolvedBy ?? null,
+      resolved_at: toIsoOrNull(r.resolvedAt),
     };
   }
 
-  public listQuarantineRows(tenantId: string): DemoQuarantineEntry[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM quarantine_rows WHERE tenant_id = ? ORDER BY id DESC LIMIT 400')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listQuarantineRows(tenantId: string): Promise<DemoQuarantineEntry[]> {
+    const rows = await tenantDataRepo.listQuarantineRows(tenantId, 400);
     return rows.map((r) => this.mapQuarantineRow(r));
   }
 
-  public getQuarantineRow(tenantId: string, id: number): DemoQuarantineEntry | null {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT * FROM quarantine_rows WHERE tenant_id = ? AND id = ?')
-      .get(tenantId, id) as Record<string, unknown> | undefined;
+  public async getQuarantineRow(tenantId: string, id: number): Promise<DemoQuarantineEntry | null> {
+    const row = await tenantDataRepo.getQuarantineRow(tenantId, id);
     return row ? this.mapQuarantineRow(row) : null;
   }
 
-  public markQuarantineResolved(
+  public async markQuarantineResolved(
     tenantId: string,
     id: number,
     resolvedBy: string,
     note: string,
     updatedRawRecord: Record<string, unknown>,
-  ): DemoQuarantineEntry | null {
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-    db.prepare(
-      `UPDATE quarantine_rows
-       SET resolution_status = 'RESOLVED', resolution_note = ?, resolved_by = ?, resolved_at = ?, raw_record_json = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(note || 'Rettificato e riprocessato nella tabella target', resolvedBy, now, JSON.stringify(updatedRawRecord), tenantId, id);
-    return this.getQuarantineRow(tenantId, id);
+  ): Promise<DemoQuarantineEntry | null> {
+    const row = await tenantDataRepo.markQuarantineResolved(
+      tenantId,
+      id,
+      resolvedBy,
+      note || 'Rettificato e riprocessato nella tabella target',
+      updatedRawRecord,
+      new Date(),
+    );
+    return row ? this.mapQuarantineRow(row) : null;
   }
 
-  public ignoreQuarantineRow(tenantId: string, id: number, resolvedBy: string, note: string): DemoQuarantineEntry | null {
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-    const res = db.prepare(
-      `UPDATE quarantine_rows
-       SET resolution_status = 'IGNORED', resolution_note = ?, resolved_by = ?, resolved_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(note || 'Archiviato come anomalia ignorata', resolvedBy, now, tenantId, id);
-    if (Number(res.changes) === 0) return null;
-    return this.getQuarantineRow(tenantId, id);
+  public async ignoreQuarantineRow(
+    tenantId: string,
+    id: number,
+    resolvedBy: string,
+    note: string,
+  ): Promise<DemoQuarantineEntry | null> {
+    const row = await tenantDataRepo.ignoreQuarantineRow(
+      tenantId,
+      id,
+      resolvedBy,
+      note || 'Archiviato come anomalia ignorata',
+      new Date(),
+    );
+    return row ? this.mapQuarantineRow(row) : null;
   }
 
-  public queryQuarantineRows(
+  public async queryQuarantineRows(
     tenantId: string,
     opts: {
       page?: number;
@@ -1187,112 +945,60 @@ export class TenantDataStore {
       search?: string;
       sourceId?: string;
     } = {},
-  ): {
+  ): Promise<{
     items: DemoQuarantineEntry[];
     total: number;
     page: number;
     pageSize: number;
     totalPages: number;
     counts: { OPEN: number; RESOLVED: number; IGNORED: number; ALL: number };
-  } {
-    const db = getConsoleDb();
-
-    const countRows = db
-      .prepare(
-        `SELECT COALESCE(UPPER(resolution_status), 'OPEN') AS st, COUNT(*) AS cnt
-         FROM quarantine_rows
-         WHERE tenant_id = ?
-         GROUP BY COALESCE(UPPER(resolution_status), 'OPEN')`,
-      )
-      .all(tenantId) as Array<{ st: string; cnt: number }>;
-
-    const counts = { OPEN: 0, RESOLVED: 0, IGNORED: 0, ALL: 0 };
-    for (const r of countRows) {
-      const c = Number(r.cnt);
-      counts.ALL += c;
-      if (r.st === 'OPEN') counts.OPEN = c;
-      else if (r.st === 'RESOLVED') counts.RESOLVED = c;
-      else if (r.st === 'IGNORED') counts.IGNORED = c;
-    }
-
-    const whereParts: string[] = ['tenant_id = ?'];
-    const params: Array<string | number> = [tenantId];
-
-    const status = (opts.status ?? '').trim().toUpperCase();
-    if (status === 'OPEN' || status === 'RESOLVED' || status === 'IGNORED') {
-      whereParts.push("COALESCE(UPPER(resolution_status), 'OPEN') = ?");
-      params.push(status);
-    }
-
-    const sourceId = (opts.sourceId ?? '').trim();
-    if (sourceId && sourceId !== 'ALL') {
-      whereParts.push('source_id = ?');
-      params.push(sourceId);
-    }
-
-    const search = (opts.search ?? '').trim().toLowerCase();
-    if (search) {
-      const like = `%${search}%`;
-      whereParts.push(
-        '(LOWER(source_id) LIKE ? OR LOWER(error_code) LIKE ? OR LOWER(error_detail) LIKE ? OR LOWER(raw_record_json) LIKE ?)',
-      );
-      params.push(like, like, like, like);
-    }
-
-    const whereClause = whereParts.join(' AND ');
-    const filteredCount = db
-      .prepare(`SELECT COUNT(*) AS cnt FROM quarantine_rows WHERE ${whereClause}`)
-      .get(...params) as { cnt: number };
-    const total = Number(filteredCount.cnt);
-
-    const safePageSize = Math.max(1, Math.min(200, Number.isInteger(Number(opts.pageSize)) ? Number(opts.pageSize) : 10));
-    const totalPages = Math.max(1, Math.ceil(total / safePageSize));
-    const requestedPage = Number.isInteger(Number(opts.page)) && Number(opts.page) >= 1 ? Number(opts.page) : 1;
-    const safePage = Math.min(requestedPage, totalPages);
-    const offset = (safePage - 1) * safePageSize;
-
-    const rows = db
-      .prepare(
-        `SELECT * FROM quarantine_rows
-         WHERE ${whereClause}
-         ORDER BY id DESC
-         LIMIT ? OFFSET ?`,
-      )
-      .all(...params, safePageSize, offset) as Array<Record<string, unknown>>;
-
+  }> {
+    const pageSize = Number.isInteger(Number(opts.pageSize)) ? Number(opts.pageSize) : 10;
+    const page = Number.isInteger(Number(opts.page)) && Number(opts.page) >= 1 ? Number(opts.page) : 1;
+    const result = await tenantDataRepo.queryQuarantineRows(tenantId, {
+      page,
+      pageSize,
+      status: (opts.status ?? '').trim().toUpperCase(),
+      search: (opts.search ?? '').trim(),
+      sourceId: (opts.sourceId ?? '').trim(),
+    });
     return {
-      items: rows.map((r) => this.mapQuarantineRow(r)),
-      total,
-      page: safePage,
-      pageSize: safePageSize,
-      totalPages,
-      counts,
+      items: result.rows.map((r) => this.mapQuarantineRow(r)),
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      totalPages: result.totalPages,
+      counts: result.counts,
     };
   }
 
-  public bulkIgnoreQuarantineRows(tenantId: string, ids: number[], resolvedBy: string, note: string): number {
+  public async bulkIgnoreQuarantineRows(
+    tenantId: string,
+    ids: number[],
+    resolvedBy: string,
+    note: string,
+  ): Promise<number> {
     const cleanIds = Array.from(new Set(ids.filter((n) => Number.isInteger(n) && n > 0))).slice(0, 500);
     if (cleanIds.length === 0) return 0;
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-    const placeholders = cleanIds.map(() => '?').join(', ');
-    const res = db
-      .prepare(
-        `UPDATE quarantine_rows
-         SET resolution_status = 'IGNORED', resolution_note = ?, resolved_by = ?, resolved_at = ?
-         WHERE tenant_id = ? AND COALESCE(UPPER(resolution_status), 'OPEN') = 'OPEN' AND id IN (${placeholders})`,
-      )
-      .run(note || 'Archiviato in blocco come anomalia ignorata', resolvedBy, now, tenantId, ...cleanIds);
-    return Number(res.changes);
+    return tenantDataRepo.bulkIgnoreQuarantineRows(
+      tenantId,
+      cleanIds,
+      resolvedBy,
+      note || 'Archiviato in blocco come anomalia ignorata',
+      new Date(),
+    );
   }
 
-  public getDashboardSummary(tenantId: string) {
-    this.ensureTenantSeeded(tenantId);
-    const sources = this.listSources(tenantId);
-    const runs = this.listRuns(tenantId);
-    const locks = this.listLocks(tenantId);
-    const quarantine = this.listQuarantineRows(tenantId);
-    const rustfsObjects = this.listRustFSObjects(tenantId);
+  public async getDashboardSummary(tenantId: string) {
+    await this.ensureTenantSeeded(tenantId);
+    const [sources, runs, locks, quarantine, rustfsObjects, dsStats] = await Promise.all([
+      this.listSources(tenantId),
+      this.listRuns(tenantId),
+      this.listLocks(tenantId),
+      this.listQuarantineRows(tenantId),
+      this.listRustFSObjects(tenantId),
+      tenantDataRepo.getDashboardDatasetStats(tenantId),
+    ]);
 
     const openQuarantine = quarantine.filter((q) => q.resolution_status === 'OPEN').length;
     const resolvedQuarantine = quarantine.filter((q) => q.resolution_status === 'RESOLVED').length;
@@ -1352,14 +1058,6 @@ export class TenantDataStore {
         finishedAt: r.finished_at,
       }));
 
-    const db = getConsoleDb();
-    const dsRowsRow = db
-      .prepare('SELECT COUNT(*) AS cnt, COUNT(DISTINCT dataset_id) AS populated_ds FROM dataset_records WHERE tenant_id = ?')
-      .get(tenantId) as { cnt: number; populated_ds: number } | undefined;
-    const schemasRow = db
-      .prepare('SELECT COUNT(*) AS cnt FROM dataset_schemas WHERE tenant_id = ?')
-      .get(tenantId) as { cnt: number } | undefined;
-
     return {
       kpis: {
         activeSources: sources.filter((s) => s.enabled).length,
@@ -1367,9 +1065,9 @@ export class TenantDataStore {
         totalRuns: runs.length,
         successRatePct,
         dataQualityPct,
-        datasetsCount: Number(schemasRow?.cnt ?? 0),
-        populatedDatasetsCount: Number(dsRowsRow?.populated_ds ?? 0),
-        totalDatasetRows: Number(dsRowsRow?.cnt ?? 0),
+        datasetsCount: dsStats.datasetsCount,
+        populatedDatasetsCount: dsStats.populatedDatasetsCount,
+        totalDatasetRows: dsStats.totalDatasetRows,
         openQuarantine,
         resolvedQuarantine,
         ignoredQuarantine,
@@ -1382,31 +1080,24 @@ export class TenantDataStore {
     };
   }
 
-  public listRustFSObjects(tenantId: string): DemoRustFSObj[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM rustfs_objects WHERE tenant_id = ? ORDER BY uploaded_at DESC LIMIT 100')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listRustFSObjects(tenantId: string): Promise<DemoRustFSObj[]> {
+    const rows = await tenantDataRepo.listRustfsObjects(tenantId, 100);
     return rows.map((r) => ({
-      uri: String(r.uri),
-      bucket: String(r.bucket),
-      key: String(r.object_key),
-      source_id: String(r.source_id),
-      run_id: String(r.run_id),
-      filename: String(r.filename),
-      sha256: String(r.sha256),
-      sizeBytes: Number(r.size_bytes),
-      uploadedAt: String(r.uploaded_at),
-      preview: String(r.preview),
+      uri: r.uri,
+      bucket: r.bucket,
+      key: r.objectKey,
+      source_id: r.sourceId,
+      run_id: r.runId,
+      filename: r.filename,
+      sha256: r.sha256,
+      sizeBytes: Number(r.sizeBytes),
+      uploadedAt: toIso(r.uploadedAt),
+      preview: r.preview,
     }));
   }
 
-  public listLogs(tenantId: string): Array<Record<string, unknown>> {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT payload_json FROM collector_logs WHERE tenant_id = ? ORDER BY id DESC LIMIT 150')
-      .all(tenantId) as Array<{ payload_json: string }>;
-    return rows.reverse().map((r) => JSON.parse(r.payload_json) as Record<string, unknown>);
+  public async listLogs(tenantId: string): Promise<Array<Record<string, unknown>>> {
+    return tenantDataRepo.listLogs(tenantId, 150);
   }
 
   public setLastExecutions(tenantId: string, executions: DemoExecution[]): void {

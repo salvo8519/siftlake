@@ -3,11 +3,11 @@ import path from 'path';
 import { inferFormatFromFilename } from '../parsers.js';
 import type { ConnectionsConfigState, SourceFormat } from '../tenantStore.js';
 import {
-  AdapterTestResult,
+  type AdapterTestResult,
   encodeBufferForStorage,
-  FetchedSourcePayload,
+  type FetchedSourcePayload,
   MAX_PAYLOAD_BYTES,
-  RemoteFileDescriptor,
+  type RemoteFileDescriptor,
 } from './types.js';
 
 const BLOCKED_TOP_DIRS = new Set(['data', 'server', 'node_modules', 'dist', 'src']);

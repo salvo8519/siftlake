@@ -1,5 +1,5 @@
-import React from 'react';
 import { Search, X } from 'lucide-react';
+import type React from 'react';
 
 export interface FilterBarProps {
   searchValue?: string;

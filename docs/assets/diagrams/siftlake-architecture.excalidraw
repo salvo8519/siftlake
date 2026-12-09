@@ -477,13 +477,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Silver Datasets\nSQLite WAL (dev)\nPG 16 + RLS (prod)\nComposite PK upsert",
+      "text": "Silver Datasets\nPGlite PG 18.7 (dev)\nPG 18 + RLS (prod)\nComposite PK upsert",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_silver",
-      "originalText": "Silver Datasets\nSQLite WAL (dev)\nPG 16 + RLS (prod)\nComposite PK upsert",
+      "originalText": "Silver Datasets\nPGlite PG 18.7 (dev)\nPG 18 + RLS (prod)\nComposite PK upsert",
       "lineHeight": 1.3
     },
     {
@@ -546,13 +546,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Polyglot Workers\ngo-collector + rust-engine\nJSON Contract v1.0",
+      "text": "Polyglot Workers\ngo-collector + rust-engine\nJSON Contract v1.1",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_workers",
-      "originalText": "Polyglot Workers\ngo-collector + rust-engine\nJSON Contract v1.0",
+      "originalText": "Polyglot Workers\ngo-collector + rust-engine\nJSON Contract v1.1",
       "lineHeight": 1.3
     },
     {

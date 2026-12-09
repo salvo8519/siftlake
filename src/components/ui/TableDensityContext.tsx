@@ -1,5 +1,5 @@
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { Rows2, Rows3 } from 'lucide-react';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { useI18n } from '../../i18n/I18nContext';
 
 export type TableDensity = 'comfortable' | 'compact';
@@ -39,8 +39,7 @@ export function TableDensityProvider({ children }: { children: ReactNode }) {
   }, [density]);
 
   const setDensity = (next: TableDensity) => setDensityState(next);
-  const toggleDensity = () =>
-    setDensityState((prev) => (prev === 'comfortable' ? 'compact' : 'comfortable'));
+  const toggleDensity = () => setDensityState((prev) => (prev === 'comfortable' ? 'compact' : 'comfortable'));
 
   return (
     <TableDensityContext.Provider value={{ density, setDensity, toggleDensity }}>

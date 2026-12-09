@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { SchedulerStatusSnapshot, ServerEventMessage, ServerEventType } from '../types/collector';
+import type { SchedulerStatusSnapshot, ServerEventMessage, ServerEventType } from '../types/collector';
 
 interface EventStreamContextValue {
   connected: boolean;

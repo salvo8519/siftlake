@@ -214,9 +214,9 @@ where
         Ok(())
     } else if first_byte == b'{' {
         // Support newline-delimited JSON objects or a single root object containing an array field.
-        let mut stream = serde_json::Deserializer::from_reader(reader).into_iter::<Value>();
+        let stream = serde_json::Deserializer::from_reader(reader).into_iter::<Value>();
         let mut row_index: u64 = 0;
-        while let Some(item) = stream.next() {
+        for item in stream {
             match item {
                 Ok(Value::Object(map)) => {
                     if row_index == 0 {
@@ -315,7 +315,7 @@ struct JsonArrayStreamSeed<'a, F> {
     callback_error: &'a mut Option<String>,
 }
 
-impl<'de, 'a, F> DeserializeSeed<'de> for JsonArrayStreamSeed<'a, F>
+impl<'de, F> DeserializeSeed<'de> for JsonArrayStreamSeed<'_, F>
 where
     F: FnMut(Result<RawRow, ParseRowError>) -> Result<(), String>,
 {
@@ -337,7 +337,7 @@ struct JsonArrayStreamVisitor<'a, F> {
     callback_error: &'a mut Option<String>,
 }
 
-impl<'de, 'a, F> Visitor<'de> for JsonArrayStreamVisitor<'a, F>
+impl<'de, F> Visitor<'de> for JsonArrayStreamVisitor<'_, F>
 where
     F: FnMut(Result<RawRow, ParseRowError>) -> Result<(), String>,
 {

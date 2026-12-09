@@ -1,6 +1,11 @@
-# Go <-> Rust Interface Contract (v1.0)
+# Go <-> Rust Interface Contract (v1.1)
 
 `go-collector` invokes `rust-engine --job-file <path>` (or passes JSON via `stdin`).
+
+Contract versioning:
+- Canonical version: **`1.1`** (both `go-collector` and `rust-engine` emit `contract_version: "1.1"`).
+- Backward compatibility: both workers continue to accept `"1.0"` payloads during rolling upgrades.
+- Shared golden fixtures live in `tests/fixtures/contract_v1_1_job.json` and `tests/fixtures/contract_v1_1_report.json` and are validated by both Go and Rust test suites.
 
 Channel discipline:
 - **`stdout`**: strictly reserved for a single JSON `EngineReport` object emitted once at termination.
@@ -10,11 +15,11 @@ Channel discipline:
 
 ```json
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "run_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "source_id": "re_sftp_listings",
   "payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "raw_object_uri": "s3://collector-raw/raw/re_sftp_listings/2026-11-28/7c9e6679-7425-40de-944b-e07fc1f90ae7_listings_latest.csv",
+  "raw_object_uri": "s3://collector-raw/raw/re_sftp_listings/2026-12-08/7c9e6679-7425-40de-944b-e07fc1f90ae7_listings_latest.csv",
   "input": {
     "file_path": "/tmp/collector/staging/7c9e6679-7425-40de-944b-e07fc1f90ae7.csv",
     "format": "csv",
@@ -60,6 +65,12 @@ Channel discipline:
       "prezzo_eur": "price_eur",
       "data_rilevazione": "quote_date"
     },
+    "drift_policy": "IGNORE_EXTRA",
+    "quality_gate": {
+      "max_quarantine_pct": 25.0,
+      "min_rows": 1,
+      "duplicate_strategy": "last_wins"
+    },
     "rules": [
       { "field": "asset_code", "type": "string", "min_len": 1 },
       { "field": "municipality_code", "type": "string", "min_len": 1 },
@@ -73,13 +84,21 @@ Channel discipline:
 }
 ```
 
+### Optional `v1.1` Schema Controls
+
+- **`drift_policy`**: `"IGNORE_EXTRA"` (default), `"QUARANTINE_EXTRA"`, or `"FAIL_ON_DRIFT"`.
+- **`quality_gate`**:
+  - `max_quarantine_pct`: maximum tolerated quarantine percentage before failing the batch.
+  - `min_rows`: minimum valid rows required to commit the run.
+  - `duplicate_strategy`: deduplication policy within a batch (for example `"last_wins"` or `"first_wins"`).
+
 ## 2. Output Payload (`rust-engine` -> `go-collector` on `stdout`)
 
 ### Case A: Batch Completed with Quarantined Rows (`PARTIAL`, exit code `0`)
 
 ```json
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "run_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "source_id": "re_sftp_listings",
   "status": "PARTIAL",
@@ -97,7 +116,7 @@ Channel discipline:
 
 ```json
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "run_id": "9f2a11c0-6d21-4c28-8e4c-1b21f02a3d41",
   "source_id": "re_sftp_listings",
   "status": "SUCCESS",
@@ -115,7 +134,7 @@ Channel discipline:
 
 ```json
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "run_id": "1a4d92be-5d31-42c1-a431-8b423c1a2e09",
   "source_id": "re_sftp_listings",
   "status": "FAILED",

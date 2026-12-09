@@ -1,4 +1,4 @@
-import { Locale } from '../types/collector';
+import type { Locale } from '../types/collector';
 
 export interface TranslationDictionary {
   brand: string;
@@ -665,7 +665,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       resumeSelected: 'Riattiva',
       deleteSelected: 'Elimina',
       deleteConfirmTitle: 'Eliminare le sorgenti selezionate?',
-      deleteConfirmDesc: 'Tutte le sorgenti selezionate e i relativi payload locali saranno eliminati. Lo storico run resta conservato.',
+      deleteConfirmDesc:
+        'Tutte le sorgenti selezionate e i relativi payload locali saranno eliminati. Lo storico run resta conservato.',
       ignoreSelected: 'Ignora selezionate',
       ignoreConfirmTitle: 'Ignorare le anomalie selezionate?',
       ignoreConfirmDesc: 'Tutti i record aperti selezionati saranno marcati come ignorati e rimossi dalla coda aperta.',
@@ -738,7 +739,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       uploadFileBtn: 'Importa file',
       savePayloadBtn: 'Salva file',
       deleteConfirmTitle: 'Eliminare sorgente?',
-      deleteConfirmDesc: 'La sorgente e i relativi file locali verranno rimossi. Lo storico delle esecuzioni resta conservato.',
+      deleteConfirmDesc:
+        'La sorgente e i relativi file locali verranno rimossi. Lo storico delle esecuzioni resta conservato.',
       lockedBadge: 'BLOCCATA',
       lastExecTitle: 'Esito Ultima Esecuzione',
       colRunId: 'ID Esecuzione',
@@ -1059,7 +1061,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     schemasView: {
       heading: 'Schemi',
-      subtitle: 'Definisci la struttura dei dataset, rileva automaticamente colonne da file di esempio e imposta le regole di qualità.',
+      subtitle:
+        'Definisci la struttura dei dataset, rileva automaticamente colonne da file di esempio e imposta le regole di qualità.',
       newSchemaBtn: 'Nuovo Schema',
       searchPlaceholder: 'Cerca ID dataset, nome o campo...',
       colSchema: 'Dataset / Schema',
@@ -1075,7 +1078,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       drawerEditTitle: 'Modifica Schema Dataset',
       drawerSubtitle: 'Configura campi, regole incrociate, gestione colonne extra e soglie di qualità.',
       inferTitle: 'Auto-Rileva Schema da File di Esempio',
-      inferHint: 'Carica un CSV, Excel, JSON, JSONL, XML, TXT, PDF o ZIP per proporre automaticamente campi, tipi e chiave primaria.',
+      inferHint:
+        'Carica un CSV, Excel, JSON, JSONL, XML, TXT, PDF o ZIP per proporre automaticamente campi, tipi e chiave primaria.',
       inferBtn: 'Auto-Rileva da File',
       inferringBtn: 'Analisi file...',
       fieldId: 'ID Dataset (es. fatture_fornitori)',
@@ -1219,7 +1223,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       resumeSelected: 'Resume',
       deleteSelected: 'Delete',
       deleteConfirmTitle: 'Delete selected sources?',
-      deleteConfirmDesc: 'All selected sources and their local staged payloads will be deleted. Historical runs are retained.',
+      deleteConfirmDesc:
+        'All selected sources and their local staged payloads will be deleted. Historical runs are retained.',
       ignoreSelected: 'Ignore selected',
       ignoreConfirmTitle: 'Ignore selected anomalies?',
       ignoreConfirmDesc: 'All selected open records will be marked IGNORED and removed from the active queue.',
@@ -1613,7 +1618,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     schemasView: {
       heading: 'Schemas & Data Contracts',
-      subtitle: 'Define universal dataset schemas, auto-discover columns from sample files, and enforce Quality Gates and Drift Policies.',
+      subtitle:
+        'Define universal dataset schemas, auto-discover columns from sample files, and enforce Quality Gates and Drift Policies.',
       newSchemaBtn: 'New Schema',
       searchPlaceholder: 'Search dataset ID, name, or field...',
       colSchema: 'Dataset / Schema',
@@ -1629,7 +1635,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       drawerEditTitle: 'Edit Dataset Contract',
       drawerSubtitle: 'Configure typed fields, cross-field rules, extra-column drift policy, and batch quality gates.',
       inferTitle: 'Auto-Discover Schema from Sample File',
-      inferHint: 'Upload a CSV, Excel, JSON, JSONL, XML, TXT, PDF, or ZIP sample to automatically infer fields, types, and primary key.',
+      inferHint:
+        'Upload a CSV, Excel, JSON, JSONL, XML, TXT, PDF, or ZIP sample to automatically infer fields, types, and primary key.',
       inferBtn: 'Auto-Discover File',
       inferringBtn: 'Analyzing file...',
       fieldId: 'Dataset ID (snake_case, e.g. supplier_invoices)',

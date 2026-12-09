@@ -1,6 +1,6 @@
-import { ReactNode, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { type ReactNode, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface RightDrawerProps {
   open: boolean;
@@ -80,4 +80,3 @@ export function RightDrawer({
     document.body,
   );
 }
-

@@ -1,21 +1,10 @@
-import { ChangeEvent, useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Database,
-  Play,
-  Plug,
-  Upload,
-  Wand2,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Database, Play, Plug, Upload, Wand2, X } from 'lucide-react';
+import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import {
+import type {
   ActiveSection,
   ColumnMappingRule,
-  ConnectionServiceKey,
   ConnectorType,
   InferredSchemaResult,
   MappingPreviewResult,
@@ -23,6 +12,7 @@ import {
   TransformOp,
 } from '../types/collector';
 import { formatRecordPreviewSummary, formatRunStatus, formatTransformLabel } from '../utils/formatters';
+import { inferSourceFormatFromFilename, WIZARD_CONNECTOR_OPTIONS } from './shared/connectorMetadata';
 import { Button, FormInput, FormSelect, useToast } from './ui';
 
 interface OnboardingWizardModalProps {
@@ -32,39 +22,7 @@ interface OnboardingWizardModalProps {
   onCompleted?: () => void;
 }
 
-const CONNECTOR_OPTIONS: Array<{
-  type: ConnectorType;
-  serviceKey: ConnectionServiceKey;
-  labelIt: string;
-  labelEn: string;
-  defaultEndpoint: string;
-}> = [
-  { type: 'local_dir', serviceKey: 'local_dir', labelIt: 'Directory Locale / File Upload', labelEn: 'Local Directory / File Upload', defaultEndpoint: './data/incoming' },
-  { type: 'sftp', serviceKey: 'sftp', labelIt: 'Server SFTP Esterno', labelEn: 'External SFTP Server', defaultEndpoint: '/upload/feed.csv' },
-  { type: 'http_get', serviceKey: 'http_get', labelIt: 'Endpoint HTTP / REST GET', labelEn: 'HTTP / REST GET Endpoint', defaultEndpoint: 'https://api.example.org/data.json' },
-  { type: 's3_bucket', serviceKey: 's3_bucket', labelIt: 'Bucket S3', labelEn: 'S3 Bucket', defaultEndpoint: 's3://data-bucket/incoming/' },
-  { type: 'sql_query', serviceKey: 'sql_query', labelIt: 'Database SQL (PostgreSQL/MySQL)', labelEn: 'SQL Database (PostgreSQL/MySQL)', defaultEndpoint: 'SELECT * FROM public.export_view' },
-  { type: 'ftp', serviceKey: 'ftp', labelIt: 'Server FTP / FTPS', labelEn: 'FTP / FTPS Server', defaultEndpoint: '/incoming/export.csv' },
-];
-
-function inferFormatFromName(filename: string): SourceFormat {
-  const ext = filename.split('.').pop()?.toLowerCase() ?? 'csv';
-  if (ext === 'xlsx' || ext === 'xls') return 'xlsx';
-  if (ext === 'json') return 'json';
-  if (ext === 'jsonl' || ext === 'ndjson') return 'jsonl';
-  if (ext === 'xml') return 'xml';
-  if (ext === 'txt' || ext === 'tsv') return 'txt';
-  if (ext === 'zip') return 'zip';
-  if (ext === 'pdf') return 'pdf';
-  return 'csv';
-}
-
-export function OnboardingWizardModal({
-  open,
-  onClose,
-  onNavigate,
-  onCompleted,
-}: OnboardingWizardModalProps) {
+export function OnboardingWizardModal({ open, onClose, onNavigate, onCompleted }: OnboardingWizardModalProps) {
   const { authFetch } = useAuth();
   const { locale } = useI18n();
   const { pushToast } = useToast();
@@ -111,7 +69,7 @@ export function OnboardingWizardModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const selectedConnMeta = useMemo(
-    () => CONNECTOR_OPTIONS.find((c) => c.type === connector) ?? CONNECTOR_OPTIONS[0],
+    () => WIZARD_CONNECTOR_OPTIONS.find((c) => c.type === connector) ?? WIZARD_CONNECTOR_OPTIONS[0],
     [connector],
   );
 
@@ -137,11 +95,7 @@ export function OnboardingWizardModal({
         body: JSON.stringify({ service: selectedConnMeta.serviceKey }),
       });
       const body = await res.json().catch(() => ({}));
-      const first = Array.isArray(body.results)
-        ? body.results[0]
-        : typeof body.ok === 'boolean'
-          ? body
-          : null;
+      const first = Array.isArray(body.results) ? body.results[0] : typeof body.ok === 'boolean' ? body : null;
       if (first) {
         setConnectorTestResult({
           ok: Boolean(first.ok),
@@ -166,7 +120,7 @@ export function OnboardingWizardModal({
     setErrorMsg(null);
     setInferring(true);
     try {
-      const fmt = inferFormatFromName(file.name);
+      const fmt = inferSourceFormatFromFilename(file.name);
       const isBinary = ['xlsx', 'zip', 'pdf'].includes(fmt);
       let content = '';
       if (isBinary) {
@@ -302,8 +256,14 @@ export function OnboardingWizardModal({
     setCreatingResources(true);
     setErrorMsg(null);
     try {
-      const cleanSchemaId = schemaId.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
-      const cleanSourceId = sourceId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+      const cleanSchemaId = schemaId
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_');
+      const cleanSourceId = sourceId
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_');
 
       if (!resourcesCreated) {
         const schemaRes = await authFetch('/api/schemas', {
@@ -447,7 +407,13 @@ export function OnboardingWizardModal({
               >
                 {s.num}
               </span>
-              <span className={step === s.num ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}>
+              <span
+                className={
+                  step === s.num
+                    ? 'font-semibold text-slate-900 dark:text-slate-100'
+                    : 'text-slate-500 dark:text-slate-400'
+                }
+              >
                 {s.label}
               </span>
               {s.num < 5 && <span className="mx-1 text-slate-300 dark:text-slate-600">/</span>}
@@ -470,7 +436,7 @@ export function OnboardingWizardModal({
                   {isIt ? 'Seleziona il protocollo sorgente' : 'Select source protocol'}
                 </label>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {CONNECTOR_OPTIONS.map((opt) => (
+                  {WIZARD_CONNECTOR_OPTIONS.map((opt) => (
                     <button
                       key={opt.type}
                       type="button"
@@ -486,9 +452,11 @@ export function OnboardingWizardModal({
                       }`}
                     >
                       <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        {isIt ? opt.labelIt : opt.labelEn}
+                        {isIt ? opt.wizardLabelIt : opt.wizardLabelEn}
                       </p>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">{opt.type.toUpperCase()}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                        {opt.type.toUpperCase()}
+                      </p>
                     </button>
                   ))}
                 </div>
@@ -519,8 +487,8 @@ export function OnboardingWizardModal({
                           : 'text-amber-700 dark:text-amber-400'
                       }`}
                     >
-                      {connectorTestResult.ok ? 'OK' : isIt ? 'NON RAGGIUNGIBILE' : 'OFFLINE'} ({connectorTestResult.latencyMs}ms) ·{' '}
-                      {connectorTestResult.summary}
+                      {connectorTestResult.ok ? 'OK' : isIt ? 'NON RAGGIUNGIBILE' : 'OFFLINE'} (
+                      {connectorTestResult.latencyMs}ms) · {connectorTestResult.summary}
                     </p>
                   ) : (
                     <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -616,11 +584,7 @@ export function OnboardingWizardModal({
                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     {isIt ? 'Nome Dataset' : 'Dataset Name'}
                   </span>
-                  <FormInput
-                    type="text"
-                    value={schemaName}
-                    onChange={(e) => setSchemaName(e.target.value)}
-                  />
+                  <FormInput type="text" value={schemaName} onChange={(e) => setSchemaName(e.target.value)} />
                 </label>
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300">ID Sorgente</span>
@@ -635,11 +599,7 @@ export function OnboardingWizardModal({
                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     {isIt ? 'Nome Sorgente' : 'Source Name'}
                   </span>
-                  <FormInput
-                    type="text"
-                    value={sourceName}
-                    onChange={(e) => setSourceName(e.target.value)}
-                  />
+                  <FormInput type="text" value={sourceName} onChange={(e) => setSourceName(e.target.value)} />
                 </label>
               </div>
 
@@ -655,7 +615,9 @@ export function OnboardingWizardModal({
                   <tbody className="divide-y divide-[#e9eef5] dark:divide-[#1e2836]">
                     {inferred.fields.map((f) => (
                       <tr key={f.name} className="hover:bg-[#f5f7fa] dark:hover:bg-[#1c2532]">
-                        <td className="px-3 py-1.5 font-mono text-[11px] font-medium text-slate-900 dark:text-slate-100">{f.name}</td>
+                        <td className="px-3 py-1.5 font-mono text-[11px] font-medium text-slate-900 dark:text-slate-100">
+                          {f.name}
+                        </td>
                         <td className="px-3 py-1.5 font-mono text-[11px] text-blue-700 dark:text-blue-400">{f.type}</td>
                         <td className="px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-300">
                           {f.required ? (isIt ? 'Sì' : 'Yes') : 'No'}
@@ -683,7 +645,13 @@ export function OnboardingWizardModal({
                   loading={loadingPreview}
                   onClick={() => void runLiveMappingPreview(sourceId, mappings)}
                 >
-                  {loadingPreview ? (isIt ? 'Calcolo...' : 'Refreshing...') : isIt ? 'Aggiorna Anteprima Live' : 'Refresh Live Preview'}
+                  {loadingPreview
+                    ? isIt
+                      ? 'Calcolo...'
+                      : 'Refreshing...'
+                    : isIt
+                      ? 'Aggiorna Anteprima Live'
+                      : 'Refresh Live Preview'}
                 </Button>
               </div>
 
@@ -726,13 +694,13 @@ export function OnboardingWizardModal({
                             }
                             className="py-1 px-2 text-[11px]"
                           >
-                            {(['none', 'trim', 'uppercase', 'lowercase', 'eu_date', 'eu_decimal', 'default'] as const).map(
-                              (op) => (
-                                <option key={op} value={op}>
-                                  {formatTransformLabel(op, locale)}
-                                </option>
-                              ),
-                            )}
+                            {(
+                              ['none', 'trim', 'uppercase', 'lowercase', 'eu_date', 'eu_decimal', 'default'] as const
+                            ).map((op) => (
+                              <option key={op} value={op}>
+                                {formatTransformLabel(op, locale)}
+                              </option>
+                            ))}
                           </FormSelect>
                         </td>
                       </tr>
@@ -745,14 +713,19 @@ export function OnboardingWizardModal({
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
                     <span>
-                      {isIt ? 'Righe campione' : 'Sample rows'}: <strong className="font-mono text-slate-900 dark:text-slate-100">{preview.totalSampleRows}</strong>
+                      {isIt ? 'Righe campione' : 'Sample rows'}:{' '}
+                      <strong className="font-mono text-slate-900 dark:text-slate-100">
+                        {preview.totalSampleRows}
+                      </strong>
                     </span>
                     <span className="text-slate-400 dark:text-slate-600">·</span>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                       {isIt ? 'Valide' : 'Valid'} {preview.validCount}
                     </span>
                     <span className="text-slate-400 dark:text-slate-600">·</span>
-                    <span className={preview.quarantinedCount > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}>
+                    <span
+                      className={preview.quarantinedCount > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}
+                    >
                       {isIt ? 'In quarantena' : 'Quarantined'} {preview.quarantinedCount}
                     </span>
                   </div>
@@ -768,13 +741,18 @@ export function OnboardingWizardModal({
                       <tbody className="divide-y divide-[#e9eef5] dark:divide-[#1e2836]">
                         {preview.rows.slice(0, 6).map((row) => (
                           <tr key={row.rowIndex} className="hover:bg-[#f5f7fa] dark:hover:bg-[#1c2532]">
-                            <td className="px-2.5 py-1.5 font-mono text-slate-400 dark:text-slate-500">{row.rowIndex}</td>
+                            <td className="px-2.5 py-1.5 font-mono text-slate-400 dark:text-slate-500">
+                              {row.rowIndex}
+                            </td>
                             <td className="px-2.5 py-1.5 text-slate-700 dark:text-slate-300">
                               <div className="truncate max-w-md text-[10px] text-slate-400 dark:text-slate-500">
                                 {formatRecordPreviewSummary(row.raw as Record<string, unknown>)}
                               </div>
                               <div className="truncate max-w-md font-medium text-slate-900 dark:text-slate-100">
-                                → {formatRecordPreviewSummary((row.status === 'valid' ? row.validated : row.mapped) as Record<string, unknown>)}
+                                →{' '}
+                                {formatRecordPreviewSummary(
+                                  (row.status === 'valid' ? row.validated : row.mapped) as Record<string, unknown>,
+                                )}
                               </div>
                             </td>
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
@@ -785,7 +763,11 @@ export function OnboardingWizardModal({
                                     : 'font-semibold text-amber-700 dark:text-amber-400'
                                 }
                               >
-                                {row.status === 'valid' ? (isIt ? 'Valida' : 'Valid') : row.errorCode ?? (isIt ? 'Quarantena' : 'Quarantine')}
+                                {row.status === 'valid'
+                                  ? isIt
+                                    ? 'Valida'
+                                    : 'Valid'
+                                  : (row.errorCode ?? (isIt ? 'Quarantena' : 'Quarantine'))}
                               </span>
                             </td>
                           </tr>
@@ -805,9 +787,11 @@ export function OnboardingWizardModal({
                 {isIt ? 'Pipeline configurata ed eseguita!' : 'Pipeline configured and executed!'}
               </h3>
               <p className="text-xs text-slate-700 dark:text-slate-300 tabular-nums">
-                <span className="font-mono">{sourceId} → {schemaId}</span> · {formatRunStatus(execSummary.status, locale)} ·{' '}
-                {execSummary.valid} {isIt ? 'valide' : 'valid'} · {execSummary.quarantined}{' '}
-                {isIt ? 'in quarantena' : 'quarantined'}
+                <span className="font-mono">
+                  {sourceId} → {schemaId}
+                </span>{' '}
+                · {formatRunStatus(execSummary.status, locale)} · {execSummary.valid} {isIt ? 'valide' : 'valid'} ·{' '}
+                {execSummary.quarantined} {isIt ? 'in quarantena' : 'quarantined'}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <Button

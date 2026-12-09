@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 export type StatTone = 'default' | 'success' | 'warning' | 'danger' | 'accent';
 
@@ -58,9 +58,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         {value}
       </div>
       {subValue && (
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
-          {subValue}
-        </div>
+        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">{subValue}</div>
       )}
     </Tag>
   );

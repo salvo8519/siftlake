@@ -1,12 +1,8 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Ban, Search, Wrench } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import {
-  DemoQuarantineRow,
-  PaginatedQuarantineResponse,
-  QuarantineResolutionStatus,
-} from '../types/collector';
+import type { DemoQuarantineRow, PaginatedQuarantineResponse, QuarantineResolutionStatus } from '../types/collector';
 import { formatQuarantineStatus } from '../utils/formatters';
 import {
   Button,
@@ -124,8 +120,7 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
   }, [loadQuarantine, refreshSignal]);
 
   const openPageRows = items.filter((r) => r.resolution_status === 'OPEN');
-  const allOpenPageSelected =
-    openPageRows.length > 0 && openPageRows.every((r) => selectedIds.has(r.id));
+  const allOpenPageSelected = openPageRows.length > 0 && openPageRows.every((r) => selectedIds.has(r.id));
 
   const toggleSelectPage = () => {
     setSelectedIds((prev) => {
@@ -539,7 +534,9 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
       <RightDrawer
         open={Boolean(inspectingRow)}
         onClose={() => setInspectingRow(null)}
-        title={inspectingRow ? `${locale === 'it' ? 'Dettaglio Quarantena' : 'Quarantine Record'} #${inspectingRow.id}` : ''}
+        title={
+          inspectingRow ? `${locale === 'it' ? 'Dettaglio Quarantena' : 'Quarantine Record'} #${inspectingRow.id}` : ''
+        }
         subtitle={
           inspectingRow
             ? `${inspectingRow.source_id} · ${locale === 'it' ? 'riga' : 'row'} ${inspectingRow.row_index} · ${inspectingRow.error_code}`
@@ -589,9 +586,24 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
                     />
                   }
                 />
-                <DetailField label={t.quarantine.colSource} value={inspectingRow.source_id} mono copyValue={inspectingRow.source_id} />
-                <DetailField label={locale === 'it' ? 'Numero riga' : 'Row Index'} value={String(inspectingRow.row_index)} mono />
-                <DetailField label={locale === 'it' ? 'ID Esecuzione' : 'Run ID'} value={inspectingRow.run_id} mono copyValue={inspectingRow.run_id} fullWidth />
+                <DetailField
+                  label={t.quarantine.colSource}
+                  value={inspectingRow.source_id}
+                  mono
+                  copyValue={inspectingRow.source_id}
+                />
+                <DetailField
+                  label={locale === 'it' ? 'Numero riga' : 'Row Index'}
+                  value={String(inspectingRow.row_index)}
+                  mono
+                />
+                <DetailField
+                  label={locale === 'it' ? 'ID Esecuzione' : 'Run ID'}
+                  value={inspectingRow.run_id}
+                  mono
+                  copyValue={inspectingRow.run_id}
+                  fullWidth
+                />
                 <DetailField
                   label={locale === 'it' ? 'Codice errore' : 'Error Code'}
                   value={inspectingRow.error_code}
@@ -614,13 +626,25 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
             {(inspectingRow.resolved_by || inspectingRow.resolution_note) && (
               <DetailSection title={locale === 'it' ? 'Risoluzione' : 'Resolution'}>
                 <DetailGrid>
-                  <DetailField label={locale === 'it' ? 'Gestito da' : 'Resolved By'} value={inspectingRow.resolved_by} mono />
                   <DetailField
-                    label={locale === 'it' ? 'Data risoluzione' : 'Resolved At'}
-                    value={inspectingRow.resolved_at ? new Date(inspectingRow.resolved_at).toLocaleString(dateFmt) : undefined}
+                    label={locale === 'it' ? 'Gestito da' : 'Resolved By'}
+                    value={inspectingRow.resolved_by}
                     mono
                   />
-                  <DetailField label={locale === 'it' ? 'Nota' : 'Note'} value={inspectingRow.resolution_note} fullWidth />
+                  <DetailField
+                    label={locale === 'it' ? 'Data risoluzione' : 'Resolved At'}
+                    value={
+                      inspectingRow.resolved_at
+                        ? new Date(inspectingRow.resolved_at).toLocaleString(dateFmt)
+                        : undefined
+                    }
+                    mono
+                  />
+                  <DetailField
+                    label={locale === 'it' ? 'Nota' : 'Note'}
+                    value={inspectingRow.resolution_note}
+                    fullWidth
+                  />
                 </DetailGrid>
               </DetailSection>
             )}
@@ -634,7 +658,13 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
                     <DetailField
                       key={k}
                       label={k}
-                      value={v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                      value={
+                        v === null || v === undefined || v === ''
+                          ? '—'
+                          : typeof v === 'object'
+                            ? JSON.stringify(v)
+                            : String(v)
+                      }
                       mono
                     />
                   ))}
@@ -659,13 +689,7 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
             <Button variant="secondary" size="md" onClick={() => setEditingRow(null)}>
               {t.common.cancel}
             </Button>
-            <Button
-              type="submit"
-              form="quarantine-reprocess-form"
-              variant="primary"
-              size="md"
-              loading={reprocessing}
-            >
+            <Button type="submit" form="quarantine-reprocess-form" variant="primary" size="md" loading={reprocessing}>
               {reprocessing ? t.quarantine.reprocessingBtn : t.quarantine.reprocessBtn}
             </Button>
           </div>
@@ -751,9 +775,7 @@ export function QuarantineView({ refreshSignal }: { refreshSignal: number }) {
             )}
 
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t.quarantine.noteLabel}
-              </span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.quarantine.noteLabel}</span>
               <FormInput
                 type="text"
                 value={note}

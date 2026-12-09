@@ -13,18 +13,22 @@ FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
-ENV CONSOLE_SQLITE_PATH=/app/data/collector_console.db
+ENV MIGRATE_ON_START=true
+ENV PGLITE_DATA_DIR=/app/data/pglite
 
-RUN addgroup -S collector && adduser -S collector -G collector \
+RUN apk add --no-cache postgresql18-client \
+    && addgroup -S collector && adduser -S collector -G collector \
     && mkdir -p /app/data /app/backups \
     && chown -R collector:collector /app
 
 COPY --from=builder --chown=collector:collector /app/package.json ./
 COPY --from=builder --chown=collector:collector /app/version.json ./
+COPY --from=builder --chown=collector:collector /app/drizzle.config.ts ./
 COPY --from=builder --chown=collector:collector /app/node_modules ./node_modules
 COPY --from=builder --chown=collector:collector /app/dist ./dist
 COPY --from=builder --chown=collector:collector /app/server.ts ./server.ts
 COPY --from=builder --chown=collector:collector /app/server ./server
+COPY --from=builder --chown=collector:collector /app/shared ./shared
 COPY --from=builder --chown=collector:collector /app/config ./config
 COPY --from=builder --chown=collector:collector /app/migrations ./migrations
 COPY --from=builder --chown=collector:collector /app/tests/fixtures ./tests/fixtures

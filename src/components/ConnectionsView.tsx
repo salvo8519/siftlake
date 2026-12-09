@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react';
 import { Plug, RotateCcw, Save } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import {
+import type {
+  ConnectionServiceKey,
   ConnectionsConfig,
   ConnectionsResponse,
-  ConnectionServiceKey,
   ConnectionTestResult,
 } from '../types/collector';
+import {
+  CONNECTOR_TABS,
+  type ConnectorTabId as ConnectorTab,
+  TESTABLE_CONNECTION_SERVICES,
+} from './shared/connectorMetadata';
 import {
   Button,
   ConfirmModal,
@@ -21,43 +26,6 @@ import {
   useToast,
 } from './ui';
 import { WebhooksObservabilityPanel } from './WebhooksObservabilityPanel';
-
-type ConnectorTab =
-  | 'sftp'
-  | 'http_get'
-  | 'local_dir'
-  | 'sql_query'
-  | 's3_bucket'
-  | 'ftp'
-  | 'webhook_push'
-  | 'postgres'
-  | 'rustfs'
-  | 'observability'
-  | 'webhooks';
-
-interface ConnectorTabMeta {
-  id: ConnectorTab;
-  group: 'source' | 'infra';
-  labelIt: string;
-  labelEn: string;
-  testKey?: ConnectionServiceKey;
-}
-
-const CONNECTOR_TABS: ConnectorTabMeta[] = [
-  // Group 1: Inbound Source Connectors (Swiss-army knife)
-  { id: 'sftp', group: 'source', labelIt: 'SFTP', labelEn: 'SFTP', testKey: 'sftp' },
-  { id: 'http_get', group: 'source', labelIt: 'HTTP / REST', labelEn: 'HTTP / REST', testKey: 'http_get' },
-  { id: 'local_dir', group: 'source', labelIt: 'Cartella Locale', labelEn: 'Local Directory', testKey: 'local_dir' },
-  { id: 'sql_query', group: 'source', labelIt: 'SQL Esterno', labelEn: 'External SQL', testKey: 'sql_query' },
-  { id: 's3_bucket', group: 'source', labelIt: 'S3 Sorgente', labelEn: 'S3 Source', testKey: 's3_bucket' },
-  { id: 'ftp', group: 'source', labelIt: 'FTP / FTPS', labelEn: 'FTP / FTPS', testKey: 'ftp' },
-  { id: 'webhook_push', group: 'source', labelIt: 'Webhook Push', labelEn: 'Webhook Push', testKey: 'webhook_push' },
-  // Group 2: Platform Infrastructure & Targets
-  { id: 'postgres', group: 'infra', labelIt: 'PostgreSQL', labelEn: 'PostgreSQL', testKey: 'postgres' },
-  { id: 'rustfs', group: 'infra', labelIt: 'Archivio S3', labelEn: 'S3 Archive', testKey: 'rustfs' },
-  { id: 'observability', group: 'infra', labelIt: 'Osservabilità', labelEn: 'Observability', testKey: 'loki' },
-  { id: 'webhooks', group: 'infra', labelIt: 'Alert & Webhook', labelEn: 'Alerts & Webhooks' },
-];
 
 export function ConnectionsView() {
   const { authFetch, hasPermission } = useAuth();
@@ -128,10 +96,7 @@ export function ConnectionsView() {
       }
       return true;
     } catch (err) {
-      pushToast(
-        'error',
-        err instanceof Error ? err.message : locale === 'it' ? 'Errore salvataggio.' : 'Save failed.',
-      );
+      pushToast('error', err instanceof Error ? err.message : locale === 'it' ? 'Errore salvataggio.' : 'Save failed.');
       return false;
     } finally {
       setSaving(false);
@@ -150,15 +115,10 @@ export function ConnectionsView() {
       setResetModalOpen(false);
       pushToast(
         'success',
-        locale === 'it'
-          ? 'Parametri ripristinati ai valori predefiniti.'
-          : 'Connection settings restored to defaults.',
+        locale === 'it' ? 'Parametri ripristinati ai valori predefiniti.' : 'Connection settings restored to defaults.',
       );
     } catch (err) {
-      pushToast(
-        'error',
-        err instanceof Error ? err.message : locale === 'it' ? 'Errore ripristino.' : 'Reset failed.',
-      );
+      pushToast('error', err instanceof Error ? err.message : locale === 'it' ? 'Errore ripristino.' : 'Reset failed.');
     } finally {
       setSaving(false);
     }
@@ -195,18 +155,7 @@ export function ConnectionsView() {
         return;
       }
     }
-    const keys: ConnectionServiceKey[] = [
-      'sftp',
-      'http_get',
-      'local_dir',
-      'sql_query',
-      's3_bucket',
-      'ftp',
-      'webhook_push',
-      'postgres',
-      'rustfs',
-      'loki',
-    ];
+    const keys = TESTABLE_CONNECTION_SERVICES;
     const nextResults: Partial<Record<ConnectionServiceKey, ConnectionTestResult>> = {};
     for (const key of keys) {
       try {
@@ -443,9 +392,7 @@ export function ConnectionsView() {
                     type="text"
                     placeholder="/etc/collector/keys/id_ed25519"
                     value={config.sftp.privateKeyPath}
-                    onChange={(e) =>
-                      setConfig({ ...config, sftp: { ...config.sftp, privateKeyPath: e.target.value } })
-                    }
+                    onChange={(e) => setConfig({ ...config, sftp: { ...config.sftp, privateKeyPath: e.target.value } })}
                     className="py-2 font-mono"
                   />
                 </div>
@@ -587,7 +534,9 @@ export function ConnectionsView() {
                     className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-[#0f141a] text-blue-700 dark:text-blue-500"
                   />
                   <span>
-                    {locale === 'it' ? 'Header condizionali (ETag / If-Modified-Since)' : 'Conditional Headers (ETag / If-Modified-Since)'}
+                    {locale === 'it'
+                      ? 'Header condizionali (ETag / If-Modified-Since)'
+                      : 'Conditional Headers (ETag / If-Modified-Since)'}
                   </span>
                 </label>
               </div>
@@ -657,9 +606,7 @@ export function ConnectionsView() {
                       sqlQuery: {
                         ...config.sqlQuery,
                         dialect:
-                          e.target.value === 'mysql' ||
-                          e.target.value === 'mssql' ||
-                          e.target.value === 'oracle'
+                          e.target.value === 'mysql' || e.target.value === 'mssql' || e.target.value === 'oracle'
                             ? e.target.value
                             : 'postgresql',
                       },
@@ -704,9 +651,7 @@ export function ConnectionsView() {
                 <FormInput
                   type="text"
                   value={config.sqlQuery.database}
-                  onChange={(e) =>
-                    setConfig({ ...config, sqlQuery: { ...config.sqlQuery, database: e.target.value } })
-                  }
+                  onChange={(e) => setConfig({ ...config, sqlQuery: { ...config.sqlQuery, database: e.target.value } })}
                   className="py-2 font-mono"
                 />
               </div>
@@ -717,9 +662,7 @@ export function ConnectionsView() {
                 <FormInput
                   type="text"
                   value={config.sqlQuery.username}
-                  onChange={(e) =>
-                    setConfig({ ...config, sqlQuery: { ...config.sqlQuery, username: e.target.value } })
-                  }
+                  onChange={(e) => setConfig({ ...config, sqlQuery: { ...config.sqlQuery, username: e.target.value } })}
                   className="py-2 font-mono"
                 />
               </div>
@@ -728,9 +671,7 @@ export function ConnectionsView() {
                 <FormInput
                   type="password"
                   value={config.sqlQuery.password}
-                  onChange={(e) =>
-                    setConfig({ ...config, sqlQuery: { ...config.sqlQuery, password: e.target.value } })
-                  }
+                  onChange={(e) => setConfig({ ...config, sqlQuery: { ...config.sqlQuery, password: e.target.value } })}
                   className="py-2 font-mono"
                 />
               </div>
@@ -912,9 +853,7 @@ export function ConnectionsView() {
                   {locale === 'it' ? 'Endpoint di Ricezione Push: ' : 'Passive Ingestion Endpoint: '}
                 </span>
                 <code className="font-mono text-blue-700 dark:text-blue-400">POST /api/v1/ingest/:sourceId</code>
-                <span className="ml-2 text-slate-500 dark:text-slate-400">
-                  (CSV, XLSX, ZIP, PDF, JSON, XML, TXT)
-                </span>
+                <span className="ml-2 text-slate-500 dark:text-slate-400">(CSV, XLSX, ZIP, PDF, JSON, XML, TXT)</span>
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-1">
@@ -1009,9 +948,7 @@ export function ConnectionsView() {
                 <FormInput
                   type="text"
                   value={config.postgres.database}
-                  onChange={(e) =>
-                    setConfig({ ...config, postgres: { ...config.postgres, database: e.target.value } })
-                  }
+                  onChange={(e) => setConfig({ ...config, postgres: { ...config.postgres, database: e.target.value } })}
                   className="py-2 font-mono"
                 />
               </div>
@@ -1022,9 +959,7 @@ export function ConnectionsView() {
                 <FormInput
                   type="text"
                   value={config.postgres.username}
-                  onChange={(e) =>
-                    setConfig({ ...config, postgres: { ...config.postgres, username: e.target.value } })
-                  }
+                  onChange={(e) => setConfig({ ...config, postgres: { ...config.postgres, username: e.target.value } })}
                   className="py-2 font-mono"
                 />
               </div>
@@ -1033,9 +968,7 @@ export function ConnectionsView() {
                 <FormInput
                   type="password"
                   value={config.postgres.password}
-                  onChange={(e) =>
-                    setConfig({ ...config, postgres: { ...config.postgres, password: e.target.value } })
-                  }
+                  onChange={(e) => setConfig({ ...config, postgres: { ...config.postgres, password: e.target.value } })}
                   className="py-2 font-mono"
                 />
               </div>

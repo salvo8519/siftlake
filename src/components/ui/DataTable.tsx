@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { TablePagination } from './TablePagination';
 
 export interface DataTableColumn<T> {
@@ -66,7 +66,7 @@ export function DataTable<T>({
                 <th
                   key={col.key}
                   className={`px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-600 dark:text-slate-300 whitespace-nowrap ${alignClass(
-                    col.align
+                    col.align,
                   )} ${col.headerClassName ?? ''}`}
                 >
                   {col.header}
@@ -88,9 +88,7 @@ export function DataTable<T>({
             ) : data.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="px-6 py-12 text-center">
-                  <div className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                    {emptyTitle}
-                  </div>
+                  <div className="text-sm font-medium text-slate-700 dark:text-slate-200">{emptyTitle}</div>
                   {emptyDescription && (
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                       {emptyDescription}
@@ -112,7 +110,7 @@ export function DataTable<T>({
                     <td
                       key={col.key}
                       className={`px-4 py-3 text-xs text-slate-700 dark:text-slate-200 align-middle ${alignClass(
-                        col.align
+                        col.align,
                       )} ${col.cellClassName ?? ''}`}
                     >
                       {col.render(row, idx)}

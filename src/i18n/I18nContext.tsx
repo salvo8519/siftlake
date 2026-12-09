@@ -1,7 +1,9 @@
-import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import { Locale } from '../types/collector';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import type { Locale } from '../types/collector';
+
 export type { Locale };
-import { TranslationDictionary, TRANSLATIONS } from './translations';
+
+import { TRANSLATIONS, type TranslationDictionary } from './translations';
 
 const LOCALE_STORAGE_KEY = 'udc_locale';
 

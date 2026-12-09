@@ -1,5 +1,5 @@
-import { ComponentType, useEffect, useState } from 'react';
 import { ChevronDown, Pin, PinOff, X } from 'lucide-react';
+import { type ComponentType, useEffect, useState } from 'react';
 import { useI18n } from '../../i18n/I18nContext';
 
 const SIDEBAR_PIN_STORAGE_KEY = 'udc_sidebar_pinned';
@@ -70,9 +70,7 @@ export function PinnableSidebar<T extends string>({
 
   const visibleSections = sections.filter((s) => s.items.length > 0);
   const activeSectionId =
-    visibleSections.find((s) => s.items.some((item) => item.id === activeId))?.id ??
-    visibleSections[0]?.id ??
-    '';
+    visibleSections.find((s) => s.items.some((item) => item.id === activeId))?.id ?? visibleSections[0]?.id ?? '';
 
   const [pinned, setPinned] = useState<boolean>(readInitialPinned);
   const [hoverExpanded, setHoverExpanded] = useState<boolean>(false);
@@ -126,13 +124,7 @@ export function PinnableSidebar<T extends string>({
 
   const brandLabel = brand || 'SiftLake';
 
-  const pinActionLabel = pinned
-    ? isIt
-      ? 'Sgancia sidebar'
-      : 'Unpin sidebar'
-    : isIt
-      ? 'Fissa sidebar'
-      : 'Pin sidebar';
+  const pinActionLabel = pinned ? (isIt ? 'Sgancia sidebar' : 'Unpin sidebar') : isIt ? 'Fissa sidebar' : 'Pin sidebar';
 
   const pinActionTitle = pinned
     ? isIt
@@ -152,6 +144,7 @@ export function PinnableSidebar<T extends string>({
           <button
             key={item.id}
             type="button"
+            data-testid={`nav-item-${item.id}`}
             onClick={() => {
               onSelect(item.id);
               if (!pinned) setHoverExpanded(false);
@@ -207,18 +200,14 @@ export function PinnableSidebar<T extends string>({
       {/* Collapsible ERP Navigation Sections */}
       <nav className="flex-1 overflow-y-auto p-3 space-y-3" aria-label="Main navigation">
         {visibleSections.map((section, index) => {
-          const isExpanded = isMobileDrawer
-            ? mobileExpandedSection === section.id
-            : !desktopCollapsed[section.id];
+          const isExpanded = isMobileDrawer ? mobileExpandedSection === section.id : !desktopCollapsed[section.id];
           const hasActiveChild = section.items.some((item) => item.id === activeId);
 
           return (
-            <div
-              key={section.id}
-              className={index > 0 ? 'border-t border-[#eef2f6] pt-3 dark:border-[#1e2836]' : ''}
-            >
+            <div key={section.id} className={index > 0 ? 'border-t border-[#eef2f6] pt-3 dark:border-[#1e2836]' : ''}>
               <button
                 type="button"
+                data-testid={`sidebar-section-${section.id}`}
                 onClick={() => toggleSection(section.id, isMobileDrawer)}
                 aria-expanded={isExpanded}
                 className="group mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-[#1e2733]/70"
@@ -267,11 +256,7 @@ export function PinnableSidebar<T extends string>({
             }`}
           >
             <span className="inline-flex items-center gap-2.5 truncate">
-              {pinned ? (
-                <Pin className="h-4 w-4 shrink-0" />
-              ) : (
-                <PinOff className="h-4 w-4 shrink-0" />
-              )}
+              {pinned ? <Pin className="h-4 w-4 shrink-0" /> : <PinOff className="h-4 w-4 shrink-0" />}
               <span className="truncate">{pinActionLabel}</span>
             </span>
           </button>
@@ -282,7 +267,10 @@ export function PinnableSidebar<T extends string>({
 
   const renderSlimRail = () => (
     <div className="flex h-full flex-col items-center bg-white dark:bg-[#161d26]">
-      <div className="flex h-14 w-full shrink-0 items-center justify-center border-b border-[#dde3ec] dark:border-[#293545]" title={brandLabel}>
+      <div
+        className="flex h-14 w-full shrink-0 items-center justify-center border-b border-[#dde3ec] dark:border-[#293545]"
+        title={brandLabel}
+      >
         <span className="font-display text-[13px] font-bold tracking-[-0.03em] select-none">
           <span className="text-slate-900 dark:text-slate-100">S</span>
           <span className="text-blue-700 dark:text-blue-400">L</span>
@@ -328,9 +316,7 @@ export function PinnableSidebar<T extends string>({
           if (!pinned) setHoverExpanded(false);
         }}
       >
-        <div className="sticky top-0 h-screen">
-          {pinned ? renderFullSidebarBody(false) : renderSlimRail()}
-        </div>
+        <div className="sticky top-0 h-screen">{pinned ? renderFullSidebarBody(false) : renderSlimRail()}</div>
 
         {/* Unpinned Hover-Expand Overlay (GPU transform/opacity, zero main reflow) */}
         {!pinned && (

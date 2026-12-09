@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/I18nContext';
 import { TableDensityToggle } from './TableDensityContext';
 
@@ -69,9 +69,7 @@ export function TablePagination({
     >
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-mono tabular-nums">
-          {locale === 'it'
-            ? `Mostra ${start}–${end} di ${totalItems}`
-            : `Showing ${start}–${end} of ${totalItems}`}
+          {locale === 'it' ? `Mostra ${start}–${end} di ${totalItems}` : `Showing ${start}–${end} of ${totalItems}`}
         </span>
         <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
           <span>{locale === 'it' ? 'Righe:' : 'Rows:'}</span>
@@ -92,9 +90,7 @@ export function TablePagination({
 
       <div className="flex items-center gap-2">
         <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-          {locale === 'it'
-            ? `Pagina ${page} / ${resolvedTotalPages}`
-            : `Page ${page} / ${resolvedTotalPages}`}
+          {locale === 'it' ? `Pagina ${page} / ${resolvedTotalPages}` : `Page ${page} / ${resolvedTotalPages}`}
         </span>
         <div className="inline-flex items-center gap-1">
           <button

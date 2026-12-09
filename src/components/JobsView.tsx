@@ -1,17 +1,9 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  FlaskConical,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react';
+import { FlaskConical, Pause, Pencil, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import { useEventStream } from '../realtime/EventStreamContext';
-import {
+import type {
   CollectorJobRecord,
   CollectorSourceRecord,
   JobExtractionMode,
@@ -21,6 +13,7 @@ import {
   SourceFormat,
 } from '../types/collector';
 import { formatRunStatus } from '../utils/formatters';
+import { formatJobScheduleMeta, getJobScheduleSummary } from './shared/scheduleHelpers';
 import {
   Button,
   ConfirmModal,
@@ -369,19 +362,11 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
         subtitle={t.jobsView.subtitle}
         actions={
           <>
-            <Button
-              variant="secondary"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              onClick={() => void loadData()}
-            >
+            <Button variant="secondary" icon={<RefreshCw className="h-3.5 w-3.5" />} onClick={() => void loadData()}>
               {t.common.refresh}
             </Button>
             {canManage && (
-              <Button
-                variant="primary"
-                icon={<Plus className="h-3.5 w-3.5" />}
-                onClick={openCreateDrawer}
-              >
+              <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={openCreateDrawer}>
                 {t.jobsView.newJobBtn}
               </Button>
             )}
@@ -479,18 +464,10 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-[11px] text-slate-600 dark:text-slate-300">
                         <p className="max-w-[200px] truncate font-medium text-slate-800 dark:text-slate-200">
-                          {locale === 'it'
-                            ? job.scheduleSummaryIt || job.cronExpression
-                            : job.scheduleSummaryEn || job.cronExpression}
+                          {getJobScheduleSummary(job, locale === 'it')}
                         </p>
                         <p className="font-mono text-[10px] text-slate-400 tabular-nums dark:text-slate-500">
-                          {job.cronExpression}
-                          {job.scheduleConfig && job.scheduleConfig.calendarIds.length > 0
-                            ? ` · ${job.scheduleConfig.calendarIds.length} ${locale === 'it' ? 'cal.' : 'cal.'}`
-                            : ''}
-                          {job.scheduleConfig && job.scheduleConfig.exceptions.length > 0
-                            ? ` · ${job.scheduleConfig.exceptions.length} ${locale === 'it' ? 'ecc.' : 'exc.'}`
-                            : ''}
+                          {formatJobScheduleMeta(job, locale === 'it')}
                         </p>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -550,7 +527,11 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
                                   {
                                     id: 'toggle',
                                     label: job.enabled ? t.jobsView.actionPause : t.jobsView.actionResume,
-                                    icon: job.enabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />,
+                                    icon: job.enabled ? (
+                                      <Pause className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Play className="h-3.5 w-3.5" />
+                                    ),
                                     onClick: () => void handleToggleEnabled(job),
                                   },
                                   {
@@ -596,11 +577,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
         open={Boolean(inspectingJob)}
         onClose={() => setInspectingJob(null)}
         title={inspectingJob?.name ?? (locale === 'it' ? 'Dettaglio Job' : 'Job Details')}
-        subtitle={
-          inspectingJob
-            ? `${inspectingJob.sourceId} · ${inspectingJob.mode.toUpperCase()}`
-            : undefined
-        }
+        subtitle={inspectingJob ? `${inspectingJob.sourceId} · ${inspectingJob.mode.toUpperCase()}` : undefined}
         footer={
           inspectingJob ? (
             <div className="flex items-center justify-end gap-2">
@@ -624,153 +601,168 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
           ) : undefined
         }
       >
-        {inspectingJob && (() => {
-          const src = sourceMap.get(inspectingJob.sourceId);
-          return (
-            <div className="space-y-5">
-              <DetailSection title={locale === 'it' ? 'Panoramica' : 'Overview'}>
-                <DetailGrid>
-                  <DetailField label="Job ID" value={inspectingJob.id} mono copyValue={inspectingJob.id} />
-                  <DetailField
-                    label={t.jobsView.colStatus}
-                    value={
-                      <DetailStatus
-                        tone={inspectingJob.enabled ? 'emerald' : 'slate'}
-                        label={inspectingJob.enabled ? t.common.active : t.common.paused}
+        {inspectingJob &&
+          (() => {
+            const src = sourceMap.get(inspectingJob.sourceId);
+            return (
+              <div className="space-y-5">
+                <DetailSection title={locale === 'it' ? 'Panoramica' : 'Overview'}>
+                  <DetailGrid>
+                    <DetailField label="Job ID" value={inspectingJob.id} mono copyValue={inspectingJob.id} />
+                    <DetailField
+                      label={t.jobsView.colStatus}
+                      value={
+                        <DetailStatus
+                          tone={inspectingJob.enabled ? 'emerald' : 'slate'}
+                          label={inspectingJob.enabled ? t.common.active : t.common.paused}
+                        />
+                      }
+                    />
+                    <DetailField
+                      label={t.jobsView.colSource}
+                      value={src ? `${src.name} (${inspectingJob.sourceId})` : inspectingJob.sourceId}
+                      fullWidth
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Descrizione' : 'Description'}
+                      value={inspectingJob.description}
+                      fullWidth
+                    />
+                  </DetailGrid>
+                </DetailSection>
+
+                <DetailSection title={locale === 'it' ? 'Regole di Estrazione & Filtri' : 'Extraction Rules & Filters'}>
+                  <DetailGrid>
+                    <DetailField
+                      label={t.jobsView.colMode}
+                      value={`${inspectingJob.mode.toUpperCase()} — ${modeLabel(inspectingJob.mode)}`}
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Scansione' : 'Scan Scope'}
+                      value={
+                        inspectingJob.recursive
+                          ? locale === 'it'
+                            ? 'Ricorsiva (sottocartelle incluse)'
+                            : 'Recursive (subfolders included)'
+                          : locale === 'it'
+                            ? 'Solo cartella root'
+                            : 'Root folder only'
+                      }
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Percorso Base' : 'Base Path'}
+                      value={inspectingJob.basePath}
+                      mono
+                      copyValue={inspectingJob.basePath}
+                      fullWidth
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Filtro Inclusione' : 'Include Pattern'}
+                      value={inspectingJob.includeRegex}
+                      mono
+                      copyValue={inspectingJob.includeRegex}
+                      fullWidth
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Filtro Esclusione' : 'Exclude Pattern'}
+                      value={inspectingJob.excludeRegex}
+                      mono
+                      copyValue={inspectingJob.excludeRegex}
+                      fullWidth
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Formati accettati' : 'Accepted Formats'}
+                      value={inspectingJob.fileFormats.map((f) => f.toUpperCase()).join(' · ')}
+                      mono
+                      fullWidth
+                    />
+                  </DetailGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title={locale === 'it' ? 'Lettura File, Tentativi & Pianificazione' : 'Parser, Retry & Schedule'}
+                  noDivider
+                >
+                  <DetailGrid>
+                    <DetailField
+                      label={locale === 'it' ? 'Delimitatore' : 'Delimiter'}
+                      value={inspectingJob.parserOptions?.delimiter || (locale === 'it' ? 'automatico' : 'auto')}
+                      mono
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Foglio Excel' : 'Excel Sheet'}
+                      value={inspectingJob.parserOptions?.sheetName || '—'}
+                      mono
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Righe da saltare' : 'Skip Rows'}
+                      value={String(inspectingJob.parserOptions?.skipRows ?? 0)}
+                      mono
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Estrai Archivi ZIP' : 'Unpack Archives'}
+                      value={
+                        inspectingJob.parserOptions?.unpackArchives
+                          ? locale === 'it'
+                            ? 'Attivo'
+                            : 'Enabled'
+                          : locale === 'it'
+                            ? 'Disattivo'
+                            : 'Disabled'
+                      }
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Tentativi / Timeout' : 'Retry / Timeout'}
+                      value={`${inspectingJob.retryMax}x · ${inspectingJob.timeoutSeconds}s`}
+                      mono
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Pianificazione' : 'Schedule'}
+                      value={
+                        locale === 'it'
+                          ? inspectingJob.scheduleSummaryIt || inspectingJob.cronExpression
+                          : inspectingJob.scheduleSummaryEn || inspectingJob.cronExpression
+                      }
+                      fullWidth
+                    />
+                    <DetailField
+                      label={locale === 'it' ? 'Espressione Cron & Timezone' : 'Cron & Timezone'}
+                      value={`${inspectingJob.cronExpression} · ${inspectingJob.scheduleConfig?.timezone ?? 'Europe/Rome'}`}
+                      mono
+                      copyValue={inspectingJob.cronExpression}
+                      fullWidth
+                    />
+                    {inspectingJob.scheduleConfig && inspectingJob.scheduleConfig.calendarIds.length > 0 && (
+                      <DetailField
+                        label={locale === 'it' ? 'Calendari operativi' : 'Operational Calendars'}
+                        value={inspectingJob.scheduleConfig.calendarIds
+                          .map((id) => calendars.find((c) => c.id === id)?.name ?? id)
+                          .join(' · ')}
+                        fullWidth
                       />
-                    }
-                  />
-                  <DetailField
-                    label={t.jobsView.colSource}
-                    value={src ? `${src.name} (${inspectingJob.sourceId})` : inspectingJob.sourceId}
-                    fullWidth
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Descrizione' : 'Description'}
-                    value={inspectingJob.description}
-                    fullWidth
-                  />
-                </DetailGrid>
-              </DetailSection>
-
-              <DetailSection title={locale === 'it' ? 'Regole di Estrazione & Filtri' : 'Extraction Rules & Filters'}>
-                <DetailGrid>
-                  <DetailField label={t.jobsView.colMode} value={`${inspectingJob.mode.toUpperCase()} — ${modeLabel(inspectingJob.mode)}`} />
-                  <DetailField
-                    label={locale === 'it' ? 'Scansione' : 'Scan Scope'}
-                    value={
-                      inspectingJob.recursive
-                        ? locale === 'it'
-                          ? 'Ricorsiva (sottocartelle incluse)'
-                          : 'Recursive (subfolders included)'
-                        : locale === 'it'
-                          ? 'Solo cartella root'
-                          : 'Root folder only'
-                    }
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Percorso Base' : 'Base Path'}
-                    value={inspectingJob.basePath}
-                    mono
-                    copyValue={inspectingJob.basePath}
-                    fullWidth
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Filtro Inclusione' : 'Include Pattern'}
-                    value={inspectingJob.includeRegex}
-                    mono
-                    copyValue={inspectingJob.includeRegex}
-                    fullWidth
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Filtro Esclusione' : 'Exclude Pattern'}
-                    value={inspectingJob.excludeRegex}
-                    mono
-                    copyValue={inspectingJob.excludeRegex}
-                    fullWidth
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Formati accettati' : 'Accepted Formats'}
-                    value={inspectingJob.fileFormats.map((f) => f.toUpperCase()).join(' · ')}
-                    mono
-                    fullWidth
-                  />
-                </DetailGrid>
-              </DetailSection>
-
-              <DetailSection title={locale === 'it' ? 'Lettura File, Tentativi & Pianificazione' : 'Parser, Retry & Schedule'} noDivider>
-                <DetailGrid>
-                  <DetailField
-                    label={locale === 'it' ? 'Delimitatore' : 'Delimiter'}
-                    value={inspectingJob.parserOptions?.delimiter || (locale === 'it' ? 'automatico' : 'auto')}
-                    mono
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Foglio Excel' : 'Excel Sheet'}
-                    value={inspectingJob.parserOptions?.sheetName || '—'}
-                    mono
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Righe da saltare' : 'Skip Rows'}
-                    value={String(inspectingJob.parserOptions?.skipRows ?? 0)}
-                    mono
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Estrai Archivi ZIP' : 'Unpack Archives'}
-                    value={inspectingJob.parserOptions?.unpackArchives ? (locale === 'it' ? 'Attivo' : 'Enabled') : locale === 'it' ? 'Disattivo' : 'Disabled'}
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Tentativi / Timeout' : 'Retry / Timeout'}
-                    value={`${inspectingJob.retryMax}x · ${inspectingJob.timeoutSeconds}s`}
-                    mono
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Pianificazione' : 'Schedule'}
-                    value={
-                      locale === 'it'
-                        ? inspectingJob.scheduleSummaryIt || inspectingJob.cronExpression
-                        : inspectingJob.scheduleSummaryEn || inspectingJob.cronExpression
-                    }
-                    fullWidth
-                  />
-                  <DetailField
-                    label={locale === 'it' ? 'Espressione Cron & Timezone' : 'Cron & Timezone'}
-                    value={`${inspectingJob.cronExpression} · ${inspectingJob.scheduleConfig?.timezone ?? 'Europe/Rome'}`}
-                    mono
-                    copyValue={inspectingJob.cronExpression}
-                    fullWidth
-                  />
-                  {inspectingJob.scheduleConfig && inspectingJob.scheduleConfig.calendarIds.length > 0 && (
+                    )}
+                    {inspectingJob.scheduleConfig && inspectingJob.scheduleConfig.exceptions.length > 0 && (
+                      <DetailField
+                        label={locale === 'it' ? 'Eccezioni locali' : 'Local Exceptions'}
+                        value={`${inspectingJob.scheduleConfig.exceptions.length} ${locale === 'it' ? 'regole attive' : 'active rules'}`}
+                        fullWidth
+                      />
+                    )}
                     <DetailField
-                      label={locale === 'it' ? 'Calendari operativi' : 'Operational Calendars'}
-                      value={inspectingJob.scheduleConfig.calendarIds
-                        .map((id) => calendars.find((c) => c.id === id)?.name ?? id)
-                        .join(' · ')}
+                      label={t.jobsView.colLastRun}
+                      value={
+                        inspectingJob.lastRunAt
+                          ? `${inspectingJob.lastStatus ? formatRunStatus(inspectingJob.lastStatus, locale) : '—'} · ${new Date(inspectingJob.lastRunAt).toLocaleString(dateFmt)}`
+                          : undefined
+                      }
+                      mono
                       fullWidth
                     />
-                  )}
-                  {inspectingJob.scheduleConfig && inspectingJob.scheduleConfig.exceptions.length > 0 && (
-                    <DetailField
-                      label={locale === 'it' ? 'Eccezioni locali' : 'Local Exceptions'}
-                      value={`${inspectingJob.scheduleConfig.exceptions.length} ${locale === 'it' ? 'regole attive' : 'active rules'}`}
-                      fullWidth
-                    />
-                  )}
-                  <DetailField
-                    label={t.jobsView.colLastRun}
-                    value={
-                      inspectingJob.lastRunAt
-                        ? `${inspectingJob.lastStatus ? formatRunStatus(inspectingJob.lastStatus, locale) : '—'} · ${new Date(inspectingJob.lastRunAt).toLocaleString(dateFmt)}`
-                        : undefined
-                    }
-                    mono
-                    fullWidth
-                  />
-                </DetailGrid>
-              </DetailSection>
-            </div>
-          );
-        })()}
+                  </DetailGrid>
+                </DetailSection>
+              </div>
+            );
+          })()}
       </RightDrawer>
 
       {/* Create / Edit Job Drawer */}
@@ -812,11 +804,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
 
             <label className="block space-y-1">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldSource}</span>
-              <FormSelect
-                required
-                value={fSourceId}
-                onChange={(e) => setFSourceId(e.target.value)}
-              >
+              <FormSelect required value={fSourceId} onChange={(e) => setFSourceId(e.target.value)}>
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.id} · {s.connector.toUpperCase()})
@@ -828,19 +816,12 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
 
           <label className="block space-y-1">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldDesc}</span>
-            <FormInput
-              type="text"
-              value={fDesc}
-              onChange={(e) => setFDesc(e.target.value)}
-            />
+            <FormInput type="text" value={fDesc} onChange={(e) => setFDesc(e.target.value)} />
           </label>
 
           <label className="block space-y-1">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldMode}</span>
-            <FormSelect
-              value={fMode}
-              onChange={(e) => setFMode(e.target.value as JobExtractionMode)}
-            >
+            <FormSelect value={fMode} onChange={(e) => setFMode(e.target.value as JobExtractionMode)}>
               <option value="latest">{t.jobsView.modeLatest}</option>
               <option value="incremental">{t.jobsView.modeIncremental}</option>
               <option value="aggregate">{t.jobsView.modeAggregate}</option>
@@ -862,7 +843,9 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
           <div className="rounded-lg border border-[#dde3ec] dark:border-[#293545] bg-white dark:bg-[#161d26] p-3 space-y-3">
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="sm:col-span-2 block space-y-1">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldBasePath}</span>
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {t.jobsView.fieldBasePath}
+                </span>
                 <FormInput
                   type="text"
                   value={fBasePath}
@@ -1025,10 +1008,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {t.jobsView.fieldDelimiter}
               </span>
-              <FormSelect
-                value={fDelimiter}
-                onChange={(e) => setFDelimiter(e.target.value)}
-              >
+              <FormSelect value={fDelimiter} onChange={(e) => setFDelimiter(e.target.value)}>
                 <option value="auto">{locale === 'it' ? 'Automatico' : 'Auto'}</option>
                 <option value=",">{locale === 'it' ? 'Virgola (,)' : 'Comma (,)'}</option>
                 <option value=";">{locale === 'it' ? 'Punto e virgola (;)' : 'Semicolon (;)'}</option>
@@ -1051,9 +1031,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t.jobsView.fieldSkipRows}
-              </span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldSkipRows}</span>
               <FormInput
                 type="number"
                 min={0}
@@ -1067,9 +1045,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t.jobsView.fieldRetryMax}
-              </span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldRetryMax}</span>
               <FormInput
                 type="number"
                 min={0}
@@ -1080,9 +1056,7 @@ export function JobsView({ refreshSignal }: { refreshSignal: number }) {
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t.jobsView.fieldTimeout}
-              </span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t.jobsView.fieldTimeout}</span>
               <FormInput
                 type="number"
                 min={5}

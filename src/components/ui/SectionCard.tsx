@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 export interface SectionCardProps {
   title?: React.ReactNode;
@@ -32,27 +32,13 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       {hasHeader && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b border-[#e9eef5] dark:border-[#1e2836]">
           <div className="min-w-0">
-            {title && (
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {title}
-              </h2>
-            )}
-            {subtitle && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {subtitle}
-              </p>
-            )}
+            {title && <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{title}</h2>}
+            {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
-          {actions && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {actions}
-            </div>
-          )}
+          {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
         </div>
       )}
-      <div className={`${noPadding ? '' : 'p-4'} ${bodyClassName}`}>
-        {children}
-      </div>
+      <div className={`${noPadding ? '' : 'p-4'} ${bodyClassName}`}>{children}</div>
     </section>
   );
 };

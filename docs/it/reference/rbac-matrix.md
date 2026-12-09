@@ -2,7 +2,7 @@
 
 # Matrice RBAC & Tier API Key
 
-Generato automaticamente da `server/platform.ts` e dai ruoli di sistema definiti in `server/db.ts`.
+Generato automaticamente da `server/platform.ts` e dai ruoli di sistema definiti in `server/db/migrate.ts`.
 
 ## Ruoli di Sistema Integrati
 

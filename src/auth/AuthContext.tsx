@@ -1,13 +1,5 @@
-import {
-  createContext,
-  ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import { AuthUser, PermissionCode, WorkspaceInfo } from '../types/collector';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { AuthUser, PermissionCode, WorkspaceInfo } from '../types/collector';
 
 export type DemoPersona = 'platform_admin' | 'user_admin' | 'user';
 
@@ -146,24 +138,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await checkBootstrapAndSession();
   }, [token, checkBootstrapAndSession]);
 
-  const refreshSession = useCallback(async (overrideToken?: string) => {
-    const activeToken = overrideToken ?? token;
-    const headers: Record<string, string> = {};
-    if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
-    const res = await fetch('/api/auth/me', {
-      credentials: 'include',
-      headers,
-    });
-    if (!res.ok) {
-      setToken(null);
-      setUser(null);
-      return;
-    }
-    if (overrideToken) setToken(overrideToken);
-    const body = (await res.json()) as { user: AuthUser; workspace?: WorkspaceInfo };
-    setUser(body.user);
-    if (body.workspace) setWorkspace(body.workspace);
-  }, [token]);
+  const refreshSession = useCallback(
+    async (overrideToken?: string) => {
+      const activeToken = overrideToken ?? token;
+      const headers: Record<string, string> = {};
+      if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
+      const res = await fetch('/api/auth/me', {
+        credentials: 'include',
+        headers,
+      });
+      if (!res.ok) {
+        setToken(null);
+        setUser(null);
+        return;
+      }
+      if (overrideToken) setToken(overrideToken);
+      const body = (await res.json()) as { user: AuthUser; workspace?: WorkspaceInfo };
+      setUser(body.user);
+      if (body.workspace) setWorkspace(body.workspace);
+    },
+    [token],
+  );
 
   const authFetch = useCallback(
     async (input: string, init: RequestInit = {}): Promise<Response> => {
@@ -182,10 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [token],
   );
 
-  const hasPermission = useCallback(
-    (perm: PermissionCode) => Boolean(user?.permissions?.includes(perm)),
-    [user],
-  );
+  const hasPermission = useCallback((perm: PermissionCode) => Boolean(user?.permissions?.includes(perm)), [user]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

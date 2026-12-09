@@ -1,47 +1,16 @@
 import crypto from 'crypto';
 import type { NatsConnection } from 'nats';
-import { getConsoleDb } from './db.js';
+import type {
+  NatsHealthResult,
+  QueueJobStatus,
+  WorkerQueueConfig,
+  WorkerQueueJobRecord,
+} from '../shared/types/security.js';
+import { queueRepo, type WorkerQueueJobDbRow } from './db/repositories/queueRepo.js';
+import { normalizeUuidOrNull, toIso } from './db/repositories/utils.js';
 import { eventBus } from './eventBus.js';
 
-export type QueueJobStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'DLQ' | 'REPLAYED';
-
-export interface WorkerQueueConfig {
-  enabled: boolean;
-  natsUrl: string;
-  streamJobs: string;
-  streamEvents: string;
-  streamDlq: string;
-  offloadThresholdMb: number;
-  maxRetries: number;
-}
-
-export interface WorkerQueueJobRecord {
-  jobId: string;
-  tenantId: string;
-  sourceId: string;
-  runId: string | null;
-  subject: string;
-  payloadBytes: number;
-  executionMode: string;
-  status: QueueJobStatus;
-  workerId: string | null;
-  attempts: number;
-  maxAttempts: number;
-  payloadMeta: Record<string, unknown>;
-  errorMessage: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface NatsHealthResult {
-  ok: boolean;
-  reachable: boolean;
-  natsUrl: string;
-  jetstreamEnabled: boolean;
-  streams: string[];
-  latencyMs: number;
-  message: string;
-}
+export type { NatsHealthResult, QueueJobStatus, WorkerQueueConfig, WorkerQueueJobRecord };
 
 const textEncoder = new TextEncoder();
 
@@ -57,33 +26,41 @@ export function defaultQueueConfig(): WorkerQueueConfig {
   };
 }
 
+function mapQueueJobRow(r: WorkerQueueJobDbRow): WorkerQueueJobRecord {
+  return {
+    jobId: r.jobId,
+    tenantId: r.tenantId,
+    sourceId: r.sourceId,
+    runId: r.runId ?? null,
+    subject: r.subject,
+    payloadBytes: Number(r.payloadBytes ?? 0),
+    executionMode: r.executionMode ?? 'jetstream',
+    status: r.status as QueueJobStatus,
+    workerId: r.workerId ?? null,
+    attempts: Number(r.attempts ?? 0),
+    maxAttempts: Number(r.maxAttempts ?? 3),
+    payloadMeta: (r.payloadMeta ?? {}) as Record<string, unknown>,
+    errorMessage: r.errorMessage ?? null,
+    createdAt: toIso(r.createdAt),
+    updatedAt: toIso(r.updatedAt),
+  };
+}
+
 class NatsJetStreamOrchestrator {
-  public getConfig(tenantId: string): WorkerQueueConfig {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT queue_json FROM enterprise_security_config WHERE tenant_id = ?')
-      .get(tenantId) as { queue_json: string } | undefined;
+  public async getConfig(tenantId: string): Promise<WorkerQueueConfig> {
+    const parsed = (await queueRepo.getRawConfig(tenantId)) as Partial<WorkerQueueConfig> | null;
     const base = defaultQueueConfig();
-    if (!row || !row.queue_json) return base;
-    try {
-      const parsed = JSON.parse(row.queue_json) as Partial<WorkerQueueConfig>;
-      return {
-        ...base,
-        ...parsed,
-        offloadThresholdMb: Math.max(1, Math.min(2048, Number(parsed.offloadThresholdMb ?? base.offloadThresholdMb))),
-        maxRetries: Math.max(1, Math.min(10, Number(parsed.maxRetries ?? base.maxRetries))),
-      };
-    } catch {
-      return base;
-    }
+    if (!parsed) return base;
+    return {
+      ...base,
+      ...parsed,
+      offloadThresholdMb: Math.max(1, Math.min(2048, Number(parsed.offloadThresholdMb ?? base.offloadThresholdMb))),
+      maxRetries: Math.max(1, Math.min(10, Number(parsed.maxRetries ?? base.maxRetries))),
+    };
   }
 
-  public saveConfig(tenantId: string, incoming: Partial<WorkerQueueConfig>): WorkerQueueConfig {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT oidc_json, kms_json, queue_json FROM enterprise_security_config WHERE tenant_id = ?')
-      .get(tenantId) as { oidc_json: string; kms_json: string; queue_json: string } | undefined;
-    const current = this.getConfig(tenantId);
+  public async saveConfig(tenantId: string, incoming: Partial<WorkerQueueConfig>): Promise<WorkerQueueConfig> {
+    const current = await this.getConfig(tenantId);
 
     const next: WorkerQueueConfig = {
       enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : current.enabled,
@@ -98,13 +75,7 @@ class NatsJetStreamOrchestrator {
       maxRetries: Math.max(1, Math.min(10, Number(incoming.maxRetries ?? current.maxRetries) || 3)),
     };
 
-    const now = new Date().toISOString();
-    db.prepare(
-      `INSERT INTO enterprise_security_config (tenant_id, oidc_json, kms_json, queue_json, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (tenant_id) DO UPDATE SET queue_json = excluded.queue_json, updated_at = excluded.updated_at`,
-    ).run(tenantId, row?.oidc_json ?? '{}', row?.kms_json ?? '{}', JSON.stringify(next), now);
-
+    await queueRepo.saveRawConfig(tenantId, next as unknown as Record<string, unknown>, new Date());
     return next;
   }
 
@@ -136,7 +107,7 @@ class NatsJetStreamOrchestrator {
    */
   public async testConnection(tenantId: string): Promise<NatsHealthResult> {
     const start = Date.now();
-    const cfg = this.getConfig(tenantId);
+    const cfg = await this.getConfig(tenantId);
     let nc: NatsConnection | null = null;
     try {
       const { connect } = await import('nats');
@@ -177,8 +148,8 @@ class NatsJetStreamOrchestrator {
     }
   }
 
-  public shouldOffloadToWorker(tenantId: string, payloadBytes: number): boolean {
-    const cfg = this.getConfig(tenantId);
+  public async shouldOffloadToWorker(tenantId: string, payloadBytes: number): Promise<boolean> {
+    const cfg = await this.getConfig(tenantId);
     if (!cfg.enabled) return false;
     return payloadBytes >= cfg.offloadThresholdMb * 1024 * 1024;
   }
@@ -193,7 +164,7 @@ class NatsJetStreamOrchestrator {
       actor: string;
     },
   ): Promise<{ dispatchedViaJetStream: boolean; job: WorkerQueueJobRecord; warning?: string }> {
-    const cfg = this.getConfig(tenantId);
+    const cfg = await this.getConfig(tenantId);
     const jobId = `job-${crypto.randomUUID().slice(0, 12)}`;
     const now = new Date().toISOString();
     const subject = `udc.jobs.dispatch.${params.sourceId}`;
@@ -243,32 +214,26 @@ class NatsJetStreamOrchestrator {
       }
     } else {
       status = 'DLQ';
-      errorMessage = 'Dispatch NATS JetStream disabilitato nella configurazione: abilita NATS e riesegui Replay dalla DLQ.';
+      errorMessage =
+        'Dispatch NATS JetStream disabilitato nella configurazione: abilita NATS e riesegui Replay dalla DLQ.';
       warning = errorMessage;
     }
 
-    const db = getConsoleDb();
-    db.prepare(
-      `INSERT INTO worker_queue_jobs
-        (job_id, tenant_id, source_id, run_id, subject, payload_bytes, execution_mode, status, worker_id, attempts, max_attempts, payload_meta_json, error_message, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'jetstream', ?, NULL, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+    const inserted = await queueRepo.insertJob(tenantId, {
       jobId,
-      tenantId,
-      params.sourceId,
-      params.runId ?? null,
+      sourceId: params.sourceId,
+      runId: normalizeUuidOrNull(params.runId),
       subject,
-      params.payloadBytes,
+      payloadBytes: params.payloadBytes,
       status,
-      dispatchedViaJetStream ? 1 : 0,
-      cfg.maxRetries,
-      JSON.stringify(params.payloadMeta),
+      attempts: dispatchedViaJetStream ? 1 : 0,
+      maxAttempts: cfg.maxRetries,
+      payloadMeta: params.payloadMeta,
       errorMessage,
-      now,
-      now,
-    );
+      now: new Date(now),
+    });
 
-    const job = this.getJob(tenantId, jobId)!;
+    const job = mapQueueJobRow(inserted);
     eventBus.publish(tenantId, 'worker_queue_updated', {
       jobId,
       sourceId: params.sourceId,
@@ -279,48 +244,25 @@ class NatsJetStreamOrchestrator {
     return { dispatchedViaJetStream, job, warning };
   }
 
-  public listJobs(tenantId: string, status?: string): WorkerQueueJobRecord[] {
-    const db = getConsoleDb();
-    const rows = status
-      ? (db
-          .prepare('SELECT * FROM worker_queue_jobs WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC LIMIT 100')
-          .all(tenantId, status) as Array<Record<string, unknown>>)
-      : (db
-          .prepare('SELECT * FROM worker_queue_jobs WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100')
-          .all(tenantId) as Array<Record<string, unknown>>);
-
-    return rows.map((r) => ({
-      jobId: String(r.job_id),
-      tenantId: String(r.tenant_id),
-      sourceId: String(r.source_id),
-      runId: r.run_id ? String(r.run_id) : null,
-      subject: String(r.subject),
-      payloadBytes: Number(r.payload_bytes ?? 0),
-      executionMode: String(r.execution_mode ?? 'jetstream'),
-      status: String(r.status) as QueueJobStatus,
-      workerId: r.worker_id ? String(r.worker_id) : null,
-      attempts: Number(r.attempts ?? 0),
-      maxAttempts: Number(r.max_attempts ?? 3),
-      payloadMeta: JSON.parse(String(r.payload_meta_json ?? '{}')) as Record<string, unknown>,
-      errorMessage: r.error_message ? String(r.error_message) : null,
-      createdAt: String(r.created_at),
-      updatedAt: String(r.updated_at),
-    }));
+  public async listJobs(tenantId: string, status?: string): Promise<WorkerQueueJobRecord[]> {
+    const rows = await queueRepo.listJobs(tenantId, status);
+    return rows.map(mapQueueJobRow);
   }
 
-  public getJob(tenantId: string, jobId: string): WorkerQueueJobRecord | null {
-    return this.listJobs(tenantId).find((j) => j.jobId === jobId) ?? null;
+  public async getJob(tenantId: string, jobId: string): Promise<WorkerQueueJobRecord | null> {
+    const row = await queueRepo.getJob(tenantId, jobId);
+    return row ? mapQueueJobRow(row) : null;
   }
 
-  public getQueueMetrics(tenantId: string): {
+  public async getQueueMetrics(tenantId: string): Promise<{
     queued: number;
     running: number;
     completed: number;
     dlq: number;
     replayed: number;
     total: number;
-  } {
-    const jobs = this.listJobs(tenantId);
+  }> {
+    const jobs = await this.listJobs(tenantId);
     const counts = { queued: 0, running: 0, completed: 0, dlq: 0, replayed: 0, total: jobs.length };
     for (const j of jobs) {
       if (j.status === 'QUEUED') counts.queued++;
@@ -337,10 +279,10 @@ class NatsJetStreamOrchestrator {
     jobId: string,
     actor: string,
   ): Promise<{ ok: true; job: WorkerQueueJobRecord; dispatchedViaJetStream: boolean } | { ok: false; error: string }> {
-    const existing = this.getJob(tenantId, jobId);
+    const existing = await this.getJob(tenantId, jobId);
     if (!existing) return { ok: false, error: `Job '${jobId}' non trovato nella coda.` };
 
-    const cfg = this.getConfig(tenantId);
+    const cfg = await this.getConfig(tenantId);
     const now = new Date().toISOString();
     let dispatchedViaJetStream = false;
     let nextStatus: QueueJobStatus = 'REPLAYED';
@@ -389,14 +331,11 @@ class NatsJetStreamOrchestrator {
       }
     }
 
-    const db = getConsoleDb();
-    db.prepare(
-      `UPDATE worker_queue_jobs
-       SET status = ?, attempts = attempts + 1, error_message = ?, updated_at = ?
-       WHERE tenant_id = ? AND job_id = ?`,
-    ).run(nextStatus, errMsg, now, tenantId, jobId);
-
-    const updated = this.getJob(tenantId, jobId)!;
+    const updatedRow = await queueRepo.recordReplayAttempt(tenantId, jobId, nextStatus, errMsg, new Date(now));
+    if (!updatedRow) {
+      return { ok: false, error: `Job '${jobId}' non trovato nella coda.` };
+    }
+    const updated = mapQueueJobRow(updatedRow);
     eventBus.publish(tenantId, 'worker_queue_updated', {
       jobId,
       sourceId: updated.sourceId,

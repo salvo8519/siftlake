@@ -22,7 +22,7 @@ if (!match) {
   process.exit(1);
 }
 
-let [, major, minor, patch] = match.map(Number);
+const [, major, minor, patch] = match.map(Number);
 let nextVersion;
 
 if (arg === 'patch') {

@@ -1,17 +1,8 @@
+import { AlertTriangle, Calendar, CalendarOff, Clock, Plus, Sparkles, Terminal, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  Calendar,
-  CalendarOff,
-  Clock,
-  Plus,
-  Sparkles,
-  Terminal,
-  Trash2,
-} from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { useI18n } from '../../i18n/I18nContext';
-import {
+import type {
   JobScheduleConfig,
   JobScheduleException,
   ScheduleCalendarKind,
@@ -365,9 +356,7 @@ export function VisualScheduleBuilder({
     }
     if (ex.type === 'blackout_window') {
       const daysLabel =
-        ex.daysOfWeek && ex.daysOfWeek.length > 0
-          ? ` (${ex.daysOfWeek.map((d) => dayNames[d]).join(', ')})`
-          : '';
+        ex.daysOfWeek && ex.daysOfWeek.length > 0 ? ` (${ex.daysOfWeek.map((d) => dayNames[d]).join(', ')})` : '';
       return `Blackout ${ex.startTime}–${ex.endTime}${daysLabel}`;
     }
     return `${isIt ? 'Run extra' : 'Extra run'} ${ex.date} ${ex.time}`;
@@ -571,10 +560,7 @@ export function VisualScheduleBuilder({
               <span className="block text-[11px] font-medium text-slate-700 dark:text-slate-300">
                 {isIt ? 'Fuso orario' : 'Timezone'}
               </span>
-              <FormSelect
-                value={scheduleConfig.timezone}
-                onChange={(e) => updateConfig({ timezone: e.target.value })}
-              >
+              <FormSelect value={scheduleConfig.timezone} onChange={(e) => updateConfig({ timezone: e.target.value })}>
                 {SCHEDULE_TIMEZONES.map((tz) => (
                   <option key={tz} value={tz}>
                     {tz}
@@ -729,8 +715,7 @@ export function VisualScheduleBuilder({
                       {cal.name}
                     </span>
                     <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                      {formatCalendarKindLabel(cal.kind, isIt)} · {cal.rules.length}{' '}
-                      {isIt ? 'regole' : 'rules'}
+                      {formatCalendarKindLabel(cal.kind, isIt)} · {cal.rules.length} {isIt ? 'regole' : 'rules'}
                     </span>
                   </span>
                 </label>
@@ -766,9 +751,7 @@ export function VisualScheduleBuilder({
                   >
                     {describeException(ex)}
                   </span>
-                  {ex.reason && (
-                    <span className="ml-2 text-slate-500 dark:text-slate-400">· {ex.reason}</span>
-                  )}
+                  {ex.reason && <span className="ml-2 text-slate-500 dark:text-slate-400">· {ex.reason}</span>}
                 </div>
                 <button
                   type="button"
@@ -786,10 +769,7 @@ export function VisualScheduleBuilder({
         {/* Inline composer */}
         <div className="rounded-md border border-[#dde3ec] dark:border-[#293545] bg-white dark:bg-[#161d26] p-2.5 space-y-2">
           <div className="grid gap-2 sm:grid-cols-3">
-            <FormSelect
-              value={exType}
-              onChange={(e) => setExType(e.target.value as JobScheduleException['type'])}
-            >
+            <FormSelect value={exType} onChange={(e) => setExType(e.target.value as JobScheduleException['type'])}>
               <option value="exclude_date">{isIt ? 'Escludi data singola' : 'Exclude single date'}</option>
               <option value="exclude_range">{isIt ? 'Escludi intervallo date' : 'Exclude date range'}</option>
               <option value="blackout_window">{isIt ? 'Finestra blackout oraria' : 'Blackout time window'}</option>

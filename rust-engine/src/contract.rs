@@ -112,7 +112,7 @@ pub fn apply_mapping(raw: &Map<String, Value>, mappings: &[ColumnMappingDef]) ->
             ("eu_decimal", Value::String(s)) => parse_eu_decimal(s)
                 .and_then(serde_json::Number::from_f64)
                 .map(Value::Number)
-                .unwrap_or(val.clone()),
+                .unwrap_or_else(|| val.clone()),
             _ => val,
         };
         out.insert(rule.target_field.clone(), transformed);
@@ -153,7 +153,9 @@ pub fn validate_row(
             validated.insert(field.name.clone(), Value::Null);
             continue;
         }
-        let v = raw_val.unwrap();
+        let Some(v) = raw_val else {
+            continue;
+        };
         match field.field_type.as_str() {
             "integer" | "decimal" => {
                 let num = match v {

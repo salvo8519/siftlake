@@ -1,6 +1,6 @@
+import { AlertTriangle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -64,7 +64,10 @@ export function ConfirmModal({
         <div className="flex items-start justify-between gap-3 border-b border-[#dde3ec] px-5 py-4 dark:border-[#293545]">
           <div className="flex items-center gap-2.5">
             {tone === 'danger' && <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />}
-            <h3 id="confirm-modal-title" className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h3
+              id="confirm-modal-title"
+              className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100"
+            >
               {title}
             </h3>
           </div>
@@ -121,4 +124,3 @@ export function ConfirmModal({
     document.body,
   );
 }
-

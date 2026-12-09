@@ -1,6 +1,6 @@
 {
   "name": "siftlake",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "SiftLake — Config-driven multi-format data ingestion and validation platform with dynamic Schema Registry, Data Contracts, Quarantine workflows, RBAC, and versioned REST APIs.",
   "license": "MIT",
   "homepage": "https://github.com/salvo8519/siftlake#readme",
@@ -19,12 +19,19 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx server/db/migrate.ts",
+    "db:reset": "tsx server/db/migrate.ts --reset",
     "version:bump": "node scripts/bump-version.mjs",
     "docs:sync": "tsx scripts/sync-docs.mjs",
     "docs:diagrams": "node scripts/generate-diagrams.mjs",
     "docs:media": "node scripts/capture-showcase.mjs",
     "docs:build": "npm run docs:sync && zensical build",
-    "test": "tsx --test tests/backend.test.ts",
+    "test": "tsx --test tests/backend.test.ts tests/db-rls.test.ts tests/eventBus.test.ts tests/metrics.test.ts tests/openapi.test.ts tests/webhooks.test.ts",
+    "test:rls": "tsx --test tests/db-rls.test.ts",
+    "test:characterization": "tsx --test tests/characterization/api-golden.test.ts",
     "test:channels": "tsx --test tests/e2e-channels.test.ts",
     "test:containers": "tsx --test tests/integration/real-containers.test.ts",
     "test:e2e": "playwright test",
@@ -32,6 +39,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
+    "@electric-sql/pglite": "0.5.17",
     "@scalar/express-api-reference": "^0.10.43",
     "@tailwindcss/vite": "^4.3.3",
     "@types/adm-zip": "^0.5.8",
@@ -41,6 +49,8 @@
     "adm-zip": "^0.6.1",
     "basic-ftp": "^6.2.6",
     "dotenv": "^17.2.3",
+    "drizzle-kit": "0.31.11",
+    "drizzle-orm": "0.45.4",
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
@@ -53,6 +63,8 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -60,7 +72,6 @@
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

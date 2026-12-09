@@ -43,16 +43,7 @@ export function BrandLogo({ variant = 'lockup', size = 'sm', className = '' }: B
         </linearGradient>
       </defs>
       <rect x="1" y="1" width="30" height="30" rx="7.5" fill={`url(#${bgId})`} />
-      <rect
-        x="1.5"
-        y="1.5"
-        width="29"
-        height="29"
-        rx="7"
-        stroke="#ffffff"
-        strokeOpacity="0.18"
-        strokeWidth="1"
-      />
+      <rect x="1.5" y="1.5" width="29" height="29" rx="7" stroke="#ffffff" strokeOpacity="0.18" strokeWidth="1" />
       {/* Top stratum: multi-source raw intake */}
       <rect x="6.5" y="8" width="19" height="3.2" rx="1.6" fill="#ffffff" />
       {/* Middle stratum: sift & schema validation gate */}
@@ -70,9 +61,7 @@ export function BrandLogo({ variant = 'lockup', size = 'sm', className = '' }: B
   return (
     <span className={`inline-flex min-w-0 items-center gap-2.5 whitespace-nowrap ${className}`}>
       {mark}
-      <span
-        className={`truncate font-display font-bold tracking-[-0.025em] leading-none ${WORDMARK_SIZE_CLASS[size]}`}
-      >
+      <span className={`truncate font-display font-bold tracking-[-0.025em] leading-none ${WORDMARK_SIZE_CLASS[size]}`}>
         <span className="text-slate-900 dark:text-slate-100">Sift</span>
         <span className="text-blue-700 dark:text-blue-400">Lake</span>
       </span>

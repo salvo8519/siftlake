@@ -142,12 +142,12 @@ const COPY = {
       silver: {
         tag: 'RELATIONAL DB',
         title: 'Silver Datasets',
-        lines: ['SQLite WAL (dev)', 'PG 16 + RLS (prod)', 'Composite PK upsert'],
+        lines: ['PGlite PG 18.7 (dev)', 'PG 18 + RLS (prod)', 'Composite PK upsert'],
       },
       workers: {
         title: 'Polyglot Workers',
         badge: 'OPT',
-        lines: ['go-collector + rust-engine', 'JSON Contract v1.0', 'NATS JetStream queue'],
+        lines: ['go-collector + rust-engine', 'JSON Contract v1.1', 'NATS JetStream queue'],
       },
       audit: {
         tag: 'AUDIT DB',
@@ -160,7 +160,12 @@ const COPY = {
       },
       kms: {
         title: 'Security, KMS & SSO',
-        lines: ['AES-256-GCM key rotation', 'Vault · AWS / GCP KMS', 'X.509 mTLS · OIDC PKCE', 'Encrypted backups UDCBK2'],
+        lines: [
+          'AES-256-GCM key rotation',
+          'Vault · AWS / GCP KMS',
+          'X.509 mTLS · OIDC PKCE',
+          'Encrypted backups UDCBK2',
+        ],
       },
       obs: {
         title: 'Observability Stack',
@@ -168,7 +173,12 @@ const COPY = {
       },
       console: {
         title: 'Operational Console',
-        lines: ['React 19 + TypeScript (IT/EN)', '16-perm RBAC (DB triggers)', 'Cron Scheduler & Job triggers', 'Dynamic Schema Registry UI'],
+        lines: [
+          'React 19 + TypeScript (IT/EN)',
+          '16-perm RBAC (DB triggers)',
+          'Cron Scheduler & Job triggers',
+          'Dynamic Schema Registry UI',
+        ],
       },
       api: {
         title: 'REST API v1 & Alerts',
@@ -245,12 +255,12 @@ const COPY = {
       silver: {
         tag: 'DB RELAZIONALE',
         title: 'Dataset Silver',
-        lines: ['SQLite WAL (dev)', 'PG 16 + RLS (prod)', 'Upsert PK idempotente'],
+        lines: ['PGlite PG 18.7 (dev)', 'PG 18 + RLS (prod)', 'Upsert PK idempotente'],
       },
       workers: {
         title: 'Worker Poliglotti',
         badge: 'OPT',
-        lines: ['go-collector + rust-engine', 'Contratto JSON v1.0', 'Coda NATS JetStream'],
+        lines: ['go-collector + rust-engine', 'Contratto JSON v1.1', 'Coda NATS JetStream'],
       },
       audit: {
         tag: 'AUDIT DB',
@@ -271,7 +281,12 @@ const COPY = {
       },
       console: {
         title: 'Console Operativa',
-        lines: ['React 19 + TypeScript (IT/EN)', 'RBAC 16 permessi (trigger DB)', 'Scheduler Cron & Trigger Job', 'UI Schema Registry Dinamico'],
+        lines: [
+          'React 19 + TypeScript (IT/EN)',
+          'RBAC 16 permessi (trigger DB)',
+          'Scheduler Cron & Trigger Job',
+          'UI Schema Registry Dinamico',
+        ],
       },
       api: {
         title: 'REST API v1 & Alerting',
@@ -302,11 +317,7 @@ const COPY = {
 };
 
 function esc(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 const FONT_SANS = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
@@ -504,11 +515,17 @@ function renderArchitectureSvg(theme, locale) {
 
     serviceCard(272, 132, 212, 100, n.gate.title, n.gate.lines, 'cyan', 'lock', p),
     cylinderNode(522, 128, 194, 108, n.bronze.title, n.bronze.lines, 'cyan', p, n.bronze.tag),
-    serviceCard(758, 122, 258, 120, n.engine.title, n.engine.lines, 'blue', 'engine', p, { hero: true, badge: n.engine.badge }),
+    serviceCard(758, 122, 258, 120, n.engine.title, n.engine.lines, 'blue', 'engine', p, {
+      hero: true,
+      badge: n.engine.badge,
+    }),
     diamondNode(1092, 182, 50, 46, n.qgate.line1, n.qgate.line2, 'emerald', p),
     cylinderNode(1178, 128, 138, 108, n.silver.title, n.silver.lines, 'emerald', p, n.silver.tag),
 
-    serviceCard(272, 316, 212, 98, n.workers.title, n.workers.lines, 'neutral', 'bolt', p, { dashed: true, badge: n.workers.badge }),
+    serviceCard(272, 316, 212, 98, n.workers.title, n.workers.lines, 'neutral', 'bolt', p, {
+      dashed: true,
+      badge: n.workers.badge,
+    }),
     cylinderNode(522, 312, 194, 104, n.audit.title, n.audit.lines, 'neutral', p, n.audit.tag),
     serviceCard(758, 316, 258, 98, n.quarantine.title, n.quarantine.lines, 'amber', 'quarantine', p),
 
@@ -517,25 +534,57 @@ function renderArchitectureSvg(theme, locale) {
     serviceCard(758, 506, 258, 120, n.console.title, n.console.lines, 'blue', 'console', p),
     serviceCard(1040, 506, 276, 120, n.api.title, n.api.lines, 'violet', 'api', p),
 
-    arrow('M 216 182 L 270 182', p.arrowBlue, 'arr-blue', { label: { x: 243, y: 166, w: a.ingest.w, text: a.ingest.text, bg: p.labelBg } }),
-    arrow('M 484 182 L 520 182', p.arrowBlue, 'arr-blue', { label: { x: 502, y: 166, w: a.raw.w, text: a.raw.text, bg: p.labelBg } }),
-    arrow('M 716 182 L 756 182', p.arrowBlue, 'arr-blue', { label: { x: 736, y: 166, w: a.stream.w, text: a.stream.text, bg: p.labelBg } }),
+    arrow('M 216 182 L 270 182', p.arrowBlue, 'arr-blue', {
+      label: { x: 243, y: 166, w: a.ingest.w, text: a.ingest.text, bg: p.labelBg },
+    }),
+    arrow('M 484 182 L 520 182', p.arrowBlue, 'arr-blue', {
+      label: { x: 502, y: 166, w: a.raw.w, text: a.raw.text, bg: p.labelBg },
+    }),
+    arrow('M 716 182 L 756 182', p.arrowBlue, 'arr-blue', {
+      label: { x: 736, y: 166, w: a.stream.w, text: a.stream.text, bg: p.labelBg },
+    }),
     arrow('M 1016 182 L 1040 182', p.arrowEmerald, 'arr-emerald'),
-    arrow('M 1142 182 L 1176 182', p.arrowEmerald, 'arr-emerald', { label: { x: 1159, y: 166, w: a.pass.w, text: a.pass.text, bg: p.labelBg } }),
+    arrow('M 1142 182 L 1176 182', p.arrowEmerald, 'arr-emerald', {
+      label: { x: 1159, y: 166, w: a.pass.w, text: a.pass.text, bg: p.labelBg },
+    }),
 
-    arrow('M 946 242 L 946 314', p.arrowAmber, 'arr-amber', { label: { x: 946, y: 278, w: a.invalid.w, text: a.invalid.text, bg: p.labelBg } }),
-    arrow('M 828 316 L 828 244', p.arrowAmber, 'arr-amber', { dashed: true, label: { x: 828, y: 278, w: a.replay.w, text: a.replay.text, bg: p.labelBg } }),
+    arrow('M 946 242 L 946 314', p.arrowAmber, 'arr-amber', {
+      label: { x: 946, y: 278, w: a.invalid.w, text: a.invalid.text, bg: p.labelBg },
+    }),
+    arrow('M 828 316 L 828 244', p.arrowAmber, 'arr-amber', {
+      dashed: true,
+      label: { x: 828, y: 278, w: a.replay.w, text: a.replay.text, bg: p.labelBg },
+    }),
 
-    arrow('M 378 316 L 378 234', p.arrow, 'arr-default', { dashed: true, label: { x: 378, y: 278, w: a.offload.w, text: a.offload.text, bg: p.labelBg } }),
-    arrow('M 619 236 L 619 310', p.arrow, 'arr-default', { label: { x: 619, y: 278, w: a.lineage.w, text: a.lineage.text, bg: p.labelBg } }),
+    arrow('M 378 316 L 378 234', p.arrow, 'arr-default', {
+      dashed: true,
+      label: { x: 378, y: 278, w: a.offload.w, text: a.offload.text, bg: p.labelBg },
+    }),
+    arrow('M 619 236 L 619 310', p.arrow, 'arr-default', {
+      label: { x: 619, y: 278, w: a.lineage.w, text: a.lineage.text, bg: p.labelBg },
+    }),
     arrow('M 758 214 L 736 214 L 736 364 L 718 364', p.arrow, 'arr-default'),
 
-    arrow('M 1092 228 L 1092 504', p.arrowRose, 'arr-rose', { dashed: true, label: { x: 1092, y: 364, w: a.failAlert.w, text: a.failAlert.text, bg: p.labelBg } }),
-    arrow('M 1247 236 L 1247 504', p.arrowEmerald, 'arr-emerald', { label: { x: 1247, y: 364, w: a.queryExport.w, text: a.queryExport.text, bg: p.labelBg } }),
+    arrow('M 1092 228 L 1092 504', p.arrowRose, 'arr-rose', {
+      dashed: true,
+      label: { x: 1092, y: 364, w: a.failAlert.w, text: a.failAlert.text, bg: p.labelBg },
+    }),
+    arrow('M 1247 236 L 1247 504', p.arrowEmerald, 'arr-emerald', {
+      label: { x: 1247, y: 364, w: a.queryExport.w, text: a.queryExport.text, bg: p.labelBg },
+    }),
 
-    arrow('M 378 506 L 378 416', p.arrow, 'arr-default', { dashed: true, label: { x: 378, y: 455, w: a.kms.w, text: a.kms.text, bg: p.labelBg } }),
-    arrow('M 619 506 L 619 418', p.arrow, 'arr-default', { dashed: true, label: { x: 619, y: 455, w: a.verify.w, text: a.verify.text, bg: p.labelBg } }),
-    arrow('M 887 506 L 887 416', p.arrowBlue, 'arr-blue', { dashed: true, label: { x: 887, y: 455, w: a.govern.w, text: a.govern.text, bg: p.labelBg } }),
+    arrow('M 378 506 L 378 416', p.arrow, 'arr-default', {
+      dashed: true,
+      label: { x: 378, y: 455, w: a.kms.w, text: a.kms.text, bg: p.labelBg },
+    }),
+    arrow('M 619 506 L 619 418', p.arrow, 'arr-default', {
+      dashed: true,
+      label: { x: 619, y: 455, w: a.verify.w, text: a.verify.text, bg: p.labelBg },
+    }),
+    arrow('M 887 506 L 887 416', p.arrowBlue, 'arr-blue', {
+      dashed: true,
+      label: { x: 887, y: 455, w: a.govern.w, text: a.govern.text, bg: p.labelBg },
+    }),
 
     arrow('M 216 566 L 246 566', p.arrowBlue, 'arr-blue'),
   ].join('\n');
@@ -588,20 +637,149 @@ function makeExcalidrawArchitecture(locale) {
   const nextSeed = () => (seed += 137);
 
   const boxes = [
-    { id: 'ext_src', x: 28, y: 124, w: 188, h: 122, stroke: '#0284c7', fill: '#f0f9ff', dashed: true, text: `${n.extSrc.tag}\n${n.extSrc.title}\n${n.extSrc.lines.slice(0, 2).join('\n')}` },
-    { id: 'ext_usr', x: 28, y: 504, w: 188, h: 124, stroke: '#0284c7', fill: '#f0f9ff', dashed: true, text: `${n.extUsr.tag}\n${n.extUsr.title}\n${n.extUsr.lines.slice(0, 2).join('\n')}` },
-    { id: 'gate', x: 272, y: 132, w: 212, h: 100, stroke: '#0284c7', fill: '#f0f9ff', text: `${n.gate.title}\n${n.gate.lines.slice(0, 2).join('\n')}` },
-    { id: 'bronze', x: 522, y: 128, w: 194, h: 108, stroke: '#0284c7', fill: '#f0f9ff', text: `${n.bronze.title}\n${n.bronze.lines.slice(0, 2).join('\n')}` },
-    { id: 'engine', x: 758, y: 122, w: 258, h: 120, stroke: '#1d4ed8', fill: '#eff6ff', text: `${n.engine.title}\n${n.engine.lines[2]}\n${n.engine.lines[3]}` },
-    { id: 'qgate', x: 1044, y: 140, w: 96, h: 84, stroke: '#059669', fill: '#ecfdf5', text: `${n.qgate.line1} ${n.qgate.line2}\nmaxQ% · minRows` },
-    { id: 'silver', x: 1178, y: 128, w: 138, h: 108, stroke: '#059669', fill: '#ecfdf5', text: `${n.silver.title}\n${n.silver.lines.join('\n')}` },
-    { id: 'workers', x: 272, y: 316, w: 212, h: 98, stroke: '#64748b', fill: '#f8fafc', dashed: true, text: `${n.workers.title}\n${n.workers.lines.slice(0, 2).join('\n')}` },
-    { id: 'audit', x: 522, y: 312, w: 194, h: 104, stroke: '#64748b', fill: '#f8fafc', text: `${n.audit.title}\n${n.audit.lines.slice(0, 2).join('\n')}` },
-    { id: 'quarantine', x: 758, y: 316, w: 258, h: 98, stroke: '#d97706', fill: '#fffbeb', text: `${n.quarantine.title}\n${n.quarantine.lines[0]}\n${n.quarantine.lines[2]}` },
-    { id: 'kms', x: 272, y: 506, w: 212, h: 120, stroke: '#64748b', fill: '#f8fafc', text: `${n.kms.title}\n${n.kms.lines.slice(0, 2).join('\n')}` },
-    { id: 'obs', x: 522, y: 506, w: 194, h: 120, stroke: '#64748b', fill: '#f8fafc', text: `${n.obs.title}\n${n.obs.lines.slice(0, 2).join('\n')}` },
-    { id: 'console', x: 758, y: 506, w: 258, h: 120, stroke: '#1d4ed8', fill: '#eff6ff', text: `${n.console.title}\n${n.console.lines.slice(0, 2).join('\n')}` },
-    { id: 'api', x: 1040, y: 506, w: 276, h: 120, stroke: '#7c3aed', fill: '#f5f3ff', text: `${n.api.title}\n${n.api.lines.slice(0, 2).join('\n')}` },
+    {
+      id: 'ext_src',
+      x: 28,
+      y: 124,
+      w: 188,
+      h: 122,
+      stroke: '#0284c7',
+      fill: '#f0f9ff',
+      dashed: true,
+      text: `${n.extSrc.tag}\n${n.extSrc.title}\n${n.extSrc.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'ext_usr',
+      x: 28,
+      y: 504,
+      w: 188,
+      h: 124,
+      stroke: '#0284c7',
+      fill: '#f0f9ff',
+      dashed: true,
+      text: `${n.extUsr.tag}\n${n.extUsr.title}\n${n.extUsr.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'gate',
+      x: 272,
+      y: 132,
+      w: 212,
+      h: 100,
+      stroke: '#0284c7',
+      fill: '#f0f9ff',
+      text: `${n.gate.title}\n${n.gate.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'bronze',
+      x: 522,
+      y: 128,
+      w: 194,
+      h: 108,
+      stroke: '#0284c7',
+      fill: '#f0f9ff',
+      text: `${n.bronze.title}\n${n.bronze.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'engine',
+      x: 758,
+      y: 122,
+      w: 258,
+      h: 120,
+      stroke: '#1d4ed8',
+      fill: '#eff6ff',
+      text: `${n.engine.title}\n${n.engine.lines[2]}\n${n.engine.lines[3]}`,
+    },
+    {
+      id: 'qgate',
+      x: 1044,
+      y: 140,
+      w: 96,
+      h: 84,
+      stroke: '#059669',
+      fill: '#ecfdf5',
+      text: `${n.qgate.line1} ${n.qgate.line2}\nmaxQ% · minRows`,
+    },
+    {
+      id: 'silver',
+      x: 1178,
+      y: 128,
+      w: 138,
+      h: 108,
+      stroke: '#059669',
+      fill: '#ecfdf5',
+      text: `${n.silver.title}\n${n.silver.lines.join('\n')}`,
+    },
+    {
+      id: 'workers',
+      x: 272,
+      y: 316,
+      w: 212,
+      h: 98,
+      stroke: '#64748b',
+      fill: '#f8fafc',
+      dashed: true,
+      text: `${n.workers.title}\n${n.workers.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'audit',
+      x: 522,
+      y: 312,
+      w: 194,
+      h: 104,
+      stroke: '#64748b',
+      fill: '#f8fafc',
+      text: `${n.audit.title}\n${n.audit.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'quarantine',
+      x: 758,
+      y: 316,
+      w: 258,
+      h: 98,
+      stroke: '#d97706',
+      fill: '#fffbeb',
+      text: `${n.quarantine.title}\n${n.quarantine.lines[0]}\n${n.quarantine.lines[2]}`,
+    },
+    {
+      id: 'kms',
+      x: 272,
+      y: 506,
+      w: 212,
+      h: 120,
+      stroke: '#64748b',
+      fill: '#f8fafc',
+      text: `${n.kms.title}\n${n.kms.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'obs',
+      x: 522,
+      y: 506,
+      w: 194,
+      h: 120,
+      stroke: '#64748b',
+      fill: '#f8fafc',
+      text: `${n.obs.title}\n${n.obs.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'console',
+      x: 758,
+      y: 506,
+      w: 258,
+      h: 120,
+      stroke: '#1d4ed8',
+      fill: '#eff6ff',
+      text: `${n.console.title}\n${n.console.lines.slice(0, 2).join('\n')}`,
+    },
+    {
+      id: 'api',
+      x: 1040,
+      y: 506,
+      w: 276,
+      h: 120,
+      stroke: '#7c3aed',
+      fill: '#f5f3ff',
+      text: `${n.api.title}\n${n.api.lines.slice(0, 2).join('\n')}`,
+    },
   ];
 
   const arrows = [
@@ -744,9 +922,23 @@ function makeExcalidrawArchitecture(locale) {
 fs.mkdirSync(OUT_DIR, { recursive: true });
 for (const locale of ['en', 'it']) {
   const suffix = locale === 'en' ? '' : '-it';
-  fs.writeFileSync(path.join(OUT_DIR, `siftlake-architecture${suffix}-dark.svg`), renderArchitectureSvg('dark', locale), 'utf8');
-  fs.writeFileSync(path.join(OUT_DIR, `siftlake-architecture${suffix}-light.svg`), renderArchitectureSvg('light', locale), 'utf8');
-  fs.writeFileSync(path.join(OUT_DIR, `siftlake-architecture${suffix}.excalidraw`), makeExcalidrawArchitecture(locale) + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(OUT_DIR, `siftlake-architecture${suffix}-dark.svg`),
+    renderArchitectureSvg('dark', locale),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(OUT_DIR, `siftlake-architecture${suffix}-light.svg`),
+    renderArchitectureSvg('light', locale),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(OUT_DIR, `siftlake-architecture${suffix}.excalidraw`),
+    makeExcalidrawArchitecture(locale) + '\n',
+    'utf8',
+  );
 }
 
-console.log('[diagrams] Generated bilingual EN + IT C4 SiftLake Architecture SVGs (dark/light) + Excalidraw in docs/assets/diagrams/');
+console.log(
+  '[diagrams] Generated bilingual EN + IT C4 SiftLake Architecture SVGs (dark/light) + Excalidraw in docs/assets/diagrams/',
+);

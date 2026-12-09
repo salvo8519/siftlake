@@ -13,9 +13,19 @@ import (
 	"github.com/universal-data-collector/go-collector/internal/config"
 )
 
-const ContractVersion = "1.0"
+const ContractVersion = "1.1"
 
-// JobSpec matches the Go -> Rust JSON input contract v1.0.
+// SupportedContractVersions lists report contract versions accepted from rust-engine.
+var SupportedContractVersions = map[string]bool{
+	"1.0": true,
+	"1.1": true,
+}
+
+func IsSupportedContractVersion(version string) bool {
+	return SupportedContractVersions[version]
+}
+
+// JobSpec matches the Go -> Rust JSON input contract v1.1 (backward-compatible with v1.0).
 type JobSpec struct {
 	ContractVersion string            `json:"contract_version"`
 	RunID           string            `json:"run_id"`
@@ -42,7 +52,7 @@ type EngineTargetSpec struct {
 	UpdateColumns   []string `json:"update_columns"`
 }
 
-// EngineReport matches the Rust -> Go JSON output contract v1.0 written to stdout.
+// EngineReport matches the Rust -> Go JSON output contract v1.1 (backward-compatible with v1.0) written to stdout.
 type EngineReport struct {
 	ContractVersion string             `json:"contract_version"`
 	RunID           string             `json:"run_id"`
@@ -116,8 +126,8 @@ func (e *CLIEngineExecutor) Execute(ctx context.Context, job JobSpec) (*EngineRe
 			}
 			return nil, fmt.Errorf("decode rust-engine stdout JSON: %w", decodeErr)
 		}
-		if report.ContractVersion != ContractVersion {
-			return nil, fmt.Errorf("rust-engine contract version mismatch: got %q want %q", report.ContractVersion, ContractVersion)
+		if !IsSupportedContractVersion(report.ContractVersion) {
+			return nil, fmt.Errorf("rust-engine contract version mismatch: got %q want one of [1.0, 1.1]", report.ContractVersion)
 		}
 		return &report, runErr
 	}

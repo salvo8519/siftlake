@@ -1,5 +1,5 @@
-import { ReactNode, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 
 function safeCopyText(text: string): void {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -41,14 +41,8 @@ interface DetailSectionProps {
 
 export function DetailSection({ title, children, noDivider = false }: DetailSectionProps) {
   return (
-    <section
-      className={`space-y-3 ${
-        noDivider ? '' : 'border-b border-[#dde3ec] dark:border-[#293545] pb-5'
-      }`}
-    >
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-        {title}
-      </h3>
+    <section className={`space-y-3 ${noDivider ? '' : 'border-b border-[#dde3ec] dark:border-[#293545] pb-5'}`}>
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{title}</h3>
       {children}
     </section>
   );
@@ -60,15 +54,7 @@ interface DetailGridProps {
 }
 
 export function DetailGrid({ children, columns = 2 }: DetailGridProps) {
-  return (
-    <dl
-      className={`grid grid-cols-1 gap-x-5 gap-y-3.5 ${
-        columns === 2 ? 'sm:grid-cols-2' : ''
-      }`}
-    >
-      {children}
-    </dl>
-  );
+  return <dl className={`grid grid-cols-1 gap-x-5 gap-y-3.5 ${columns === 2 ? 'sm:grid-cols-2' : ''}`}>{children}</dl>;
 }
 
 interface DetailFieldProps {
@@ -97,22 +83,15 @@ export function DetailField({
     window.setTimeout(() => setCopied(false), 1500);
   };
 
-  const isEmpty =
-    value === undefined ||
-    value === null ||
-    (typeof value === 'string' && value.trim() === '');
+  const isEmpty = value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
   return (
     <div className={fullWidth ? 'sm:col-span-2 min-w-0' : 'min-w-0'}>
       <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</dt>
       <dd className="mt-1 flex items-start gap-1.5 min-w-0">
         <div
-          className={`min-w-0 flex-1 break-words text-xs ${
-            mono ? 'font-mono text-[11px]' : ''
-          } ${
-            isEmpty
-              ? 'text-slate-400 dark:text-slate-500'
-              : 'text-slate-900 dark:text-slate-100'
+          className={`min-w-0 flex-1 break-words text-xs ${mono ? 'font-mono text-[11px]' : ''} ${
+            isEmpty ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
           } ${valueClassName}`}
         >
           {isEmpty ? '—' : value}
@@ -143,11 +122,7 @@ interface DetailCodeBlockProps {
   maxHeightClass?: string;
 }
 
-export function DetailCodeBlock({
-  label,
-  content,
-  maxHeightClass = 'max-h-72',
-}: DetailCodeBlockProps) {
+export function DetailCodeBlock({ label, content, maxHeightClass = 'max-h-72' }: DetailCodeBlockProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -159,13 +134,7 @@ export function DetailCodeBlock({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        {label ? (
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            {label}
-          </span>
-        ) : (
-          <span />
-        )}
+        {label ? <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</span> : <span />}
         <button
           type="button"
           onClick={handleCopy}

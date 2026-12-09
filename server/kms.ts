@@ -1,57 +1,24 @@
 import crypto from 'crypto';
-import { getConsoleDb } from './db.js';
+import type {
+  EnterpriseKmsConfig,
+  KeyRotationReport,
+  KmsHealthTestResult,
+  KmsProviderType,
+} from '../shared/types/security.js';
 import {
   decryptSecret,
   encryptSecret,
-  ensureActiveKeyVersion,
+  ensureActiveKeyVersionAsync,
+  ensureEncryptionKeyRingLoaded,
   isEncryptedSecret,
-  listLocalKeyVersions,
+  listLocalKeyVersionsAsync,
   maskSecretForUi,
+  registerKeyVersionInCache,
   resolveSecretUpdate,
 } from './crypto.js';
+import { kmsRepo } from './db/repositories/kmsRepo.js';
 
-export type KmsProviderType = 'local_env' | 'hashicorp_vault' | 'aws_kms' | 'gcp_kms';
-
-export interface EnterpriseKmsConfig {
-  provider: KmsProviderType;
-  vaultUrl: string;
-  vaultMount: string;
-  vaultKeyName: string;
-  vaultToken: string;
-  awsRegion: string;
-  awsKeyArn: string;
-  awsAccessKeyId: string;
-  awsSecretAccessKey: string;
-  gcpProject: string;
-  gcpLocation: string;
-  gcpKeyRing: string;
-  gcpCryptoKey: string;
-  gcpServiceAccountJson: string;
-  lastRotatedAt: string | null;
-}
-
-export interface KmsHealthTestResult {
-  ok: boolean;
-  reachable: boolean;
-  provider: KmsProviderType;
-  latencyMs: number;
-  message: string;
-  activeKeyVersion: number;
-}
-
-export interface KeyRotationReport {
-  previousVersion: number;
-  newVersion: number;
-  rotatedAt: string;
-  rotatedBy: string;
-  reencryptedEntities: {
-    connections: number;
-    webhooks: number;
-    securityConfigs: number;
-    mtlsCertificates: number;
-    totalSecretsReencrypted: number;
-  };
-}
+export type { EnterpriseKmsConfig, KeyRotationReport, KmsHealthTestResult, KmsProviderType };
 
 export function defaultKmsConfig(): EnterpriseKmsConfig {
   return {
@@ -151,15 +118,13 @@ function reencryptNestedSecrets(obj: unknown, targetVersion: number): { value: u
 }
 
 class EnterpriseKmsManager {
-  public getConfig(tenantId: string): EnterpriseKmsConfig {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT kms_json FROM enterprise_security_config WHERE tenant_id = ?')
-      .get(tenantId) as { kms_json: string } | undefined;
+  public async getConfig(tenantId: string): Promise<EnterpriseKmsConfig> {
+    await ensureEncryptionKeyRingLoaded();
+    const row = await kmsRepo.getEnterpriseSecurityRow(tenantId);
     const base = defaultKmsConfig();
-    if (!row || !row.kms_json) return base;
+    if (!row || !row.kms || Object.keys(row.kms).length === 0) return base;
     try {
-      const parsed = JSON.parse(row.kms_json) as Partial<EnterpriseKmsConfig>;
+      const parsed = row.kms as Partial<EnterpriseKmsConfig>;
       return {
         ...base,
         ...parsed,
@@ -172,13 +137,25 @@ class EnterpriseKmsManager {
     }
   }
 
-  public getPublicConfig(tenantId: string): EnterpriseKmsConfig & {
-    activeKeyVersion: number;
-    keyRing: Array<{ version: number; provider: string; active: boolean; createdBy: string; createdAt: string; retiredAt: string | null }>;
-  } {
-    const cfg = this.getConfig(tenantId);
-    const active = ensureActiveKeyVersion();
-    const ring = listLocalKeyVersions().map((k) => ({
+  public async getPublicConfig(tenantId: string): Promise<
+    EnterpriseKmsConfig & {
+      activeKeyVersion: number;
+      keyRing: Array<{
+        version: number;
+        provider: string;
+        active: boolean;
+        createdBy: string;
+        createdAt: string;
+        retiredAt: string | null;
+      }>;
+    }
+  > {
+    const [cfg, active, versions] = await Promise.all([
+      this.getConfig(tenantId),
+      ensureActiveKeyVersionAsync(),
+      listLocalKeyVersionsAsync(),
+    ]);
+    const ring = versions.map((k) => ({
       version: k.version,
       provider: k.provider,
       active: k.active,
@@ -196,18 +173,14 @@ class EnterpriseKmsManager {
     };
   }
 
-  public saveConfig(tenantId: string, incoming: Partial<EnterpriseKmsConfig>): EnterpriseKmsConfig {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT oidc_json, kms_json, queue_json FROM enterprise_security_config WHERE tenant_id = ?')
-      .get(tenantId) as { oidc_json: string; kms_json: string; queue_json: string } | undefined;
-    const prevRaw = row?.kms_json ? (JSON.parse(row.kms_json) as Partial<EnterpriseKmsConfig>) : {};
+  public async saveConfig(tenantId: string, incoming: Partial<EnterpriseKmsConfig>): Promise<EnterpriseKmsConfig> {
+    await ensureEncryptionKeyRingLoaded();
+    const row = await kmsRepo.getEnterpriseSecurityRow(tenantId);
+    const prevRaw = (row?.kms ?? {}) as Partial<EnterpriseKmsConfig>;
     const base = defaultKmsConfig();
 
     const validProvider: KmsProviderType =
-      incoming.provider === 'hashicorp_vault' ||
-      incoming.provider === 'aws_kms' ||
-      incoming.provider === 'gcp_kms'
+      incoming.provider === 'hashicorp_vault' || incoming.provider === 'aws_kms' || incoming.provider === 'gcp_kms'
         ? incoming.provider
         : 'local_env';
 
@@ -215,7 +188,8 @@ class EnterpriseKmsManager {
       provider: validProvider,
       vaultUrl: String(incoming.vaultUrl ?? prevRaw.vaultUrl ?? base.vaultUrl).trim(),
       vaultMount: String(incoming.vaultMount ?? prevRaw.vaultMount ?? base.vaultMount).trim() || 'transit',
-      vaultKeyName: String(incoming.vaultKeyName ?? prevRaw.vaultKeyName ?? base.vaultKeyName).trim() || 'udc-master-key',
+      vaultKeyName:
+        String(incoming.vaultKeyName ?? prevRaw.vaultKeyName ?? base.vaultKeyName).trim() || 'udc-master-key',
       vaultToken: resolveSecretUpdate(incoming.vaultToken, prevRaw.vaultToken ?? ''),
       awsRegion: String(incoming.awsRegion ?? prevRaw.awsRegion ?? base.awsRegion).trim() || 'eu-west-1',
       awsKeyArn: String(incoming.awsKeyArn ?? prevRaw.awsKeyArn ?? base.awsKeyArn).trim(),
@@ -229,128 +203,68 @@ class EnterpriseKmsManager {
       lastRotatedAt: prevRaw.lastRotatedAt ?? null,
     };
 
-    const now = new Date().toISOString();
-    db.prepare(
-      `INSERT INTO enterprise_security_config (tenant_id, oidc_json, kms_json, queue_json, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (tenant_id) DO UPDATE SET kms_json = excluded.kms_json, updated_at = excluded.updated_at`,
-    ).run(tenantId, row?.oidc_json ?? '{}', JSON.stringify(stored), row?.queue_json ?? '{}', now);
-
+    await kmsRepo.saveKmsConfig(tenantId, stored as unknown as Record<string, unknown>, new Date());
     return this.getConfig(tenantId);
   }
 
   /**
    * Zero-Downtime Master Key Rotation: creates a new key version in `encryption_keys`
    * and atomically re-encrypts all stored secrets across connections, webhooks,
-   * security configs, and mTLS private keys inside a single transaction.
+   * security configs, and mTLS private keys inside a single PostgreSQL transaction.
    */
-  public rotateMasterKey(tenantId: string, actor: string): KeyRotationReport {
-    const db = getConsoleDb();
-    const prev = ensureActiveKeyVersion();
+  public async rotateMasterKey(tenantId: string, actor: string): Promise<KeyRotationReport> {
+    const prev = await ensureActiveKeyVersionAsync();
     const newVersion = prev.version + 1;
     const newSalt = crypto.randomBytes(16).toString('hex');
-    const now = new Date().toISOString();
-    const cfg = this.getConfig(tenantId);
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const cfg = await this.getConfig(tenantId);
 
-    let connectionsCount = 0;
-    let webhooksCount = 0;
-    let securityConfigsCount = 0;
-    let mtlsCount = 0;
-    let totalSecrets = 0;
+    // Stage the candidate key version in cache so re-encryption derives v(N+1) deterministically
+    registerKeyVersionInCache({
+      version: newVersion,
+      provider: cfg.provider,
+      salt: newSalt,
+      active: true,
+      createdBy: actor,
+      createdAt: now,
+      retiredAt: null,
+    });
 
-    db.exec('BEGIN');
     try {
-      db.prepare('UPDATE encryption_keys SET active = 0, retired_at = ? WHERE active = 1').run(now);
-      db.prepare(
-        `INSERT INTO encryption_keys (version, provider, salt, active, created_by, created_at)
-         VALUES (?, ?, ?, 1, ?, ?)`,
-      ).run(newVersion, cfg.provider, newSalt, actor, now);
+      const reencryptedEntities = await kmsRepo.rotateMasterKeyAndReencryptAll({
+        newVersion,
+        provider: cfg.provider,
+        newSalt,
+        actor,
+        now: nowDate,
+        nowIso: now,
+        transforms: {
+          reencryptNested: reencryptNestedSecrets,
+          reencryptSingle: (stored: string, targetVersion: number) => {
+            if (stored && isEncryptedSecret(stored)) {
+              const plain = decryptSecret(stored);
+              return { value: encryptSecret(plain, targetVersion), changed: true };
+            }
+            return { value: stored, changed: false };
+          },
+        },
+      });
 
-      // 1. Re-encrypt tenant_connections secrets
-      const connRows = db.prepare('SELECT tenant_id, config_json FROM tenant_connections').all() as Array<{
-        tenant_id: string;
-        config_json: string;
-      }>;
-      const updateConn = db.prepare('UPDATE tenant_connections SET config_json = ?, updated_at = ? WHERE tenant_id = ?');
-      for (const r of connRows) {
-        const parsed = JSON.parse(r.config_json);
-        const re = reencryptNestedSecrets(parsed, newVersion);
-        if (re.count > 0) {
-          updateConn.run(JSON.stringify(re.value), now, r.tenant_id);
-          connectionsCount++;
-          totalSecrets += re.count;
-        }
-      }
+      await ensureEncryptionKeyRingLoaded(true);
 
-      // 2. Re-encrypt alert_webhooks signing secrets
-      const whRows = db.prepare('SELECT id, secret_enc FROM alert_webhooks').all() as Array<{
-        id: string;
-        secret_enc: string;
-      }>;
-      const updateWh = db.prepare('UPDATE alert_webhooks SET secret_enc = ?, updated_at = ? WHERE id = ?');
-      for (const r of whRows) {
-        if (r.secret_enc && isEncryptedSecret(r.secret_enc)) {
-          const plain = decryptSecret(r.secret_enc);
-          updateWh.run(encryptSecret(plain, newVersion), now, r.id);
-          webhooksCount++;
-          totalSecrets++;
-        }
-      }
-
-      // 3. Re-encrypt enterprise_security_config (OIDC client secrets, Vault tokens, AWS/GCP creds)
-      const secRows = db
-        .prepare('SELECT tenant_id, oidc_json, kms_json, queue_json FROM enterprise_security_config')
-        .all() as Array<{ tenant_id: string; oidc_json: string; kms_json: string; queue_json: string }>;
-      const updateSec = db.prepare(
-        'UPDATE enterprise_security_config SET oidc_json = ?, kms_json = ?, updated_at = ? WHERE tenant_id = ?',
-      );
-      for (const r of secRows) {
-        const oidcRe = reencryptNestedSecrets(JSON.parse(r.oidc_json || '{}'), newVersion);
-        const kmsObj = JSON.parse(r.kms_json || '{}') as Record<string, unknown>;
-        kmsObj.lastRotatedAt = now;
-        const kmsRe = reencryptNestedSecrets(kmsObj, newVersion);
-        updateSec.run(JSON.stringify(oidcRe.value), JSON.stringify(kmsRe.value), now, r.tenant_id);
-        securityConfigsCount++;
-        totalSecrets += oidcRe.count + kmsRe.count;
-      }
-
-      // 4. Re-encrypt mTLS private keys
-      const mtlsRows = db.prepare('SELECT tenant_id, service_key, key_pem_enc FROM mtls_certificates').all() as Array<{
-        tenant_id: string;
-        service_key: string;
-        key_pem_enc: string;
-      }>;
-      const updateMtls = db.prepare(
-        'UPDATE mtls_certificates SET key_pem_enc = ?, updated_at = ? WHERE tenant_id = ? AND service_key = ?',
-      );
-      for (const r of mtlsRows) {
-        if (r.key_pem_enc && isEncryptedSecret(r.key_pem_enc)) {
-          const plain = decryptSecret(r.key_pem_enc);
-          updateMtls.run(encryptSecret(plain, newVersion), now, r.tenant_id, r.service_key);
-          mtlsCount++;
-          totalSecrets++;
-        }
-      }
-
-      db.exec('COMMIT');
+      return {
+        previousVersion: prev.version,
+        newVersion,
+        rotatedAt: now,
+        rotatedBy: actor,
+        reencryptedEntities,
+      };
     } catch (err) {
-      db.exec('ROLLBACK');
+      // Reload cache from DB on transaction rollback so stale staged version is purged
+      await ensureEncryptionKeyRingLoaded(true);
       throw err;
     }
-
-    return {
-      previousVersion: prev.version,
-      newVersion,
-      rotatedAt: now,
-      rotatedBy: actor,
-      reencryptedEntities: {
-        connections: connectionsCount,
-        webhooks: webhooksCount,
-        securityConfigs: securityConfigsCount,
-        mtlsCertificates: mtlsCount,
-        totalSecretsReencrypted: totalSecrets,
-      },
-    };
   }
 
   /**
@@ -358,8 +272,7 @@ class EnterpriseKmsManager {
    */
   public async testKmsProvider(tenantId: string): Promise<KmsHealthTestResult> {
     const start = Date.now();
-    const cfg = this.getConfig(tenantId);
-    const active = ensureActiveKeyVersion();
+    const [cfg, active] = await Promise.all([this.getConfig(tenantId), ensureActiveKeyVersionAsync()]);
 
     if (cfg.provider === 'local_env') {
       const probe = `udc-kms-probe-${Date.now()}`;
@@ -491,7 +404,8 @@ class EnterpriseKmsManager {
         reachable: false,
         provider: 'gcp_kms',
         latencyMs: Date.now() - start,
-        message: 'Configurazione GCP Cloud KMS incompleta: imposta Project, Location, KeyRing, CryptoKey e Service Account JSON.',
+        message:
+          'Configurazione GCP Cloud KMS incompleta: imposta Project, Location, KeyRing, CryptoKey e Service Account JSON.',
         activeKeyVersion: active.version,
       };
     }

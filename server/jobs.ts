@@ -1,113 +1,54 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { getConsoleDb } from './db.js';
+import type {
+  CollectorJobRecord,
+  JobExtractionMode,
+  JobMatchCandidate,
+  JobMatchPreviewResult,
+} from '../shared/types/jobs.js';
+import type { RemoteFileDescriptor, RemoteFileOrigin } from './adapters/types.js';
+import {
+  calendarManager,
+  cronToVisualConfig,
+  evaluateSchedule,
+  type JobScheduleConfig,
+  type ScheduleCalendarRecord,
+  sanitizeScheduleConfig,
+} from './calendars.js';
+import { type CollectorJobDbRow, jobsRepo } from './db/repositories/jobsRepo.js';
+import { toIso, toIsoOrNull } from './db/repositories/utils.js';
 import {
   ALL_UNIVERSAL_FORMATS,
   compileSafeRegex,
   decodePayloadToBuffer,
   inferFormatFromFilename,
   listZipArchiveEntries,
-  ParserOptions,
-  UniversalFormat,
+  type ParserOptions,
+  type UniversalFormat,
 } from './parsers.js';
-import {
-  calendarManager,
-  cronToVisualConfig,
-  evaluateSchedule,
-  type JobScheduleConfig,
-  sanitizeScheduleConfig,
-  type ScheduleCalendarRecord,
-  type SchedulePreviewRun,
-} from './calendars.js';
 import { parseCronExpression } from './scheduler.js';
 import type { VirtualFile } from './tenantStore.js';
-import type { RemoteFileDescriptor, RemoteFileOrigin } from './adapters/types.js';
 
-export type JobExtractionMode = 'latest' | 'incremental' | 'aggregate';
+export type { CollectorJobRecord, JobExtractionMode, JobMatchCandidate, JobMatchPreviewResult };
 
-export interface CollectorJobRecord {
-  id: string;
-  tenantId: string;
-  name: string;
-  description: string;
-  sourceId: string;
-  cronExpression: string;
-  scheduleConfig: JobScheduleConfig;
-  scheduleSummaryIt: string;
-  scheduleSummaryEn: string;
-  mode: JobExtractionMode;
-  basePath: string;
-  recursive: boolean;
-  includeRegex: string;
-  excludeRegex: string;
-  fileFormats: UniversalFormat[];
-  parserOptions: ParserOptions;
-  retryMax: number;
-  timeoutSeconds: number;
-  enabled: boolean;
-  lastRunAt: string | null;
-  lastStatus: string | null;
-  lastMatchedCount: number;
-  nextRunAt: string | null;
-  upcomingRuns: SchedulePreviewRun[];
-  skippedRunsCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface JobMatchCandidate {
-  path: string;
-  filename: string;
-  format: UniversalFormat;
-  sizeBytes: number;
-  updatedAt: string;
-  origin: RemoteFileOrigin;
-  status: 'MATCHED' | 'EXCLUDED' | 'FORMAT_MISMATCH' | 'PATH_MISMATCH';
-  reason: string;
-  fileId?: string;
-}
-
-export interface JobMatchPreviewResult {
-  ok: boolean;
-  regexError?: string;
-  summary: {
-    totalScanned: number;
-    matchedCount: number;
-    excludedCount: number;
-    ignoredCount: number;
-  };
-  matches: JobMatchCandidate[];
-}
-
-function mapJobRow(row: Record<string, unknown>, calendarMap?: Map<string, ScheduleCalendarRecord>): CollectorJobRecord {
-  const cronExpression = String(row.cron_expression ?? '0 */6 * * *');
-  const enabled = Number(row.enabled ?? 1) === 1;
-  let fileFormats: UniversalFormat[] = ['csv'];
-  let parserOptions: ParserOptions = {};
-  try {
-    const parsed = JSON.parse(String(row.file_formats_json ?? '["csv"]'));
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      fileFormats = parsed.filter((f): f is UniversalFormat => ALL_UNIVERSAL_FORMATS.includes(f));
-    }
-  } catch {
-    fileFormats = ['csv'];
-  }
-  try {
-    const parsedOpts = JSON.parse(String(row.parser_options_json ?? '{}'));
-    if (parsedOpts && typeof parsedOpts === 'object') parserOptions = parsedOpts as ParserOptions;
-  } catch {
-    parserOptions = {};
-  }
+function mapJobRow(row: CollectorJobDbRow, calendarMap?: Map<string, ScheduleCalendarRecord>): CollectorJobRecord {
+  const cronExpression = row.cronExpression ?? '0 */6 * * *';
+  const enabled = Boolean(row.enabled);
+  const rawFormats = Array.isArray(row.fileFormats) ? row.fileFormats : ['csv'];
+  const fileFormats = rawFormats.filter((f): f is UniversalFormat =>
+    ALL_UNIVERSAL_FORMATS.includes(f as UniversalFormat),
+  );
+  const safeFormats: UniversalFormat[] = fileFormats.length > 0 ? fileFormats : ['csv'];
+  const parserOptions: ParserOptions =
+    row.parserOptions && typeof row.parserOptions === 'object' ? (row.parserOptions as ParserOptions) : {};
 
   let scheduleConfig: JobScheduleConfig;
-  if (row.schedule_config_json) {
-    try {
-      const parsedCfg = JSON.parse(String(row.schedule_config_json)) as Partial<JobScheduleConfig>;
-      scheduleConfig = sanitizeScheduleConfig(parsedCfg, cronExpression).scheduleConfig;
-    } catch {
-      scheduleConfig = cronToVisualConfig(cronExpression).config;
-    }
+  if (row.scheduleConfig && typeof row.scheduleConfig === 'object') {
+    scheduleConfig = sanitizeScheduleConfig(
+      row.scheduleConfig as Partial<JobScheduleConfig>,
+      cronExpression,
+    ).scheduleConfig;
   } else {
     scheduleConfig = cronToVisualConfig(cronExpression).config;
   }
@@ -123,35 +64,33 @@ function mapJobRow(row: Record<string, unknown>, calendarMap?: Map<string, Sched
   const evaluation = evaluateSchedule(cronExpression, scheduleConfig, linkedCalendars, { count: 5 });
 
   return {
-    id: String(row.id),
-    tenantId: String(row.tenant_id),
-    name: String(row.name),
-    description: String(row.description ?? ''),
-    sourceId: String(row.source_id),
+    id: row.id,
+    tenantId: row.tenantId,
+    name: row.name,
+    description: row.description ?? '',
+    sourceId: row.sourceId,
     cronExpression,
     scheduleConfig,
     scheduleSummaryIt: evaluation.summaryIt,
     scheduleSummaryEn: evaluation.summaryEn,
-    mode: (['latest', 'incremental', 'aggregate'].includes(String(row.mode))
-      ? String(row.mode)
-      : 'latest') as JobExtractionMode,
-    basePath: String(row.base_path ?? '/'),
-    recursive: Number(row.recursive ?? 1) === 1,
-    includeRegex: String(row.include_regex ?? ''),
-    excludeRegex: String(row.exclude_regex ?? ''),
-    fileFormats,
+    mode: (['latest', 'incremental', 'aggregate'].includes(row.mode) ? row.mode : 'latest') as JobExtractionMode,
+    basePath: row.basePath ?? '/',
+    recursive: Boolean(row.recursive),
+    includeRegex: row.includeRegex ?? '',
+    excludeRegex: row.excludeRegex ?? '',
+    fileFormats: safeFormats,
     parserOptions,
-    retryMax: Number(row.retry_max ?? 3),
-    timeoutSeconds: Number(row.timeout_seconds ?? 60),
+    retryMax: Number(row.retryMax ?? 3),
+    timeoutSeconds: Number(row.timeoutSeconds ?? 60),
     enabled,
-    lastRunAt: row.last_run_at ? String(row.last_run_at) : null,
-    lastStatus: row.last_status ? String(row.last_status) : null,
-    lastMatchedCount: Number(row.last_matched_count ?? 0),
+    lastRunAt: toIsoOrNull(row.lastRunAt),
+    lastStatus: row.lastStatus ?? null,
+    lastMatchedCount: Number(row.lastMatchedCount ?? 0),
     nextRunAt: enabled ? evaluation.nextRunAt : null,
     upcomingRuns: enabled ? evaluation.upcomingRuns : [],
     skippedRunsCount: enabled ? evaluation.skippedRuns.length : 0,
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
   };
 }
 
@@ -160,7 +99,8 @@ function scanLocalDirectory(
   basePath: string,
   recursive: boolean,
 ): Array<{ fullPath: string; relPath: string; filename: string; sizeBytes: number; updatedAt: string }> {
-  const results: Array<{ fullPath: string; relPath: string; filename: string; sizeBytes: number; updatedAt: string }> = [];
+  const results: Array<{ fullPath: string; relPath: string; filename: string; sizeBytes: number; updatedAt: string }> =
+    [];
   const cleaned = basePath.trim().replace(/^\/+/, '');
   if (!cleaned) return results;
 
@@ -218,28 +158,27 @@ function scanLocalDirectory(
 }
 
 class CollectorJobManager {
-  public ensureDefaultJobs(tenantId: string): void {
-    const db = getConsoleDb();
-    const existing = db
-      .prepare('SELECT COUNT(*) AS cnt FROM collector_jobs WHERE tenant_id = ?')
-      .get(tenantId) as { cnt: number };
-    if (Number(existing?.cnt ?? 0) > 0) return;
+  public async ensureDefaultJobs(tenantId: string): Promise<void> {
+    const existingCount = await jobsRepo.countByTenant(tenantId);
+    if (existingCount > 0) return;
 
-    const now = new Date().toISOString();
+    const now = new Date();
     const defaults = [
       {
         id: 'job_omi_sftp_sync',
         name: 'OMI SFTP Listings Sync',
-        description: 'Estrae i file CSV/XLSX OMI caricati su SFTP filtrati per prefisso listings e scompatta eventuali ZIP.',
+        description:
+          'Estrae i file CSV/XLSX OMI caricati su SFTP filtrati per prefisso listings e scompatta eventuali ZIP.',
         sourceId: 're_sftp_listings',
         cronExpression: '0 */6 * * *',
         mode: 'latest',
         basePath: '/upload',
-        recursive: 1,
+        recursive: true,
         includeRegex: '^listings_.*\\.(csv|xlsx|zip)$',
         excludeRegex: '.*(_tmp|\\.bak)$',
         fileFormats: ['csv', 'xlsx', 'zip'],
         parserOptions: { delimiter: 'auto', unpackArchives: true },
+        now,
       },
       {
         id: 'job_mit_http_poll',
@@ -249,87 +188,56 @@ class CollectorJobManager {
         cronExpression: '*/30 * * * *',
         mode: 'incremental',
         basePath: '/api/v1/works',
-        recursive: 0,
+        recursive: false,
         includeRegex: '.*\\.(json|jsonl|xml)$',
         excludeRegex: '',
         fileFormats: ['json', 'jsonl', 'xml'],
         parserOptions: { unpackArchives: false },
+        now,
       },
       {
         id: 'job_catasto_local_aggregate',
         name: 'Real Estate Multi-File Aggregation',
-        description: 'Scansiona tests/fixtures e aggrega tutti i file CSV/TXT/XLSX/PDF corrispondenti in un unico batch.',
+        description:
+          'Scansiona tests/fixtures e aggrega tutti i file CSV/TXT/XLSX/PDF corrispondenti in un unico batch.',
         sourceId: 'public_csv_feed',
         cronExpression: '15 2 * * *',
         mode: 'aggregate',
         basePath: 'tests/fixtures',
-        recursive: 1,
+        recursive: true,
         includeRegex: '^sample_real_estate.*\\.(csv|txt|xlsx|pdf|zip)$',
         excludeRegex: '^~\\$|.*\\.tmp$',
         fileFormats: ['csv', 'txt', 'xlsx', 'pdf', 'zip'],
         parserOptions: { delimiter: 'auto', unpackArchives: true },
+        now,
       },
     ];
 
-    const stmt = db.prepare(
-      `INSERT OR IGNORE INTO collector_jobs (
-        id, tenant_id, name, description, source_id, cron_expression, mode, base_path,
-        recursive, include_regex, exclude_regex, file_formats_json, parser_options_json,
-        retry_max, timeout_seconds, enabled, last_run_at, last_status, last_matched_count,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 3, 60, 1, NULL, NULL, 0, ?, ?)`,
-    );
-
-    for (const d of defaults) {
-      stmt.run(
-        d.id,
-        tenantId,
-        d.name,
-        d.description,
-        d.sourceId,
-        d.cronExpression,
-        d.mode,
-        d.basePath,
-        d.recursive,
-        d.includeRegex,
-        d.excludeRegex,
-        JSON.stringify(d.fileFormats),
-        JSON.stringify(d.parserOptions),
-        now,
-        now,
-      );
-    }
+    await jobsRepo.insertDefaultsIfMissing(tenantId, defaults);
   }
 
-  private buildCalendarMap(tenantId: string): Map<string, ScheduleCalendarRecord> {
+  private async buildCalendarMap(tenantId: string): Promise<Map<string, ScheduleCalendarRecord>> {
     const map = new Map<string, ScheduleCalendarRecord>();
-    for (const cal of calendarManager.listCalendars(tenantId)) {
+    for (const cal of await calendarManager.listCalendars(tenantId)) {
       map.set(cal.id, cal);
     }
     return map;
   }
 
-  public listJobs(tenantId: string): CollectorJobRecord[] {
-    this.ensureDefaultJobs(tenantId);
-    const calMap = this.buildCalendarMap(tenantId);
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM collector_jobs WHERE tenant_id = ? ORDER BY created_at ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listJobs(tenantId: string): Promise<CollectorJobRecord[]> {
+    await this.ensureDefaultJobs(tenantId);
+    const [calMap, rows] = await Promise.all([this.buildCalendarMap(tenantId), jobsRepo.list(tenantId)]);
     return rows.map((r) => mapJobRow(r, calMap));
   }
 
-  public getJob(tenantId: string, id: string): CollectorJobRecord | null {
-    this.ensureDefaultJobs(tenantId);
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT * FROM collector_jobs WHERE tenant_id = ? AND id = ?')
-      .get(tenantId, id) as Record<string, unknown> | undefined;
+  public async getJob(tenantId: string, id: string): Promise<CollectorJobRecord | null> {
+    await this.ensureDefaultJobs(tenantId);
+    const row = await jobsRepo.getById(tenantId, id);
     if (!row) return null;
-    return mapJobRow(row, this.buildCalendarMap(tenantId));
+    return mapJobRow(row, await this.buildCalendarMap(tenantId));
   }
 
-  public createJob(
+  public async createJob(
     tenantId: string,
     input: {
       name: string;
@@ -348,7 +256,7 @@ class CollectorJobManager {
       timeoutSeconds?: number;
       enabled?: boolean;
     },
-  ): CollectorJobRecord {
+  ): Promise<CollectorJobRecord> {
     const name = input.name.trim();
     if (!name) throw new Error('Job name is required.');
     if (!input.sourceId.trim()) throw new Error('Target source is required.');
@@ -369,42 +277,30 @@ class CollectorJobManager {
     if (formats.length === 0) throw new Error('Select at least one file format.');
 
     const id = `job_${crypto.randomBytes(5).toString('hex')}`;
-    const now = new Date().toISOString();
-    const db = getConsoleDb();
-
-    db.prepare(
-      `INSERT INTO collector_jobs (
-        id, tenant_id, name, description, source_id, cron_expression, schedule_config_json, mode, base_path,
-        recursive, include_regex, exclude_regex, file_formats_json, parser_options_json,
-        retry_max, timeout_seconds, enabled, last_run_at, last_status, last_matched_count,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?)`,
-    ).run(
+    const inserted = await jobsRepo.insert(tenantId, {
       id,
-      tenantId,
       name,
-      (input.description ?? '').trim(),
-      input.sourceId.trim(),
-      resolvedCron,
-      JSON.stringify(scheduleConfig),
-      input.mode ?? 'incremental',
-      (input.basePath ?? '/').trim() || '/',
-      input.recursive === false ? 0 : 1,
-      (input.includeRegex ?? '').trim(),
-      (input.excludeRegex ?? '').trim(),
-      JSON.stringify(formats),
-      JSON.stringify(input.parserOptions ?? {}),
-      Math.max(1, Math.min(10, Number(input.retryMax ?? 3))),
-      Math.max(5, Math.min(600, Number(input.timeoutSeconds ?? 60))),
-      input.enabled === false ? 0 : 1,
-      now,
-      now,
-    );
+      description: (input.description ?? '').trim(),
+      sourceId: input.sourceId.trim(),
+      cronExpression: resolvedCron,
+      scheduleConfig: scheduleConfig as unknown as Record<string, unknown>,
+      mode: input.mode ?? 'incremental',
+      basePath: (input.basePath ?? '/').trim() || '/',
+      recursive: input.recursive !== false,
+      includeRegex: (input.includeRegex ?? '').trim(),
+      excludeRegex: (input.excludeRegex ?? '').trim(),
+      fileFormats: formats,
+      parserOptions: (input.parserOptions ?? {}) as Record<string, unknown>,
+      retryMax: Math.max(1, Math.min(10, Number(input.retryMax ?? 3))),
+      timeoutSeconds: Math.max(5, Math.min(600, Number(input.timeoutSeconds ?? 60))),
+      enabled: input.enabled !== false,
+      now: new Date(),
+    });
 
-    return this.getJob(tenantId, id)!;
+    return mapJobRow(inserted, await this.buildCalendarMap(tenantId));
   }
 
-  public updateJob(
+  public async updateJob(
     tenantId: string,
     id: string,
     patch: Partial<{
@@ -424,8 +320,8 @@ class CollectorJobManager {
       timeoutSeconds: number;
       enabled: boolean;
     }>,
-  ): CollectorJobRecord | null {
-    const current = this.getJob(tenantId, id);
+  ): Promise<CollectorJobRecord | null> {
+    const current = await this.getJob(tenantId, id);
     if (!current) return null;
 
     const rawCron = patch.cronExpression !== undefined ? patch.cronExpression.trim() : current.cronExpression;
@@ -433,10 +329,7 @@ class CollectorJobManager {
     let nextScheduleConfig = current.scheduleConfig;
 
     if (patch.scheduleConfig !== undefined) {
-      const sanitized = sanitizeScheduleConfig(
-        { ...current.scheduleConfig, ...patch.scheduleConfig },
-        rawCron,
-      );
+      const sanitized = sanitizeScheduleConfig({ ...current.scheduleConfig, ...patch.scheduleConfig }, rawCron);
       nextCron = sanitized.cronExpression;
       nextScheduleConfig = sanitized.scheduleConfig;
     } else if (patch.cronExpression !== undefined) {
@@ -460,52 +353,34 @@ class CollectorJobManager {
         : current.fileFormats;
     if (nextFormats.length === 0) throw new Error('Select at least one file format.');
 
-    const now = new Date().toISOString();
-    const db = getConsoleDb();
-    db.prepare(
-      `UPDATE collector_jobs
-       SET name = ?, description = ?, source_id = ?, cron_expression = ?, schedule_config_json = ?, mode = ?, base_path = ?,
-           recursive = ?, include_regex = ?, exclude_regex = ?, file_formats_json = ?,
-           parser_options_json = ?, retry_max = ?, timeout_seconds = ?, enabled = ?, updated_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(
-      patch.name !== undefined ? patch.name.trim() : current.name,
-      patch.description !== undefined ? patch.description.trim() : current.description,
-      patch.sourceId !== undefined ? patch.sourceId.trim() : current.sourceId,
-      nextCron,
-      JSON.stringify(nextScheduleConfig),
-      patch.mode ?? current.mode,
-      patch.basePath !== undefined ? patch.basePath.trim() || '/' : current.basePath,
-      (patch.recursive ?? current.recursive) ? 1 : 0,
-      nextInc,
-      nextExc,
-      JSON.stringify(nextFormats),
-      JSON.stringify(patch.parserOptions ?? current.parserOptions),
-      Math.max(1, Math.min(10, Number(patch.retryMax ?? current.retryMax))),
-      Math.max(5, Math.min(600, Number(patch.timeoutSeconds ?? current.timeoutSeconds))),
-      (patch.enabled ?? current.enabled) ? 1 : 0,
-      now,
-      tenantId,
-      id,
-    );
+    const updated = await jobsRepo.update(tenantId, id, {
+      name: patch.name !== undefined ? patch.name.trim() : current.name,
+      description: patch.description !== undefined ? patch.description.trim() : current.description,
+      sourceId: patch.sourceId !== undefined ? patch.sourceId.trim() : current.sourceId,
+      cronExpression: nextCron,
+      scheduleConfig: nextScheduleConfig as unknown as Record<string, unknown>,
+      mode: patch.mode ?? current.mode,
+      basePath: patch.basePath !== undefined ? patch.basePath.trim() || '/' : current.basePath,
+      recursive: patch.recursive ?? current.recursive,
+      includeRegex: nextInc,
+      excludeRegex: nextExc,
+      fileFormats: nextFormats,
+      parserOptions: (patch.parserOptions ?? current.parserOptions) as Record<string, unknown>,
+      retryMax: Math.max(1, Math.min(10, Number(patch.retryMax ?? current.retryMax))),
+      timeoutSeconds: Math.max(5, Math.min(600, Number(patch.timeoutSeconds ?? current.timeoutSeconds))),
+      enabled: patch.enabled ?? current.enabled,
+      now: new Date(),
+    });
 
-    return this.getJob(tenantId, id);
+    return updated ? mapJobRow(updated, await this.buildCalendarMap(tenantId)) : null;
   }
 
-  public deleteJob(tenantId: string, id: string): boolean {
-    const db = getConsoleDb();
-    const res = db.prepare('DELETE FROM collector_jobs WHERE tenant_id = ? AND id = ?').run(tenantId, id);
-    return Number(res.changes) > 0;
+  public async deleteJob(tenantId: string, id: string): Promise<boolean> {
+    return jobsRepo.delete(tenantId, id);
   }
 
-  public recordJobRunOutcome(tenantId: string, id: string, status: string, matchedCount: number): void {
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-    db.prepare(
-      `UPDATE collector_jobs
-       SET last_run_at = ?, last_status = ?, last_matched_count = ?, updated_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(now, status, matchedCount, now, tenantId, id);
+  public async recordJobRunOutcome(tenantId: string, id: string, status: string, matchedCount: number): Promise<void> {
+    await jobsRepo.recordRunOutcome(tenantId, id, status, matchedCount, new Date());
   }
 
   public evaluateMatches(options: {

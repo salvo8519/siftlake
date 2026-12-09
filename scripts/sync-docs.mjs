@@ -14,14 +14,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildOpenApiSpec, APP_VERSION, API_VERSION } from '../server/openapi.ts';
+import { SYSTEM_ROLE_SEEDS } from '../server/db/migrate.ts';
+import { API_VERSION, APP_VERSION, buildOpenApiSpec } from '../server/openapi.ts';
 import {
   ALL_PERMISSIONS,
   API_KEY_TIER_PRESETS,
-  MIN_API_KEY_RATE_LIMIT,
+  MAX_API_KEY_DAILY_QUOTA,
   MAX_API_KEY_RATE_LIMIT,
   MIN_API_KEY_DAILY_QUOTA,
-  MAX_API_KEY_DAILY_QUOTA,
+  MIN_API_KEY_RATE_LIMIT,
 } from '../server/platform.ts';
 import { ALL_CONNECTOR_TYPES, ALL_SOURCE_FORMATS } from '../server/tenantStore.ts';
 
@@ -49,25 +50,6 @@ function extractUnionLiterals(filePath, typeName) {
   return literals;
 }
 
-function extractSystemRolesFromDb(dbFilePath) {
-  const source = fs.readFileSync(dbFilePath, 'utf8');
-  const roleCallRe =
-    /seedRole\.run\(\s*'([^']+)',\s*'([^']+)',\s*'([^']+)',\s*'([^']+)',\s*JSON\.stringify\(\[([\s\S]*?)\]\)/g;
-  const roles = [];
-  let match;
-  while ((match = roleCallRe.exec(source)) !== null) {
-    const [, , code, name, description, permsRaw] = match;
-    const perms = [];
-    const pRe = /'([^']+)'/g;
-    let pm;
-    while ((pm = pRe.exec(permsRaw)) !== null) {
-      perms.push(pm[1]);
-    }
-    roles.push({ code, name, description, permissions: perms });
-  }
-  return roles;
-}
-
 function parseEnvExample(envPath) {
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
   const sections = [];
@@ -81,14 +63,20 @@ function parseEnvExample(envPath) {
       continue;
     }
     if (line.startsWith('#')) {
-      const text = line.replace(/^#+\s*/, '').replace(/^---\s*|\s*---$/g, '').trim();
+      const text = line
+        .replace(/^#+\s*/, '')
+        .replace(/^---\s*|\s*---$/g, '')
+        .trim();
       if (text) commentBuffer.push(text);
       continue;
     }
     const eqIdx = line.indexOf('=');
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
-    const val = line.slice(eqIdx + 1).trim().replace(/^"(.*)"$/, '$1');
+    const val = line
+      .slice(eqIdx + 1)
+      .trim()
+      .replace(/^"(.*)"$/, '$1');
 
     if (commentBuffer.length > 0 && currentSection.vars.length > 0) {
       sections.push(currentSection);
@@ -129,15 +117,14 @@ function buildApiEndpointsMarkdown(spec, locale) {
     '',
     isIt ? '## Schemi di Autenticazione' : '## Authentication Schemes',
     '',
-    isIt
-      ? '| Schema | Tipo | Header / Formato | Descrizione |'
-      : '| Scheme | Type | Header / Format | Description |',
+    isIt ? '| Schema | Tipo | Header / Formato | Descrizione |' : '| Scheme | Type | Header / Format | Description |',
     '| ------ | ---- | --------------- | ----------- |',
   ];
 
   const schemes = spec.components?.securitySchemes ?? {};
   for (const [name, cfg] of Object.entries(schemes)) {
-    const location = cfg.type === 'apiKey' ? `Header \`${cfg.name}\`` : `${cfg.scheme} (${cfg.bearerFormat ?? 'token'})`;
+    const location =
+      cfg.type === 'apiKey' ? `Header \`${cfg.name}\`` : `${cfg.scheme} (${cfg.bearerFormat ?? 'token'})`;
     lines.push(`| \`${name}\` | \`${cfg.type}\` | ${location} | ${cfg.description ?? ''} |`);
   }
 
@@ -145,9 +132,7 @@ function buildApiEndpointsMarkdown(spec, locale) {
     '',
     '## Endpoints',
     '',
-    isIt
-      ? '| Metodo | Percorso | Tag | Riepilogo | Auth |'
-      : '| Method | Path | Tag | Summary | Auth |',
+    isIt ? '| Metodo | Percorso | Tag | Riepilogo | Auth |' : '| Method | Path | Tag | Summary | Auth |',
     '| ------ | ---- | --- | ------- | ---- |',
   );
 
@@ -188,17 +173,16 @@ function buildApiEndpointsMarkdown(spec, locale) {
 
 function buildRbacMatrixMarkdown(locale) {
   const isIt = locale === 'it';
-  const dbPath = path.join(ROOT, 'server', 'db.ts');
-  const platformPath = path.join(ROOT, 'server', 'platform.ts');
-  const roles = extractSystemRolesFromDb(dbPath);
-  const apiScopes = extractUnionLiterals(platformPath, 'ApiKeyScope');
+  const authTypesPath = path.join(ROOT, 'shared', 'types', 'auth.ts');
+  const roles = SYSTEM_ROLE_SEEDS;
+  const apiScopes = extractUnionLiterals(authTypesPath, 'ApiKeyScope');
 
   const lines = [
     GENERATED_BANNER + (isIt ? '# Matrice RBAC & Tier API Key' : '# RBAC Matrix & API Key Tiers'),
     '',
     isIt
-      ? 'Generato automaticamente da `server/platform.ts` e dai ruoli di sistema definiti in `server/db.ts`.'
-      : 'Generated directly from `server/platform.ts` and system role seeds in `server/db.ts`.',
+      ? 'Generato automaticamente da `server/platform.ts` e dai ruoli di sistema definiti in `server/db/migrate.ts`.'
+      : 'Generated directly from `server/platform.ts` and system role seeds in `server/db/migrate.ts`.',
     '',
     isIt ? '## Ruoli di Sistema Integrati' : '## Built-in System Roles',
     '',
@@ -214,7 +198,7 @@ function buildRbacMatrixMarkdown(locale) {
   lines.push(
     '',
     isIt
-      ? '> È possibile creare e modificare ruoli personalizzati in modo interattivo dalla sezione **Ruoli** della Console SiftLake. I trigger di database impediscono l\'eliminazione dei ruoli di sistema e garantiscono che `platform_admin` mantenga sempre `roles:manage` e `users:manage`.'
+      ? "> È possibile creare e modificare ruoli personalizzati in modo interattivo dalla sezione **Ruoli** della Console SiftLake. I trigger di database impediscono l'eliminazione dei ruoli di sistema e garantiscono che `platform_admin` mantenga sempre `roles:manage` e `users:manage`."
       : '> Custom roles can be created and edited interactively from **Roles** in the SiftLake Console. Database triggers enforce that system roles cannot be deleted and `platform_admin` always retains `roles:manage` and `users:manage`.',
     '',
     isIt ? '## Scope delle API Key' : '## API Key Scopes',
@@ -248,7 +232,7 @@ function buildRbacMatrixMarkdown(locale) {
 
 function buildConnectorsFormatsMarkdown(locale) {
   const isIt = locale === 'it';
-  const contractsPath = path.join(ROOT, 'server', 'contracts.ts');
+  const contractsPath = path.join(ROOT, 'shared', 'types', 'schemas.ts');
   const fieldTypes = extractUnionLiterals(contractsPath, 'SchemaFieldType');
   const driftPolicies = extractUnionLiterals(contractsPath, 'DriftPolicy');
   const dupStrategies = extractUnionLiterals(contractsPath, 'DuplicateStrategy');
@@ -301,7 +285,7 @@ function buildConnectorsFormatsMarkdown(locale) {
     ? {
         STRICT: 'Mette in quarantena ogni record contenente colonne non dichiarate nel contratto di schema.',
         IGNORE_EXTRA: 'Scarta silenziosamente le colonne non dichiarate persistendo solo i campi del contratto.',
-        FLEX: 'Preserva le colonne extra nell\'oggetto JSON `extra` del record senza respingere la riga.',
+        FLEX: "Preserva le colonne extra nell'oggetto JSON `extra` del record senza respingere la riga.",
       }
     : {
         STRICT: 'Rejects any record containing columns not declared in the schema contract.',
@@ -316,13 +300,17 @@ function buildConnectorsFormatsMarkdown(locale) {
       ? 'Generato automaticamente da `server/tenantStore.ts`, `server/parsers.ts` e `server/contracts.ts`.'
       : 'Generated directly from `server/tenantStore.ts`, `server/parsers.ts`, and `server/contracts.ts`.',
     '',
-    isIt ? `## Connettori Supportati (${ALL_CONNECTOR_TYPES.length})` : `## Supported Connectors (${ALL_CONNECTOR_TYPES.length})`,
+    isIt
+      ? `## Connettori Supportati (${ALL_CONNECTOR_TYPES.length})`
+      : `## Supported Connectors (${ALL_CONNECTOR_TYPES.length})`,
     '',
     isIt ? '| ID Connettore | Descrizione |' : '| Connector ID | Description |',
     '| ------------ | ----------- |',
     ...ALL_CONNECTOR_TYPES.map((c) => `| \`${c}\` | ${connectorNotes[c] ?? ''} |`),
     '',
-    isIt ? `## Formati Parser Supportati (${ALL_SOURCE_FORMATS.length})` : `## Supported Parser Formats (${ALL_SOURCE_FORMATS.length})`,
+    isIt
+      ? `## Formati Parser Supportati (${ALL_SOURCE_FORMATS.length})`
+      : `## Supported Parser Formats (${ALL_SOURCE_FORMATS.length})`,
     '',
     isIt ? '| ID Formato | Capacità |' : '| Format ID | Capabilities |',
     '| --------- | ------------ |',
@@ -360,7 +348,7 @@ function buildEnvironmentMarkdown(locale) {
   const sections = parseEnvExample(envPath);
 
   const lines = [
-    GENERATED_BANNER + (isIt ? '# Variabili d\'Ambiente' : '# Environment Variables'),
+    GENERATED_BANNER + (isIt ? "# Variabili d'Ambiente" : '# Environment Variables'),
     '',
     isIt
       ? 'Generato automaticamente da `.env.example`. Copia `.env.example` in `.env` prima di avviare SiftLake.'

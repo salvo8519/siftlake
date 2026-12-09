@@ -1,4 +1,3 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Copy,
@@ -12,10 +11,11 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import { useEventStream } from '../realtime/EventStreamContext';
-import {
+import type {
   MetricsSummaryResponse,
   PaginatedWebhookDeliveriesResponse,
   WebhookDeliveryRecord,
@@ -242,9 +242,7 @@ export function WebhooksObservabilityPanel() {
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
       pushToast(
         'success',
-        locale === 'it'
-          ? `Webhook "${deleteTarget.name}" eliminato.`
-          : `Webhook "${deleteTarget.name}" deleted.`,
+        locale === 'it' ? `Webhook "${deleteTarget.name}" eliminato.` : `Webhook "${deleteTarget.name}" deleted.`,
       );
       setDeleteTarget(null);
       await loadAll();
@@ -432,9 +430,7 @@ export function WebhooksObservabilityPanel() {
                     <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] font-semibold">
                       <span
                         className={
-                          hook.enabled
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-slate-400 dark:text-slate-500'
+                          hook.enabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                         }
                       >
                         {hook.enabled ? t.common.active : t.common.paused}
@@ -607,7 +603,13 @@ export function WebhooksObservabilityPanel() {
           <div className="space-y-5">
             <DetailSection title={locale === 'it' ? 'Endpoint & Sicurezza' : 'Endpoint & Security'}>
               <DetailGrid>
-                <DetailField label="Webhook ID" value={inspectingHook.id} mono copyValue={inspectingHook.id} fullWidth />
+                <DetailField
+                  label="Webhook ID"
+                  value={inspectingHook.id}
+                  mono
+                  copyValue={inspectingHook.id}
+                  fullWidth
+                />
                 <DetailField label="URL" value={inspectingHook.url} mono copyValue={inspectingHook.url} fullWidth />
                 <DetailField
                   label={t.webhooks.colStatus}
@@ -640,7 +642,9 @@ export function WebhooksObservabilityPanel() {
               <div className="divide-y divide-[#e9eef5] dark:divide-[#1e2836] rounded-md border border-[#dde3ec] dark:border-[#293545]">
                 {inspectingHook.events.map((ev) => (
                   <div key={ev} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                    <span className="font-medium text-slate-800 dark:text-slate-200">{formatWebhookEvent(ev, locale)}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {formatWebhookEvent(ev, locale)}
+                    </span>
                     <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">{ev}</span>
                   </div>
                 ))}
@@ -679,7 +683,11 @@ export function WebhooksObservabilityPanel() {
               noDivider={!inspectingDelivery.errorMessage}
             >
               <DetailGrid>
-                <DetailField label={locale === 'it' ? 'ID Consegna' : 'Delivery ID'} value={`#${inspectingDelivery.id}`} mono />
+                <DetailField
+                  label={locale === 'it' ? 'ID Consegna' : 'Delivery ID'}
+                  value={`#${inspectingDelivery.id}`}
+                  mono
+                />
                 <DetailField
                   label={t.webhooks.colHttp}
                   value={
@@ -698,7 +706,10 @@ export function WebhooksObservabilityPanel() {
                   }
                 />
                 <DetailField label={t.webhooks.colName} value={inspectingDelivery.webhookName} />
-                <DetailField label={t.webhooks.colEvent} value={formatWebhookEvent(inspectingDelivery.eventType, locale)} />
+                <DetailField
+                  label={t.webhooks.colEvent}
+                  value={formatWebhookEvent(inspectingDelivery.eventType, locale)}
+                />
                 <DetailField label={t.webhooks.colLatency} value={`${inspectingDelivery.latencyMs} ms`} mono />
                 <DetailField
                   label={t.webhooks.colDeliveredAt}
@@ -810,7 +821,9 @@ export function WebhooksObservabilityPanel() {
                         onChange={() => toggleEvent(ev)}
                         className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-[#0f141a] text-blue-700 dark:text-blue-500"
                       />
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatWebhookEvent(ev, locale)}</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                        {formatWebhookEvent(ev, locale)}
+                      </span>
                     </span>
                     <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">{ev}</span>
                   </label>

@@ -1,24 +1,10 @@
 import crypto from 'crypto';
-import { getConsoleDb } from './db.js';
+import type { MtlsCertSummary, MtlsServiceKey } from '../shared/types/security.js';
 import { decryptSecret, encryptSecret, MASKED_SECRET_SENTINEL } from './crypto.js';
+import { type MtlsCertificateDbRow, mtlsRepo } from './db/repositories/mtlsRepo.js';
+import { toDateOrNull, toIso, toIsoOrNull } from './db/repositories/utils.js';
 
-export type MtlsServiceKey = 'http_get' | 'postgres' | 'sql_query' | 'sftp';
-
-export interface MtlsCertSummary {
-  serviceKey: MtlsServiceKey;
-  label: string;
-  subject: string;
-  issuer: string;
-  validFrom: string | null;
-  validTo: string | null;
-  daysUntilExpiry: number | null;
-  expired: boolean;
-  fingerprintSha256: string;
-  hasPrivateKey: boolean;
-  hasCaBundle: boolean;
-  enabled: boolean;
-  updatedAt: string;
-}
+export type { MtlsCertSummary, MtlsServiceKey };
 
 export interface MtlsRuntimeTlsOptions {
   cert: string;
@@ -104,37 +90,35 @@ export function inspectX509CertificatePair(
   };
 }
 
-class MtlsCertificateManager {
-  public listCertificates(tenantId: string): MtlsCertSummary[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM mtls_certificates WHERE tenant_id = ? ORDER BY service_key ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
+function mapCertSummary(r: MtlsCertificateDbRow): MtlsCertSummary {
+  const validTo = toIsoOrNull(r.validTo);
+  const daysUntilExpiry = validTo
+    ? Math.floor((new Date(validTo).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+    : null;
+  return {
+    serviceKey: r.serviceKey as MtlsServiceKey,
+    label: r.label ?? '',
+    subject: r.subject ?? '',
+    issuer: r.issuer ?? '',
+    validFrom: toIsoOrNull(r.validFrom),
+    validTo,
+    daysUntilExpiry,
+    expired: daysUntilExpiry !== null ? daysUntilExpiry < 0 : false,
+    fingerprintSha256: r.fingerprintSha256 ?? '',
+    hasPrivateKey: Boolean((r.keyPemEnc ?? '').trim()),
+    hasCaBundle: Boolean((r.caPem ?? '').trim()),
+    enabled: Boolean(r.enabled),
+    updatedAt: toIso(r.updatedAt),
+  };
+}
 
-    return rows.map((r) => {
-      const validTo = r.valid_to ? String(r.valid_to) : null;
-      const daysUntilExpiry = validTo
-        ? Math.floor((new Date(validTo).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
-        : null;
-      return {
-        serviceKey: String(r.service_key) as MtlsServiceKey,
-        label: String(r.label ?? ''),
-        subject: String(r.subject ?? ''),
-        issuer: String(r.issuer ?? ''),
-        validFrom: r.valid_from ? String(r.valid_from) : null,
-        validTo,
-        daysUntilExpiry,
-        expired: daysUntilExpiry !== null ? daysUntilExpiry < 0 : false,
-        fingerprintSha256: String(r.fingerprint_sha256 ?? ''),
-        hasPrivateKey: Boolean(String(r.key_pem_enc ?? '').trim()),
-        hasCaBundle: Boolean(String(r.ca_pem ?? '').trim()),
-        enabled: Boolean(r.enabled),
-        updatedAt: String(r.updated_at ?? ''),
-      };
-    });
+class MtlsCertificateManager {
+  public async listCertificates(tenantId: string): Promise<MtlsCertSummary[]> {
+    const rows = await mtlsRepo.list(tenantId);
+    return rows.map(mapCertSummary);
   }
 
-  public upsertCertificate(
+  public async upsertCertificate(
     tenantId: string,
     input: {
       serviceKey: MtlsServiceKey;
@@ -144,20 +128,17 @@ class MtlsCertificateManager {
       caPem?: string;
       enabled?: boolean;
     },
-  ): { ok: true; cert: MtlsCertSummary } | { ok: false; error: string } {
+  ): Promise<{ ok: true; cert: MtlsCertSummary } | { ok: false; error: string }> {
     const allowed: MtlsServiceKey[] = ['http_get', 'postgres', 'sql_query', 'sftp'];
     if (!allowed.includes(input.serviceKey)) {
       return { ok: false, error: `Servizio mTLS '${input.serviceKey}' non supportato.` };
     }
 
-    const db = getConsoleDb();
-    const existing = db
-      .prepare('SELECT * FROM mtls_certificates WHERE tenant_id = ? AND service_key = ?')
-      .get(tenantId, input.serviceKey) as Record<string, unknown> | undefined;
+    const existing = await mtlsRepo.getByServiceKey(tenantId, input.serviceKey);
 
     const effectiveKeyPem =
-      input.keyPem.trim() === MASKED_SECRET_SENTINEL && existing?.key_pem_enc
-        ? decryptSecret(String(existing.key_pem_enc))
+      input.keyPem.trim() === MASKED_SECRET_SENTINEL && existing?.keyPemEnc
+        ? decryptSecret(existing.keyPemEnc)
         : input.keyPem.trim();
 
     if (!effectiveKeyPem) {
@@ -167,62 +148,38 @@ class MtlsCertificateManager {
     const check = inspectX509CertificatePair(input.certPem, effectiveKeyPem, input.caPem);
     if (!check.ok) return { ok: false, error: check.error };
 
-    const now = new Date().toISOString();
     const keyEnc = encryptSecret(effectiveKeyPem);
+    const saved = await mtlsRepo.upsert(tenantId, {
+      serviceKey: input.serviceKey,
+      label: (input.label ?? input.serviceKey.toUpperCase()).trim(),
+      certPem: input.certPem.trim(),
+      keyPemEnc: keyEnc,
+      caPem: (input.caPem ?? '').trim(),
+      subject: check.subject,
+      issuer: check.issuer,
+      validFrom: toDateOrNull(check.validFrom),
+      validTo: toDateOrNull(check.validTo),
+      fingerprintSha256: check.fingerprintSha256,
+      enabled: input.enabled !== false,
+      updatedAt: new Date(),
+    });
 
-    db.prepare(
-      `INSERT INTO mtls_certificates
-        (tenant_id, service_key, label, cert_pem, key_pem_enc, ca_pem, subject, issuer, valid_from, valid_to, fingerprint_sha256, enabled, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (tenant_id, service_key) DO UPDATE SET
-        label = excluded.label,
-        cert_pem = excluded.cert_pem,
-        key_pem_enc = excluded.key_pem_enc,
-        ca_pem = excluded.ca_pem,
-        subject = excluded.subject,
-        issuer = excluded.issuer,
-        valid_from = excluded.valid_from,
-        valid_to = excluded.valid_to,
-        fingerprint_sha256 = excluded.fingerprint_sha256,
-        enabled = excluded.enabled,
-        updated_at = excluded.updated_at`,
-    ).run(
-      tenantId,
-      input.serviceKey,
-      (input.label ?? input.serviceKey.toUpperCase()).trim(),
-      input.certPem.trim(),
-      keyEnc,
-      (input.caPem ?? '').trim(),
-      check.subject,
-      check.issuer,
-      check.validFrom,
-      check.validTo,
-      check.fingerprintSha256,
-      input.enabled === false ? 0 : 1,
-      now,
-    );
-
-    const saved = this.listCertificates(tenantId).find((c) => c.serviceKey === input.serviceKey)!;
-    return { ok: true, cert: saved };
+    return { ok: true, cert: mapCertSummary(saved) };
   }
 
-  public deleteCertificate(tenantId: string, serviceKey: MtlsServiceKey): boolean {
-    const db = getConsoleDb();
-    const res = db
-      .prepare('DELETE FROM mtls_certificates WHERE tenant_id = ? AND service_key = ?')
-      .run(tenantId, serviceKey);
-    return Number(res.changes ?? 0) > 0;
+  public async deleteCertificate(tenantId: string, serviceKey: MtlsServiceKey): Promise<boolean> {
+    return mtlsRepo.delete(tenantId, serviceKey);
   }
 
-  public getRuntimeTlsOptions(tenantId: string, serviceKey: MtlsServiceKey): MtlsRuntimeTlsOptions | null {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT * FROM mtls_certificates WHERE tenant_id = ? AND service_key = ? AND enabled = 1')
-      .get(tenantId, serviceKey) as Record<string, unknown> | undefined;
+  public async getRuntimeTlsOptions(
+    tenantId: string,
+    serviceKey: MtlsServiceKey,
+  ): Promise<MtlsRuntimeTlsOptions | null> {
+    const row = await mtlsRepo.getEnabledByServiceKey(tenantId, serviceKey);
     if (!row) return null;
-    const cert = String(row.cert_pem ?? '').trim();
-    const key = decryptSecret(String(row.key_pem_enc ?? '')).trim();
-    const ca = String(row.ca_pem ?? '').trim();
+    const cert = (row.certPem ?? '').trim();
+    const key = decryptSecret(row.keyPemEnc ?? '').trim();
+    const ca = (row.caPem ?? '').trim();
     if (!cert || !key) return null;
     return {
       cert,

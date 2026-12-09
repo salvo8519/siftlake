@@ -13,6 +13,7 @@ use schema::{
     log_stderr, EngineErrorDetail, EngineReport, JobSpec, RunStatus, CONTRACT_VERSION,
 };
 use serde_json::json;
+use sqlx::PgConnection;
 use std::fs;
 use std::io::{self, Read};
 use std::process::ExitCode;
@@ -36,7 +37,25 @@ struct Cli {
     dry_run: bool,
 }
 
-fn main() -> ExitCode {
+#[derive(Debug)]
+struct FatalJobError {
+    code: String,
+    message: String,
+    details: Option<String>,
+}
+
+impl FatalJobError {
+    fn new(code: &str, message: &str, details: Option<String>) -> Box<Self> {
+        Box::new(Self {
+            code: code.to_string(),
+            message: message.to_string(),
+            details,
+        })
+    }
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
     let cli = Cli::parse();
     let started = Instant::now();
 
@@ -95,11 +114,17 @@ fn main() -> ExitCode {
         }),
     );
 
-    match execute_job(&job, cli.dry_run, started) {
+    match execute_job(&job, cli.dry_run, started).await {
         Ok(report) => {
             let exit_failed = report.status == RunStatus::Failed;
             log_stderr(
-                if exit_failed { "error" } else if report.status == RunStatus::Partial { "warn" } else { "info" },
+                if exit_failed {
+                    "error"
+                } else if report.status == RunStatus::Partial {
+                    "warn"
+                } else {
+                    "info"
+                },
                 &job.source_id,
                 Some(job.run_id),
                 "ingestion finished",
@@ -120,8 +145,15 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
         }
-        Err((code, message, details)) => {
-            emit_fatal_report(job.run_id, &job.source_id, started, &code, &message, details);
+        Err(err) => {
+            emit_fatal_report(
+                job.run_id,
+                &job.source_id,
+                started,
+                &err.code,
+                &err.message,
+                err.details,
+            );
             ExitCode::from(1)
         }
     }
@@ -130,38 +162,43 @@ fn main() -> ExitCode {
 fn read_job_payload(path: Option<&str>) -> Result<String, String> {
     match path {
         Some(p) if p != "-" => {
-            fs::read_to_string(p).map_err(|e| format!("unable to read job file '{}': {}", p, e))
+            fs::read_to_string(p).map_err(|e| format!("unable to read job file '{p}': {e}"))
         }
         _ => {
             let mut buf = String::new();
             io::stdin()
                 .read_to_string(&mut buf)
-                .map_err(|e| format!("unable to read job JSON from stdin: {}", e))?;
+                .map_err(|e| format!("unable to read job JSON from stdin: {e}"))?;
             Ok(buf)
         }
     }
 }
 
-fn execute_job(
+async fn execute_job(
     job: &JobSpec,
     dry_run: bool,
     started: Instant,
-) -> Result<EngineReport, (String, String, Option<String>)> {
-    let mut pg_client = if dry_run {
+) -> Result<EngineReport, Box<FatalJobError>> {
+    let mut pg_conn = if dry_run {
         None
     } else {
-        Some(connect_postgres(&job.target.postgres_dsn).map_err(|e| {
-            (
-                "POSTGRES_CONNECT_ERROR".to_string(),
-                "failed to connect to PostgreSQL".to_string(),
-                Some(e.to_string()),
-            )
-        })?)
+        Some(
+            connect_postgres(&job.target.postgres_dsn)
+                .await
+                .map_err(|e| {
+                    FatalJobError::new(
+                        "POSTGRES_CONNECT_ERROR",
+                        "failed to connect to PostgreSQL",
+                        Some(e.to_string()),
+                    )
+                })?,
+        )
     };
 
     let data_columns = job.canonical_data_columns();
     let batch_size = job.input.batch_size;
 
+    let mut pending_batches: Vec<(Vec<ValidatedRecord>, Vec<QuarantineEntry>)> = Vec::new();
     let mut valid_buf: Vec<ValidatedRecord> = Vec::with_capacity(batch_size);
     let mut quarantine_buf: Vec<QuarantineEntry> = Vec::with_capacity(batch_size);
 
@@ -218,44 +255,35 @@ fn execute_job(
         }
 
         if valid_buf.len() + quarantine_buf.len() >= batch_size {
-            let affected = flush_chunk(
-                &mut pg_client,
-                job,
-                &data_columns,
-                &valid_buf,
-                &quarantine_buf,
-            )?;
-            rows_upserted += affected;
-            batches_executed += 1;
-            valid_buf.clear();
-            quarantine_buf.clear();
+            let next_valid = std::mem::replace(&mut valid_buf, Vec::with_capacity(batch_size));
+            let next_quar = std::mem::replace(&mut quarantine_buf, Vec::with_capacity(batch_size));
+            pending_batches.push((next_valid, next_quar));
         }
         Ok(())
     });
 
     if let Err(err) = stream_res {
-        return Err((
-            "STREAM_PROCESSING_ERROR".to_string(),
-            "failed while streaming or flushing batch".to_string(),
+        return Err(FatalJobError::new(
+            "STREAM_PROCESSING_ERROR",
+            "failed while streaming or parsing input",
             Some(err.to_string()),
         ));
     }
 
     if !valid_buf.is_empty() || !quarantine_buf.is_empty() {
-        let affected = flush_chunk(
-            &mut pg_client,
-            job,
-            &data_columns,
-            &valid_buf,
-            &quarantine_buf,
-        )
-        .map_err(|e| {
-            (
-                "POSTGRES_FLUSH_ERROR".to_string(),
-                "failed to commit final batch to PostgreSQL".to_string(),
-                Some(e),
-            )
-        })?;
+        pending_batches.push((valid_buf, quarantine_buf));
+    }
+
+    for (batch_valid, batch_quar) in &pending_batches {
+        let affected = flush_chunk(&mut pg_conn, job, &data_columns, batch_valid, batch_quar)
+            .await
+            .map_err(|e| {
+                FatalJobError::new(
+                    "POSTGRES_FLUSH_ERROR",
+                    "failed to commit batch to PostgreSQL",
+                    Some(e),
+                )
+            })?;
         rows_upserted += affected;
         batches_executed += 1;
     }
@@ -271,7 +299,7 @@ fn execute_job(
             Some(EngineErrorDetail {
                 code: "ALL_ROWS_QUARANTINED".to_string(),
                 message: "all rows in input failed schema validation".to_string(),
-                details: Some(format!("rows_quarantined={}", rows_quarantined)),
+                details: Some(format!("rows_quarantined={rows_quarantined}")),
             }),
         )
     };
@@ -291,15 +319,17 @@ fn execute_job(
     })
 }
 
-fn flush_chunk(
-    pg_client: &mut Option<postgres::Client>,
+async fn flush_chunk(
+    pg_conn: &mut Option<PgConnection>,
     job: &JobSpec,
     data_columns: &[String],
     valid_buf: &[ValidatedRecord],
     quarantine_buf: &[QuarantineEntry],
 ) -> Result<u64, String> {
-    if let Some(client) = pg_client.as_mut() {
-        flush_batch(client, job, data_columns, valid_buf, quarantine_buf).map_err(|e| e.to_string())
+    if let Some(conn) = pg_conn.as_mut() {
+        flush_batch(conn, job, data_columns, valid_buf, quarantine_buf)
+            .await
+            .map_err(|e| e.to_string())
     } else {
         let deduped = deduplicate_batch(valid_buf, &job.target.conflict_columns);
         Ok(deduped.len() as u64)
@@ -343,7 +373,7 @@ fn emit_fatal_report(
 
 fn print_report_json(report: &EngineReport) {
     match serde_json::to_string(report) {
-        Ok(serialized) => println!("{}", serialized),
+        Ok(serialized) => println!("{serialized}"),
         Err(err) => {
             log_stderr(
                 "error",
@@ -369,8 +399,8 @@ mod tests {
     use std::io::Write;
     use tempfile::NamedTempFile;
 
-    #[test]
-    fn dry_run_processes_dirty_csv_into_partial_status() {
+    #[tokio::test]
+    async fn dry_run_processes_dirty_csv_into_partial_status() {
         let mut csv_file = NamedTempFile::new().unwrap();
         writeln!(
             csv_file,
@@ -392,7 +422,8 @@ mod tests {
         mapping.insert("data_rilevazione".into(), "quote_date".into());
 
         let job = JobSpec {
-            contract_version: "1.0".into(),
+            contract_version: "1.1".into(),
+            tenant_id: "default".into(),
             run_id: Uuid::new_v4(),
             source_id: "public_csv_feed".into(),
             payload_sha256: "abc123".into(),
@@ -435,7 +466,7 @@ mod tests {
             },
         };
 
-        let report = execute_job(&job, true, Instant::now()).unwrap();
+        let report = execute_job(&job, true, Instant::now()).await.unwrap();
         assert_eq!(report.status, RunStatus::Partial);
         assert_eq!(report.rows_read, 4);
         assert_eq!(report.rows_valid, 2);

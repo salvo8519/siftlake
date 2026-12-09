@@ -1,64 +1,89 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-VERSION ?= 0.1.0
+VERSION ?= 5.0.0
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
 POSTGRES_CONTAINER := udc-postgres
 POSTGRES_USER ?= collector
+POSTGRES_PASSWORD ?= collector_dev_secret
 POSTGRES_DB ?= collector_db
+POSTGRES_PORT ?= 5432
 CONFIG_FILE ?= ./config/sources.example.yaml
 RUST_BIN := ./rust-engine/target/release/rust-engine
 GO_BIN := ./bin/collector
 CONSOLE_PORT ?= 3000
-SQLITE_DB ?= ./data/collector_console.db
+PGLITE_DIR ?= ./data/pglite
+DATABASE_URL_LOCAL := postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@127.0.0.1:$(POSTGRES_PORT)/$(POSTGRES_DB)
 
-.PHONY: help dev-local build-console db-reset-local up up-core down logs ps migrate \
+.PHONY: help dev prod stop migrate db-reset test \
+        dev-local build-console db-reset-local up up-core down logs ps \
         prod-build prod-up prod-down prod-logs prod-ps prod-smoke \
-        build build-rust build-go test test-rust test-go run-once run-daemon check-update package-macos clean
+        build build-rust build-go test-node test-rust test-go run-once run-daemon check-update package-macos clean
 
 help:
-	@echo "Universal Data Collector - Makefile targets"
+	@echo "SiftLake v$(VERSION) — Makefile targets"
 	@echo ""
-	@echo "Local Development (SQLite + Vite/Express Console):"
-	@echo "  make dev-local      Start operational console locally on port $(CONSOLE_PORT) with embedded SQLite"
+	@echo "Primary Developer Interface:"
+	@echo "  make dev            Start PostgreSQL 18 + RustFS + NATS, run Drizzle migrations, and boot console on :$(CONSOLE_PORT)"
+	@echo "  make prod           Build and start full production-simulated stack + run /api/v1/health smoke check"
+	@echo "  make stop           Stop local and production-simulated Compose stacks without removing volumes"
+	@echo "  make test           Run TypeScript check, Biome check, Node test suite, and Go/Rust worker test suites"
+	@echo "  make migrate        Apply tracked PostgreSQL 18 Drizzle migrations (baseline + RLS)"
+	@echo "  make db-reset       Reset local database (PGlite directory or Compose PostgreSQL 18) and re-migrate"
+	@echo ""
+	@echo "Zero-Docker Local Preview (Embedded PGlite PostgreSQL 18.7):"
+	@echo "  make dev-local      Start console locally on port $(CONSOLE_PORT) with embedded PGlite ($(PGLITE_DIR))"
 	@echo "  make build-console  Type-check and build frontend production bundle"
-	@echo "  make db-reset-local Reset embedded local SQLite database ($(SQLITE_DB))"
+	@echo "  make db-reset-local Remove local embedded PGlite directory ($(PGLITE_DIR))"
 	@echo ""
-	@echo "Docker Local Stack (Postgres, RustFS, Loki, Alloy, Grafana, SFTP/HTTP mocks):"
-	@echo "  make up             Start full backing stack in Docker"
-	@echo "  make up-core        Start core stack only (without SFTP/HTTP mocks)"
-	@echo "  make down           Stop and remove local Docker stack"
-	@echo "  make migrate        Apply SQL migrations (001 + 002) against PostgreSQL"
-	@echo "  make ps / make logs Inspect local Docker stack status and logs"
-	@echo ""
-	@echo "Production Simulation on Docker (Full Stack + Containerized Console + API v1 + Scalar):"
-	@echo "  make prod-build     Build production console Docker image"
-	@echo "  make prod-up        Start full production-simulated stack (console + postgres + rustfs + loki/alloy/grafana)"
-	@echo "  make prod-down      Stop production-simulated stack"
-	@echo "  make prod-ps        Show production stack containers"
-	@echo "  make prod-logs      Tail production stack logs"
-	@echo "  make prod-smoke     Run HTTP smoke checks against /api/v1/health, /api/v1/openapi.json, /api/docs"
-	@echo ""
-	@echo "Collector Engines & Packaging (Go + Rust):"
-	@echo "  make build          Build both rust-engine and go-collector"
-	@echo "  make test           Run both Rust and Go test suites"
-	@echo "  make run-once       Run single source ingestion (SOURCE=public_csv_feed)"
-	@echo "  make run-daemon     Start go-collector cron scheduler"
-	@echo "  make check-update   Check release manifest for available updates"
-	@echo "  make package-macos  Build macOS .pkg installer artifact"
-	@echo "  make clean          Remove compiled binaries and temporary staging files"
+	@echo "Docker & Worker Utilities:"
+	@echo "  make up / down / ps / logs"
+	@echo "  make prod-build / prod-up / prod-down / prod-smoke"
+	@echo "  make build / build-rust / build-go / test-rust / test-go / clean"
+
+dev:
+	$(COMPOSE) up -d postgres rustfs nats
+	@echo "Waiting for PostgreSQL 18 healthcheck..."
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		$(COMPOSE) exec -T postgres pg_isready -U $(POSTGRES_USER) -d $(POSTGRES_DB) >/dev/null 2>&1 && break; \
+		sleep 1; \
+	done
+	DATABASE_URL="$(DATABASE_URL_LOCAL)" npm run db:migrate
+	DATABASE_URL="$(DATABASE_URL_LOCAL)" npm run dev
+
+prod: prod-up
+	@echo "Waiting for production console on port $(CONSOLE_PORT)..."
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		curl -sf http://127.0.0.1:$(CONSOLE_PORT)/api/v1/health >/dev/null 2>&1 && break; \
+		sleep 2; \
+	done
+	@$(MAKE) prod-smoke
+
+stop:
+	$(COMPOSE_PROD) down
 
 dev-local:
 	@mkdir -p data
-	CONSOLE_SQLITE_PATH=$(SQLITE_DB) npm run dev
+	PGLITE_DATA_DIR=$(PGLITE_DIR) npm run dev
 
 build-console:
 	npm run lint && npm run build
 
 db-reset-local:
-	rm -f $(SQLITE_DB) $(SQLITE_DB)-wal $(SQLITE_DB)-shm
-	@echo "Removed local SQLite database $(SQLITE_DB)"
+	rm -rf $(PGLITE_DIR)
+	@echo "Removed local embedded PostgreSQL 18 PGlite storage ($(PGLITE_DIR))"
+
+db-reset:
+	@if [ "$${FORCE:-0}" != "1" ]; then \
+		read -r -p "Reset local SiftLake database? [y/N] " ans; \
+		[ "$$ans" = "y" ] || [ "$$ans" = "Y" ] || exit 1; \
+	fi
+	@if [ -n "$${DATABASE_URL:-}" ]; then \
+		npm run db:reset; \
+	else \
+		rm -rf $(PGLITE_DIR) && npm run db:migrate; \
+	fi
 
 up:
 	$(COMPOSE) up -d
@@ -76,8 +101,13 @@ logs:
 	$(COMPOSE) logs -f --tail=100
 
 migrate:
-	docker exec -i $(POSTGRES_CONTAINER) psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) < migrations/001_init.sql
-	docker exec -i $(POSTGRES_CONTAINER) psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) < migrations/002_multitenant_console.sql
+	@if [ -n "$${DATABASE_URL:-}" ]; then \
+		npm run db:migrate; \
+	elif $(COMPOSE) exec -T postgres pg_isready -U $(POSTGRES_USER) -d $(POSTGRES_DB) >/dev/null 2>&1; then \
+		DATABASE_URL="$(DATABASE_URL_LOCAL)" npm run db:migrate; \
+	else \
+		npm run db:migrate; \
+	fi
 
 prod-build:
 	$(COMPOSE_PROD) build console
@@ -111,13 +141,16 @@ build-go:
 
 build: build-rust build-go
 
+test-node:
+	npm run lint && npm run check && npm test && npm run test:characterization
+
 test-rust:
-	cd rust-engine && cargo test
+	cd rust-engine && SQLX_OFFLINE=true cargo clippy --all-targets -- -D warnings && SQLX_OFFLINE=true cargo test
 
 test-go:
 	cd go-collector && go test -v -race ./...
 
-test: test-rust test-go
+test: test-node test-rust test-go
 
 run-once:
 	$(GO_BIN) run-once --config $(CONFIG_FILE) --source $${SOURCE:-public_csv_feed}

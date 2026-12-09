@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { probeHttpEndpoint } from '../connectors.js';
-import { DEFAULT_WORKSPACE_ID } from '../db.js';
+import { DEFAULT_WORKSPACE_ID } from '../db/migrate.js';
 import { mtlsManager } from '../mtls.js';
 import type { ConnectionsConfigState, ConnectorType } from '../tenantStore.js';
 import { fetchHttpLivePayload, testHttpConnector } from './httpAdapter.js';
@@ -43,7 +43,10 @@ export class ConnectorAdapterRegistry {
     switch (service) {
       case 'postgres': {
         const { testTargetPostgresConnector } = await import('./sqlAdapter.js');
-        return testTargetPostgresConnector(config.postgres, mtlsManager.getRuntimeTlsOptions(tenantId, 'postgres'));
+        return testTargetPostgresConnector(
+          config.postgres,
+          await mtlsManager.getRuntimeTlsOptions(tenantId, 'postgres'),
+        );
       }
       case 'rustfs': {
         const { testRustFsConnector } = await import('./s3Adapter.js');
@@ -63,10 +66,10 @@ export class ConnectorAdapterRegistry {
       }
       case 'sql_query': {
         const { testExternalSqlConnector } = await import('./sqlAdapter.js');
-        return testExternalSqlConnector(config.sqlQuery, mtlsManager.getRuntimeTlsOptions(tenantId, 'sql_query'));
+        return testExternalSqlConnector(config.sqlQuery, await mtlsManager.getRuntimeTlsOptions(tenantId, 'sql_query'));
       }
       case 'http_get':
-        return testHttpConnector(config.httpGet, mtlsManager.getRuntimeTlsOptions(tenantId, 'http_get'));
+        return testHttpConnector(config.httpGet, await mtlsManager.getRuntimeTlsOptions(tenantId, 'http_get'));
       case 'local_dir':
         return testLocalDirConnector(rootDir, config.localDir);
       case 'webhook_push': {
@@ -125,7 +128,11 @@ export class ConnectorAdapterRegistry {
         return listS3RemoteFiles(options.config.s3Bucket, options.basePath, options.recursive);
       }
       case 'local_dir':
-        return listLocalDirFiles(options.rootDir, options.basePath || options.config.localDir.directory, options.recursive);
+        return listLocalDirFiles(
+          options.rootDir,
+          options.basePath || options.config.localDir.directory,
+          options.recursive,
+        );
       default:
         return [];
     }
@@ -144,7 +151,7 @@ export class ConnectorAdapterRegistry {
           etag: req.etag,
           lastModified: req.lastModified,
           fallbackFormat: req.format,
-          mtls: mtlsManager.getRuntimeTlsOptions(tenantId, 'http_get'),
+          mtls: await mtlsManager.getRuntimeTlsOptions(tenantId, 'http_get'),
         });
       case 'local_dir':
         return fetchLocalDiskFile(req.rootDir, req.targetFilename || req.endpointOrPath, req.format);
@@ -165,7 +172,7 @@ export class ConnectorAdapterRegistry {
         return fetchExternalSqlRows(
           req.config.sqlQuery,
           req.endpointOrPath,
-          mtlsManager.getRuntimeTlsOptions(tenantId, 'sql_query'),
+          await mtlsManager.getRuntimeTlsOptions(tenantId, 'sql_query'),
         );
       }
       case 'webhook_push':

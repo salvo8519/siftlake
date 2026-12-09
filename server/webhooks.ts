@@ -1,17 +1,13 @@
 import crypto from 'crypto';
+import type { WebhookDeliveryRecord, WebhookEventType, WebhookRecord } from '../shared/types/api.js';
 import { validateOutboundHttpUrl } from './connectors.js';
 import { decryptSecret, encryptSecret, signWebhookPayload } from './crypto.js';
-import { DEFAULT_WORKSPACE_ID, getConsoleDb } from './db.js';
+import { DEFAULT_WORKSPACE_ID } from './db/migrate.js';
+import { toIso } from './db/repositories/utils.js';
+import { type WebhookDbRow, webhooksRepo } from './db/repositories/webhooksRepo.js';
 import { eventBus } from './eventBus.js';
 
-export type WebhookEventType =
-  | 'pipeline.failed'
-  | 'pipeline.partial'
-  | 'pipeline.completed'
-  | 'quarantine.threshold'
-  | 'schema.drift'
-  | 'quality_gate.failed'
-  | 'security.auth_failed';
+export type { WebhookDeliveryRecord, WebhookEventType, WebhookRecord };
 
 export const ALL_WEBHOOK_EVENTS: WebhookEventType[] = [
   'pipeline.failed',
@@ -23,79 +19,42 @@ export const ALL_WEBHOOK_EVENTS: WebhookEventType[] = [
   'security.auth_failed',
 ];
 
-export interface WebhookRecord {
-  id: string;
-  tenantId: string;
-  name: string;
-  url: string;
-  events: WebhookEventType[];
-  hasSecret: boolean;
-  enabled: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface WebhookDeliveryRecord {
-  id: number;
-  tenantId: string;
-  webhookId: string;
-  webhookName: string;
-  eventType: string;
-  status: 'DELIVERED' | 'FAILED' | 'BLOCKED_SSRF';
-  httpStatus: number | null;
-  latencyMs: number;
-  errorMessage: string | null;
-  deliveredAt: string;
-}
-
-function mapWebhookRow(r: Record<string, unknown>): WebhookRecord {
-  let events: WebhookEventType[] = [];
-  try {
-    const parsed = JSON.parse(String(r.events_json ?? '[]'));
-    if (Array.isArray(parsed)) {
-      events = parsed.filter((e): e is WebhookEventType => ALL_WEBHOOK_EVENTS.includes(e as WebhookEventType));
-    }
-  } catch {
-    events = [];
-  }
+function mapWebhookRow(r: WebhookDbRow): WebhookRecord {
+  const events = Array.isArray(r.events)
+    ? r.events.filter((e): e is WebhookEventType => ALL_WEBHOOK_EVENTS.includes(e as WebhookEventType))
+    : [];
   return {
-    id: String(r.id),
-    tenantId: String(r.tenant_id),
-    name: String(r.name),
-    url: String(r.url),
+    id: r.id,
+    tenantId: r.tenantId,
+    name: r.name,
+    url: r.url,
     events,
-    hasSecret: Boolean(r.secret_enc && String(r.secret_enc).trim().length > 0),
-    enabled: Number(r.enabled) === 1,
-    createdAt: String(r.created_at),
-    updatedAt: String(r.updated_at),
+    hasSecret: Boolean(r.secretEnc && r.secretEnc.trim().length > 0),
+    enabled: Boolean(r.enabled),
+    createdAt: toIso(r.createdAt),
+    updatedAt: toIso(r.updatedAt),
   };
 }
 
 export class WebhookManager {
-  public listWebhooks(tenantId = DEFAULT_WORKSPACE_ID): WebhookRecord[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM alert_webhooks WHERE tenant_id = ? ORDER BY created_at DESC')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async listWebhooks(tenantId = DEFAULT_WORKSPACE_ID): Promise<WebhookRecord[]> {
+    const rows = await webhooksRepo.list(tenantId);
     return rows.map(mapWebhookRow);
   }
 
-  public getWebhookById(tenantId: string, id: string): (WebhookRecord & { secretEnc: string }) | null {
-    const db = getConsoleDb();
-    const r = db
-      .prepare('SELECT * FROM alert_webhooks WHERE tenant_id = ? AND id = ?')
-      .get(tenantId, id) as Record<string, unknown> | undefined;
+  public async getWebhookById(tenantId: string, id: string): Promise<(WebhookRecord & { secretEnc: string }) | null> {
+    const r = await webhooksRepo.getById(tenantId, id);
     if (!r) return null;
     return {
       ...mapWebhookRow(r),
-      secretEnc: String(r.secret_enc ?? ''),
+      secretEnc: r.secretEnc ?? '',
     };
   }
 
-  public createWebhook(
+  public async createWebhook(
     tenantId: string,
     input: { name: string; url: string; events: WebhookEventType[]; secret?: string; enabled?: boolean },
-  ): WebhookRecord {
+  ): Promise<WebhookRecord> {
     const urlCheck = validateOutboundHttpUrl(input.url);
     if (!urlCheck.ok) {
       throw new Error(`URL webhook non consentito: ${urlCheck.reason}`);
@@ -107,36 +66,29 @@ export class WebhookManager {
       throw new Error('Seleziona almeno un evento di notifica.');
     }
 
-    const db = getConsoleDb();
     const id = `wh-${crypto.randomUUID().slice(0, 8)}`;
-    const now = new Date().toISOString();
+    const now = new Date();
     const secretEnc = input.secret?.trim() ? encryptSecret(input.secret.trim()) : '';
 
-    db.prepare(
-      `INSERT INTO alert_webhooks
-        (id, tenant_id, name, url, events_json, secret_enc, enabled, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+    const inserted = await webhooksRepo.insert(tenantId, {
       id,
-      tenantId,
-      input.name.trim(),
-      input.url.trim(),
-      JSON.stringify(safeEvents),
+      name: input.name.trim(),
+      url: input.url.trim(),
+      events: safeEvents,
       secretEnc,
-      input.enabled === false ? 0 : 1,
+      enabled: input.enabled !== false,
       now,
-      now,
-    );
+    });
 
-    return this.getWebhookById(tenantId, id)!;
+    return mapWebhookRow(inserted);
   }
 
-  public updateWebhook(
+  public async updateWebhook(
     tenantId: string,
     id: string,
     updates: { name?: string; url?: string; events?: WebhookEventType[]; secret?: string; enabled?: boolean },
-  ): WebhookRecord | null {
-    const existing = this.getWebhookById(tenantId, id);
+  ): Promise<WebhookRecord | null> {
+    const existing = await this.getWebhookById(tenantId, id);
     if (!existing) return null;
 
     const nextUrl = updates.url !== undefined ? updates.url.trim() : existing.url;
@@ -154,72 +106,51 @@ export class WebhookManager {
     }
 
     const nextName = updates.name?.trim() || existing.name;
-    const nextEnabled = typeof updates.enabled === 'boolean' ? (updates.enabled ? 1 : 0) : existing.enabled ? 1 : 0;
+    const nextEnabled = typeof updates.enabled === 'boolean' ? updates.enabled : existing.enabled;
     let nextSecretEnc = existing.secretEnc;
     if (typeof updates.secret === 'string' && updates.secret.trim().length > 0) {
       nextSecretEnc = encryptSecret(updates.secret.trim());
     }
 
-    const now = new Date().toISOString();
-    const db = getConsoleDb();
-    db.prepare(
-      `UPDATE alert_webhooks
-       SET name = ?, url = ?, events_json = ?, secret_enc = ?, enabled = ?, updated_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(nextName, nextUrl, JSON.stringify(nextEvents), nextSecretEnc, nextEnabled, now, tenantId, id);
+    const updated = await webhooksRepo.update(tenantId, id, {
+      name: nextName,
+      url: nextUrl,
+      events: nextEvents,
+      secretEnc: nextSecretEnc,
+      enabled: nextEnabled,
+      now: new Date(),
+    });
 
-    return this.getWebhookById(tenantId, id);
+    return updated ? mapWebhookRow(updated) : null;
   }
 
-  public deleteWebhook(tenantId: string, id: string): boolean {
-    const db = getConsoleDb();
-    const res = db.prepare('DELETE FROM alert_webhooks WHERE tenant_id = ? AND id = ?').run(tenantId, id);
-    return Number(res.changes) > 0;
+  public async deleteWebhook(tenantId: string, id: string): Promise<boolean> {
+    return webhooksRepo.delete(tenantId, id);
   }
 
-  public listDeliveries(
+  public async listDeliveries(
     tenantId = DEFAULT_WORKSPACE_ID,
     page = 1,
     pageSize = 10,
-  ): { items: WebhookDeliveryRecord[]; total: number; page: number; pageSize: number; totalPages: number } {
-    const db = getConsoleDb();
-    const cntRow = db
-      .prepare('SELECT COUNT(*) AS cnt FROM webhook_deliveries WHERE tenant_id = ?')
-      .get(tenantId) as { cnt: number };
-    const total = Number(cntRow.cnt ?? 0);
-    const safeSize = Math.max(1, Math.min(100, pageSize));
-    const totalPages = Math.max(1, Math.ceil(total / safeSize));
-    const safePage = Math.min(Math.max(1, page), totalPages);
-    const offset = (safePage - 1) * safeSize;
-
-    const rows = db
-      .prepare(
-        `SELECT d.*, COALESCE(w.name, d.webhook_id) AS webhook_name
-         FROM webhook_deliveries d
-         LEFT JOIN alert_webhooks w ON w.id = d.webhook_id AND w.tenant_id = d.tenant_id
-         WHERE d.tenant_id = ?
-         ORDER BY d.id DESC
-         LIMIT ? OFFSET ?`,
-      )
-      .all(tenantId, safeSize, offset) as Array<Record<string, unknown>>;
-
+  ): Promise<{ items: WebhookDeliveryRecord[]; total: number; page: number; pageSize: number; totalPages: number }> {
+    const result = await webhooksRepo.listDeliveries(tenantId, page, pageSize);
     return {
-      items: rows.map((r) => ({
+      items: result.rows.map((r) => ({
         id: Number(r.id),
-        tenantId: String(r.tenant_id),
-        webhookId: String(r.webhook_id),
-        webhookName: String(r.webhook_name ?? r.webhook_id),
-        eventType: String(r.event_type),
-        status: String(r.status) as WebhookDeliveryRecord['status'],
-        httpStatus: r.http_status === null || r.http_status === undefined ? null : Number(r.http_status),
-        latencyMs: Number(r.latency_ms ?? 0),
-        errorMessage: r.error_message ? String(r.error_message) : null,
-        deliveredAt: String(r.delivered_at),
+        tenantId: r.tenantId,
+        webhookId: r.webhookId,
+        webhookName: r.webhookName,
+        eventType: r.eventType,
+        status: r.status as WebhookDeliveryRecord['status'],
+        httpStatus: r.httpStatus ?? null,
+        latencyMs: Number(r.latencyMs ?? 0),
+        errorMessage: r.errorMessage ?? null,
+        deliveredAt: toIso(r.deliveredAt),
       })),
-      total,
-      page: safePage,
-      pageSize: safeSize,
-      totalPages,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      totalPages: result.totalPages,
     };
   }
 
@@ -229,7 +160,6 @@ export class WebhookManager {
     eventType: string,
     data: Record<string, unknown>,
   ): Promise<WebhookDeliveryRecord> {
-    const db = getConsoleDb();
     const deliveryId = crypto.randomUUID();
     const timestamp = new Date().toISOString();
     const bodyObj = {
@@ -292,27 +222,20 @@ export class WebhookManager {
     }
 
     const latencyMs = Math.max(1, Date.now() - start);
-    const deliveredAt = new Date().toISOString();
-    const info = db
-      .prepare(
-        `INSERT INTO webhook_deliveries
-          (tenant_id, webhook_id, event_type, status, http_status, latency_ms, payload_preview, error_message, delivered_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        tenantId,
-        webhook.id,
-        eventType,
-        status,
-        httpStatus,
-        latencyMs,
-        bodyJson.slice(0, 500),
-        errorMessage,
-        deliveredAt,
-      );
+    const deliveredAt = new Date();
+    const inserted = await webhooksRepo.recordDelivery(tenantId, {
+      webhookId: webhook.id,
+      eventType,
+      status,
+      httpStatus,
+      latencyMs,
+      payloadPreview: bodyJson.slice(0, 500),
+      errorMessage,
+      deliveredAt,
+    });
 
     const record: WebhookDeliveryRecord = {
-      id: Number(info.lastInsertRowid),
+      id: Number(inserted.id),
       tenantId,
       webhookId: webhook.id,
       webhookName: webhook.name,
@@ -321,7 +244,7 @@ export class WebhookManager {
       httpStatus,
       latencyMs,
       errorMessage,
-      deliveredAt,
+      deliveredAt: toIso(inserted.deliveredAt),
     };
 
     eventBus.publish(tenantId, 'webhook:delivered', {
@@ -339,20 +262,15 @@ export class WebhookManager {
     eventType: WebhookEventType,
     data: Record<string, unknown>,
   ): Promise<void> {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM alert_webhooks WHERE tenant_id = ? AND enabled = 1')
-      .all(tenantId) as Array<Record<string, unknown>>;
+    const rows = await webhooksRepo.listEnabled(tenantId);
 
     const matching = rows
-      .map((r) => ({ ...mapWebhookRow(r), secretEnc: String(r.secret_enc ?? '') }))
+      .map((r) => ({ ...mapWebhookRow(r), secretEnc: r.secretEnc ?? '' }))
       .filter((w) => w.events.includes(eventType));
 
     if (matching.length === 0) return;
 
-    await Promise.allSettled(
-      matching.map((wh) => this.deliverSingle(tenantId, wh, eventType, data)),
-    );
+    await Promise.allSettled(matching.map((wh) => this.deliverSingle(tenantId, wh, eventType, data)));
   }
 }
 

@@ -5,9 +5,9 @@ import type { MtlsRuntimeTlsOptions } from '../mtls.js';
 import { inferFormatFromFilename } from '../parsers.js';
 import type { ConnectionsConfigState, SourceFormat } from '../tenantStore.js';
 import {
-  AdapterTestResult,
+  type AdapterTestResult,
   encodeBufferForStorage,
-  FetchedSourcePayload,
+  type FetchedSourcePayload,
   MAX_PAYLOAD_BYTES,
 } from './types.js';
 

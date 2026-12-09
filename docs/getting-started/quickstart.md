@@ -1,10 +1,10 @@
 # Quick Start
 
-Boot **SiftLake** locally with Node.js 22+ and embedded SQLite WAL in under two minutes — zero external databases or containers required.
+Boot **SiftLake** locally with Node.js 22+ and embedded **PGlite (PostgreSQL 18.7)** in under two minutes — zero external databases or containers required.
 
 ## Prerequisites
 
-- **Node.js 22+** (uses built-in `node:sqlite`)
+- **Node.js 22+** (runs embedded **PGlite 0.5.17 / PostgreSQL 18.7** out of the box)
 - **Bun 1.2+** or **npm**
 
 ## 1. Clone, Install & Configure
@@ -21,7 +21,7 @@ In local development, leave `COLLECTOR_ADMIN_EMAIL` and `COLLECTOR_ADMIN_PASSWOR
 ## 2. Start the Console & API Gateway
 
 ```bash
-npm run dev
+npm run dev   # or: make dev
 ```
 
 | Service | Local URL |
@@ -43,12 +43,14 @@ npm run dev
 ## 4. Verification & Documentation Commands
 
 ```bash
-# TypeScript type-check & production frontend bundle
+# Biome lint/format, TypeScript strict check & production frontend bundle
+npm run check
 npm run lint
 npm run build
 
-# Backend unit & security test suite (24 tests)
+# Backend unit, security & fail-closed RLS suite (40 tests) + 9 API golden snapshots
 npm test
+npm run test:characterization
 
 # Live E2E test across all 10 operational channels (requires server running on :3000)
 npm run test:channels

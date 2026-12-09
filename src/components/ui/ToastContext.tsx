@@ -1,5 +1,5 @@
-import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 
 type ToastTone = 'success' | 'error' | 'info';
 
@@ -57,9 +57,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {toast.tone === 'error' && (
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
             )}
-            {toast.tone === 'info' && (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-            )}
+            {toast.tone === 'info' && <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />}
             <span className="flex-1 leading-relaxed">{toast.message}</span>
             <button
               type="button"

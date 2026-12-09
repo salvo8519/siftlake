@@ -1,18 +1,12 @@
+import AdmZip from 'adm-zip';
 import path from 'path';
 import zlib from 'zlib';
-import AdmZip from 'adm-zip';
 
-export type UniversalFormat = 'csv' | 'xlsx' | 'json' | 'jsonl' | 'xml' | 'txt' | 'zip' | 'pdf';
+import type { JobParserOptions } from '../shared/types/jobs.js';
+import type { SourceFormat } from '../shared/types/sources.js';
 
-export interface ParserOptions {
-  delimiter?: string; // 'auto' | ',' | ';' | '\t' | '|'
-  sheetName?: string;
-  skipRows?: number;
-  unpackArchives?: boolean;
-  includeRegex?: string;
-  excludeRegex?: string;
-  allowedFormats?: UniversalFormat[];
-}
+export type UniversalFormat = SourceFormat;
+export type ParserOptions = JobParserOptions;
 
 export interface ParsedRecordItem {
   rowIndex: number;
@@ -36,16 +30,7 @@ export interface UniversalParseResult {
   detectedFormat: UniversalFormat;
 }
 
-export const ALL_UNIVERSAL_FORMATS: UniversalFormat[] = [
-  'csv',
-  'xlsx',
-  'json',
-  'jsonl',
-  'xml',
-  'txt',
-  'zip',
-  'pdf',
-];
+export const ALL_UNIVERSAL_FORMATS: UniversalFormat[] = ['csv', 'xlsx', 'json', 'jsonl', 'xml', 'txt', 'zip', 'pdf'];
 
 /**
  * ReDoS-guarded regex compilation for user-supplied filename/folder rules.
@@ -401,7 +386,11 @@ export function parseTxtText(
   }
 
   // Case 2: Multi-line key: value blocks separated by blank lines or ---
-  if (/^[a-zA-Z0-9_ -]+\s*[:=]\s*.+$/.test(firstNonEmpty) && !firstNonEmpty.includes('|') && !firstNonEmpty.includes('\t')) {
+  if (
+    /^[a-zA-Z0-9_ -]+\s*[:=]\s*.+$/.test(firstNonEmpty) &&
+    !firstNonEmpty.includes('|') &&
+    !firstNonEmpty.includes('\t')
+  ) {
     const blocks = cleaned.split(/\r?\n\s*(?:---+\s*\r?\n\s*|\r?\n)+/);
     const records: ParsedRecordItem[] = [];
     blocks.forEach((block, idx) => {
@@ -946,11 +935,7 @@ export function listZipArchiveEntries(buffer: Buffer): Array<{
   return items;
 }
 
-export function parseZipBuffer(
-  buffer: Buffer,
-  sourceFile: string,
-  options: ParserOptions = {},
-): UniversalParseResult {
+export function parseZipBuffer(buffer: Buffer, sourceFile: string, options: ParserOptions = {}): UniversalParseResult {
   const records: ParsedRecordItem[] = [];
   const errors: ParseErrorItem[] = [];
   const innerFilesProcessed: string[] = [];
@@ -1066,9 +1051,7 @@ export function parseUniversalPayload(
  * Generates a valid minimal PDF binary containing text lines (useful for fixtures and automated tests).
  */
 export function buildSimplePdfBuffer(lines: string[]): Buffer {
-  const escapedLines = lines.map((line) =>
-    line.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'),
-  );
+  const escapedLines = lines.map((line) => line.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'));
   const streamContent = `BT\n/F1 10 Tf\n72 720 Td\n${escapedLines.map((l) => `(${l}) Tj T*`).join('\n')}\nET`;
   const pdf = [
     '%PDF-1.4',

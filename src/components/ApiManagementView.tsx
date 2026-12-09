@@ -1,4 +1,3 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -14,9 +13,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { ApiKeyRateLimitTier, ApiKeyScope, ApiKeyView } from '../types/collector';
+import type { ApiKeyRateLimitTier, ApiKeyScope, ApiKeyView } from '../types/collector';
 import {
   Button,
   ConfirmModal,
@@ -171,11 +171,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
   const [keyTier, setKeyTier] = useState<ApiKeyRateLimitTier>('pro');
   const [keyRateLimitPerMin, setKeyRateLimitPerMin] = useState<string>('300');
   const [keyDailyQuota, setKeyDailyQuota] = useState<string>('100000');
-  const [keyScopes, setKeyScopes] = useState<ApiKeyScope[]>([
-    'results:read',
-    'runs:read',
-    'quarantine:read',
-  ]);
+  const [keyScopes, setKeyScopes] = useState<ApiKeyScope[]>(['results:read', 'runs:read', 'quarantine:read']);
   const [minting, setMinting] = useState<boolean>(false);
 
   // Edit rate limit drawer state
@@ -209,11 +205,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
     } catch (err) {
       pushToast(
         'error',
-        err instanceof Error
-          ? err.message
-          : isIt
-            ? 'Errore caricamento API Keys.'
-            : 'Failed to load API keys.',
+        err instanceof Error ? err.message : isIt ? 'Errore caricamento API Keys.' : 'Failed to load API keys.',
       );
     } finally {
       setLoading(false);
@@ -270,7 +262,8 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
       if (tierFilter !== 'all' && k.rateLimitTier !== tierFilter) return false;
       if (scopeFilter !== 'all' && !k.scopes.includes(scopeFilter as ApiKeyScope)) return false;
       if (q) {
-        const hay = `${k.name} ${k.prefix} ${k.id} ${k.createdBy} ${k.rateLimitTier} ${k.rateLimitPerMin} ${k.scopes.join(' ')}`.toLowerCase();
+        const hay =
+          `${k.name} ${k.prefix} ${k.id} ${k.createdBy} ${k.rateLimitTier} ${k.rateLimitPerMin} ${k.scopes.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -285,15 +278,10 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
   }, [searchQuery, statusFilter, tierFilter, scopeFilter]);
 
   const hasActiveFilters =
-    searchQuery.trim().length > 0 ||
-    statusFilter !== 'all' ||
-    tierFilter !== 'all' ||
-    scopeFilter !== 'all';
+    searchQuery.trim().length > 0 || statusFilter !== 'all' || tierFilter !== 'all' || scopeFilter !== 'all';
 
   const toggleScope = (scope: ApiKeyScope) => {
-    setKeyScopes((prev) =>
-      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
-    );
+    setKeyScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
   };
 
   const selectCreateTier = (tier: ApiKeyRateLimitTier) => {
@@ -310,9 +298,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
 
   const openRateLimitDrawer = (item: ApiKeyView) => {
     const tier: ApiKeyRateLimitTier =
-      item.rateLimitTier === 'pro' || item.rateLimitTier === 'enterprise'
-        ? item.rateLimitTier
-        : 'starter';
+      item.rateLimitTier === 'pro' || item.rateLimitTier === 'enterprise' ? item.rateLimitTier : 'starter';
     setRateLimitTarget(item);
     setEditTier(tier);
     setEditRpm(String(item.rateLimitPerMin));
@@ -382,11 +368,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
     } catch (err) {
       pushToast(
         'error',
-        err instanceof Error
-          ? err.message
-          : isIt
-            ? 'Creazione API Key fallita.'
-            : 'Failed to create API key.',
+        err instanceof Error ? err.message : isIt ? 'Creazione API Key fallita.' : 'Failed to create API key.',
       );
     } finally {
       setMinting(false);
@@ -418,18 +400,15 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
     }
     setSavingRateLimit(true);
     try {
-      const res = await authFetch(
-        `/api/admin/api-keys/${encodeURIComponent(rateLimitTarget.id)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            rateLimitTier: editTier,
-            rateLimitPerMin: parsedRpm,
-            dailyQuota: parsedDaily,
-          }),
-        },
-      );
+      const res = await authFetch(`/api/admin/api-keys/${encodeURIComponent(rateLimitTarget.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rateLimitTier: editTier,
+          rateLimitPerMin: parsedRpm,
+          dailyQuota: parsedDaily,
+        }),
+      });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(body.error ?? `HTTP ${res.status}`);
@@ -483,11 +462,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
     } catch (err) {
       pushToast(
         'error',
-        err instanceof Error
-          ? err.message
-          : isIt
-            ? 'Rotazione fallita.'
-            : 'Failed to rotate API key.',
+        err instanceof Error ? err.message : isIt ? 'Rotazione fallita.' : 'Failed to rotate API key.',
       );
     } finally {
       setRotatingKeyId(null);
@@ -507,21 +482,12 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
       }
       pushToast(
         'success',
-        isIt
-          ? `API Key "${revokeTarget.name}" revocata.`
-          : `API Key "${revokeTarget.name}" revoked.`,
+        isIt ? `API Key "${revokeTarget.name}" revocata.` : `API Key "${revokeTarget.name}" revoked.`,
       );
       setRevokeTarget(null);
       await loadApiKeys();
     } catch (err) {
-      pushToast(
-        'error',
-        err instanceof Error
-          ? err.message
-          : isIt
-            ? 'Revoca fallita.'
-            : 'Failed to revoke API key.',
-      );
+      pushToast('error', err instanceof Error ? err.message : isIt ? 'Revoca fallita.' : 'Failed to revoke API key.');
     } finally {
       setRevoking(false);
     }
@@ -619,11 +585,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
         <StatCard
           label={isIt ? 'Quota Giornaliera Allocata' : 'Allocated Daily Quota'}
           icon={<Shield className="h-4 w-4" />}
-          value={
-            <span className="font-mono">
-              {formatCompactQuota(stats.allocatedDailyQuota, isIt)}
-            </span>
-          }
+          value={<span className="font-mono">{formatCompactQuota(stats.allocatedDailyQuota, isIt)}</span>}
         />
       </div>
 
@@ -657,9 +619,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
                   {formatCompactQuota(tier.defaultDailyQuota, isIt)}
                 </span>
               </p>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                {isIt ? tier.descIt : tier.descEn}
-              </p>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{isIt ? tier.descIt : tier.descEn}</p>
             </button>
           );
         })}
@@ -892,7 +852,8 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
                             </span>
                             {lc.state === 'active' && lc.daysRemaining !== null && (
                               <span className="ml-1.5 text-[10px] text-slate-400 dark:text-slate-500">
-                                ({lc.daysRemaining}{isIt ? 'g' : 'd'})
+                                ({lc.daysRemaining}
+                                {isIt ? 'g' : 'd'})
                               </span>
                             )}
                           </div>
@@ -997,103 +958,113 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
           ) : undefined
         }
       >
-        {inspectingKey && (() => {
-          const lc = getKeyLifecycle(inspectingKey);
-          const tierInfo = TIER_MAP[inspectingKey.rateLimitTier] ?? TIER_MAP.starter;
-          return (
-            <div className="space-y-5">
-              <DetailSection title={isIt ? 'Credenziale & Ciclo di Vita' : 'Credential & Lifecycle'}>
-                <DetailGrid>
-                  <DetailField label="Key ID" value={inspectingKey.id} mono copyValue={inspectingKey.id} fullWidth />
-                  <DetailField label={isIt ? 'Prefisso' : 'Prefix'} value={`${inspectingKey.prefix}…`} mono copyValue={inspectingKey.prefix} />
-                  <DetailField
-                    label={isIt ? 'Stato' : 'Status'}
-                    value={
-                      <DetailStatus
-                        tone={lc.state === 'active' ? 'emerald' : lc.state === 'expired' ? 'amber' : 'red'}
-                        label={
-                          lc.state === 'active'
-                            ? t.apiView.activeLabel
-                            : lc.state === 'expired'
-                              ? isIt
-                                ? 'SCADUTA'
-                                : 'EXPIRED'
-                              : t.apiView.revokedLabel
-                        }
-                      />
-                    }
-                  />
-                  <DetailField label={isIt ? 'Creata da' : 'Created By'} value={inspectingKey.createdBy} mono />
-                  <DetailField
-                    label={isIt ? 'Creata il' : 'Created At'}
-                    value={new Date(inspectingKey.createdAt).toLocaleString(dateFmt)}
-                    mono
-                  />
-                  <DetailField
-                    label={isIt ? 'Ultimo Utilizzo' : 'Last Used'}
-                    value={
-                      inspectingKey.lastUsedAt
-                        ? new Date(inspectingKey.lastUsedAt).toLocaleString(dateFmt)
-                        : isIt
-                          ? 'Mai utilizzata'
-                          : 'Never used'
-                    }
-                    mono
-                  />
-                  <DetailField
-                    label={isIt ? 'Scadenza' : 'Expires At'}
-                    value={
-                      inspectingKey.expiresAt
-                        ? new Date(inspectingKey.expiresAt).toLocaleString(dateFmt)
-                        : isIt
-                          ? 'Senza scadenza'
-                          : 'No expiry'
-                    }
-                    mono
-                  />
-                </DetailGrid>
-              </DetailSection>
+        {inspectingKey &&
+          (() => {
+            const lc = getKeyLifecycle(inspectingKey);
+            const tierInfo = TIER_MAP[inspectingKey.rateLimitTier] ?? TIER_MAP.starter;
+            return (
+              <div className="space-y-5">
+                <DetailSection title={isIt ? 'Credenziale & Ciclo di Vita' : 'Credential & Lifecycle'}>
+                  <DetailGrid>
+                    <DetailField label="Key ID" value={inspectingKey.id} mono copyValue={inspectingKey.id} fullWidth />
+                    <DetailField
+                      label={isIt ? 'Prefisso' : 'Prefix'}
+                      value={`${inspectingKey.prefix}…`}
+                      mono
+                      copyValue={inspectingKey.prefix}
+                    />
+                    <DetailField
+                      label={isIt ? 'Stato' : 'Status'}
+                      value={
+                        <DetailStatus
+                          tone={lc.state === 'active' ? 'emerald' : lc.state === 'expired' ? 'amber' : 'red'}
+                          label={
+                            lc.state === 'active'
+                              ? t.apiView.activeLabel
+                              : lc.state === 'expired'
+                                ? isIt
+                                  ? 'SCADUTA'
+                                  : 'EXPIRED'
+                                : t.apiView.revokedLabel
+                          }
+                        />
+                      }
+                    />
+                    <DetailField label={isIt ? 'Creata da' : 'Created By'} value={inspectingKey.createdBy} mono />
+                    <DetailField
+                      label={isIt ? 'Creata il' : 'Created At'}
+                      value={new Date(inspectingKey.createdAt).toLocaleString(dateFmt)}
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'Ultimo Utilizzo' : 'Last Used'}
+                      value={
+                        inspectingKey.lastUsedAt
+                          ? new Date(inspectingKey.lastUsedAt).toLocaleString(dateFmt)
+                          : isIt
+                            ? 'Mai utilizzata'
+                            : 'Never used'
+                      }
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'Scadenza' : 'Expires At'}
+                      value={
+                        inspectingKey.expiresAt
+                          ? new Date(inspectingKey.expiresAt).toLocaleString(dateFmt)
+                          : isIt
+                            ? 'Senza scadenza'
+                            : 'No expiry'
+                      }
+                      mono
+                    />
+                  </DetailGrid>
+                </DetailSection>
 
-              <DetailSection title={isIt ? 'Profilo & Rate Limit' : 'Quota Profile & Rate Limit'}>
-                <DetailGrid>
-                  <DetailField
-                    label={isIt ? 'Profilo' : 'Profile'}
-                    value={(isIt ? tierInfo.nameIt : tierInfo.nameEn).toUpperCase()}
-                    mono
-                  />
-                  <DetailField label="Rate Limit" value={`${inspectingKey.rateLimitPerMin.toLocaleString(dateFmt)} req/min`} mono />
-                  <DetailField
-                    label={isIt ? 'Quota Giornaliera' : 'Daily Quota'}
-                    value={`${inspectingKey.dailyQuota.toLocaleString(dateFmt)} req/${isIt ? 'gg' : 'day'}`}
-                    mono
-                    fullWidth
-                  />
-                </DetailGrid>
-              </DetailSection>
+                <DetailSection title={isIt ? 'Profilo & Rate Limit' : 'Quota Profile & Rate Limit'}>
+                  <DetailGrid>
+                    <DetailField
+                      label={isIt ? 'Profilo' : 'Profile'}
+                      value={(isIt ? tierInfo.nameIt : tierInfo.nameEn).toUpperCase()}
+                      mono
+                    />
+                    <DetailField
+                      label="Rate Limit"
+                      value={`${inspectingKey.rateLimitPerMin.toLocaleString(dateFmt)} req/min`}
+                      mono
+                    />
+                    <DetailField
+                      label={isIt ? 'Quota Giornaliera' : 'Daily Quota'}
+                      value={`${inspectingKey.dailyQuota.toLocaleString(dateFmt)} req/${isIt ? 'gg' : 'day'}`}
+                      mono
+                      fullWidth
+                    />
+                  </DetailGrid>
+                </DetailSection>
 
-              <DetailSection
-                title={`${isIt ? 'Scope Autorizzati' : 'Authorized Scopes'} (${inspectingKey.scopes.length})`}
-                noDivider
-              >
-                <div className="divide-y divide-[#e9eef5] dark:divide-[#1e2836] rounded-md border border-[#dde3ec] dark:border-[#293545]">
-                  {inspectingKey.scopes.map((scopeCode) => {
-                    const meta = ALL_API_SCOPES.find((s) => s.code === scopeCode);
-                    return (
-                      <div key={scopeCode} className="px-3 py-2 text-xs">
-                        <p className="font-mono font-semibold text-blue-700 dark:text-blue-400">{scopeCode}</p>
-                        {meta && (
-                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            {isIt ? meta.labelIt : meta.labelEn}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </DetailSection>
-            </div>
-          );
-        })()}
+                <DetailSection
+                  title={`${isIt ? 'Scope Autorizzati' : 'Authorized Scopes'} (${inspectingKey.scopes.length})`}
+                  noDivider
+                >
+                  <div className="divide-y divide-[#e9eef5] dark:divide-[#1e2836] rounded-md border border-[#dde3ec] dark:border-[#293545]">
+                    {inspectingKey.scopes.map((scopeCode) => {
+                      const meta = ALL_API_SCOPES.find((s) => s.code === scopeCode);
+                      return (
+                        <div key={scopeCode} className="px-3 py-2 text-xs">
+                          <p className="font-mono font-semibold text-blue-700 dark:text-blue-400">{scopeCode}</p>
+                          {meta && (
+                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              {isIt ? meta.labelIt : meta.labelEn}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </DetailSection>
+              </div>
+            );
+          })()}
       </RightDrawer>
 
       {/* Create New API Key Drawer */}
@@ -1133,9 +1104,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
               required
               value={keyName}
               onChange={(e) => setKeyName(e.target.value)}
-              placeholder={
-                isIt ? 'es. BI PowerBI Produzione, ERP SAP Sync' : 'e.g. Production BI Sync, ERP Client'
-              }
+              placeholder={isIt ? 'es. BI PowerBI Produzione, ERP SAP Sync' : 'e.g. Production BI Sync, ERP Client'}
               className="py-2"
             />
           </label>
@@ -1212,11 +1181,7 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
               {isIt ? 'Scadenza chiave' : 'Key expiration'}
             </span>
-            <FormSelect
-              value={keyExpiresInDays}
-              onChange={(e) => setKeyExpiresInDays(e.target.value)}
-              className="py-2"
-            >
+            <FormSelect value={keyExpiresInDays} onChange={(e) => setKeyExpiresInDays(e.target.value)} className="py-2">
               <option value="30">{isIt ? '30 giorni' : '30 days'}</option>
               <option value="90">{isIt ? '90 giorni (consigliato)' : '90 days (recommended)'}</option>
               <option value="180">{isIt ? '180 giorni' : '180 days'}</option>
@@ -1262,40 +1227,20 @@ export function ApiManagementView({ refreshSignal = 0 }: { refreshSignal?: numbe
         open={Boolean(rateLimitTarget)}
         onClose={() => setRateLimitTarget(null)}
         title={isIt ? 'Configura Rate Limit & Profilo' : 'Configure Rate Limit & Profile'}
-        subtitle={
-          rateLimitTarget
-            ? `${rateLimitTarget.name} (${rateLimitTarget.prefix}…)`
-            : undefined
-        }
+        subtitle={rateLimitTarget ? `${rateLimitTarget.name} (${rateLimitTarget.prefix}…)` : undefined}
         widthClass="max-w-md"
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button variant="secondary" size="md" onClick={() => setRateLimitTarget(null)}>
               {t.common.cancel}
             </Button>
-            <Button
-              type="submit"
-              form="edit-rate-limit-form"
-              variant="primary"
-              size="md"
-              loading={savingRateLimit}
-            >
-              {savingRateLimit
-                ? isIt
-                  ? 'Salvataggio...'
-                  : 'Saving...'
-                : isIt
-                  ? 'Applica Limiti'
-                  : 'Apply Limits'}
+            <Button type="submit" form="edit-rate-limit-form" variant="primary" size="md" loading={savingRateLimit}>
+              {savingRateLimit ? (isIt ? 'Salvataggio...' : 'Saving...') : isIt ? 'Applica Limiti' : 'Apply Limits'}
             </Button>
           </div>
         }
       >
-        <form
-          id="edit-rate-limit-form"
-          onSubmit={(e) => void handleSaveRateLimit(e)}
-          className="space-y-4"
-        >
+        <form id="edit-rate-limit-form" onSubmit={(e) => void handleSaveRateLimit(e)} className="space-y-4">
           <div className="space-y-2">
             <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               {isIt ? 'Seleziona Profilo di Quota' : 'Select Quota Profile'}

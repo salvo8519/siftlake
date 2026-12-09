@@ -1,0 +1,62 @@
+{
+  "authConfig": {
+    "body": {
+      "error": "Endpoint 'GET /api/auth/config' not found."
+    },
+    "status": 404
+  },
+  "health": {
+    "body": {
+      "app_version": "5.0.0",
+      "status": "ok"
+    },
+    "status": 200
+  },
+  "unauthDashboard": {
+    "body": {
+      "error": "Authentication required"
+    },
+    "status": 401
+  },
+  "v1Health": {
+    "body": {
+      "api_version": "1.0.0",
+      "data": {
+        "app_version": "5.0.0",
+        "architecture": "mono-tenant-multi-user",
+        "contract_version": "1.0.0",
+        "docs_url": "/api/docs",
+        "driver": "pglite",
+        "migrations_applied": 2,
+        "openapi_url": "/api/v1/openapi.json",
+        "persistence": "pglite-pg18-rls",
+        "rls_enforced": true,
+        "scheduler_enabled": true,
+        "server_version": "PostgreSQL 18.7 (PGlite 0.5.17) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a), 32-bit",
+        "status": "ok",
+        "storage": {
+          "activeEngine": "pglite-pg18-rls",
+          "driver": "pglite",
+          "migrationsApplied": [
+            "0000_baseline",
+            "0001_rls_and_roles"
+          ],
+          "migrationsAppliedCount": 2,
+          "postgresConfigured": false,
+          "rlsEnforced": true,
+          "rlsProtectedTables": 29,
+          "rlsRole": "collector_app",
+          "rlsSessionVariable": "app.tenant_id",
+          "serverVersion": "PostgreSQL 18.7 (PGlite 0.5.17) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a), 32-bit"
+        }
+      },
+      "error": null,
+      "meta": null,
+      "request_id": "<REQUEST_ID>",
+      "success": true,
+      "tenant_id": "default",
+      "timestamp": "<ISO_TS>"
+    },
+    "status": 200
+  }
+}

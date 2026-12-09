@@ -1,6 +1,7 @@
+import type { RemoteFileOrigin } from '../../shared/types/sources.js';
 import type { ConnectionsConfigState, ConnectorType, SourceFormat } from '../tenantStore.js';
 
-export type RemoteFileOrigin = 'sftp' | 'ftp' | 's3' | 'disk' | 'http' | 'sql' | 'staged' | 'archive_member';
+export type { RemoteFileOrigin };
 
 export interface RemoteFileDescriptor {
   path: string;
@@ -13,7 +14,16 @@ export interface RemoteFileDescriptor {
 
 export interface FetchedSourcePayload {
   ok: boolean;
-  mode: 'live_sftp' | 'live_ftp' | 'live_s3' | 'live_sql' | 'live_http' | 'live_disk' | 'not_modified' | 'unavailable' | 'error';
+  mode:
+    | 'live_sftp'
+    | 'live_ftp'
+    | 'live_s3'
+    | 'live_sql'
+    | 'live_http'
+    | 'live_disk'
+    | 'not_modified'
+    | 'unavailable'
+    | 'error';
   buffer?: Buffer;
   content?: string; // utf8 text or 'base64:...'
   filename?: string;

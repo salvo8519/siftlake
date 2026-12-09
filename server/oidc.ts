@@ -1,21 +1,9 @@
 import crypto from 'crypto';
-import { getConsoleDb } from './db.js';
+import type { OidcConfig, OidcProviderPreset } from '../shared/types/security.js';
 import { decryptSecret, maskSecretForUi, resolveSecretUpdate } from './crypto.js';
+import { oidcRepo } from './db/repositories/oidcRepo.js';
 
-export type OidcProviderPreset = 'keycloak' | 'entra_id' | 'generic_oidc';
-
-export interface OidcConfig {
-  enabled: boolean;
-  providerPreset: OidcProviderPreset;
-  displayName: string;
-  issuerUrl: string;
-  clientId: string;
-  clientSecret: string;
-  scopes: string;
-  groupClaim: string;
-  roleMapping: Record<string, string>; // e.g. { "udc-admins": "platform_admin", "udc-operators": "operator" }
-  allowLocalFallback: boolean;
-}
+export type { OidcConfig, OidcProviderPreset };
 
 export interface OidcDiscoveryDoc {
   issuer: string;
@@ -71,7 +59,10 @@ export function mapOidcGroupsToRole(
   const groups: string[] = Array.isArray(rawClaim)
     ? rawClaim.map((g) => String(g).trim())
     : typeof rawClaim === 'string'
-      ? rawClaim.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean)
+      ? rawClaim
+          .split(/[,\s]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [];
 
   // Highest privilege order if user belongs to multiple mapped groups
@@ -155,7 +146,10 @@ export function verifyJwtWithJwks(
   const normalizedExpectedIss = expected.issuer.replace(/\/+$/, '');
   const normalizedClaimIss = String(claims.iss ?? '').replace(/\/+$/, '');
   if (normalizedClaimIss !== normalizedExpectedIss) {
-    return { ok: false, error: `Issuer mismatch: atteso '${normalizedExpectedIss}', ricevuto '${normalizedClaimIss}'.` };
+    return {
+      ok: false,
+      error: `Issuer mismatch: atteso '${normalizedExpectedIss}', ricevuto '${normalizedClaimIss}'.`,
+    };
   }
   const aud = claims.aud;
   const audOk = Array.isArray(aud) ? aud.includes(expected.audience) : aud === expected.audience;
@@ -173,15 +167,11 @@ class EnterpriseOidcBroker {
   private pendingStates = new Map<string, PendingOidcState>();
   private discoveryCache = new Map<string, { doc: OidcDiscoveryDoc; fetchedAt: number }>();
 
-  public getConfig(tenantId: string): OidcConfig {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT oidc_json FROM enterprise_security_config WHERE tenant_id = ?')
-      .get(tenantId) as { oidc_json: string } | undefined;
+  public async getConfig(tenantId: string): Promise<OidcConfig> {
+    const parsed = (await oidcRepo.getRawConfig(tenantId)) as Partial<OidcConfig> | null;
     const base = defaultOidcConfig();
-    if (!row || !row.oidc_json) return base;
+    if (!parsed) return base;
     try {
-      const parsed = JSON.parse(row.oidc_json) as Partial<OidcConfig>;
       return {
         ...base,
         ...parsed,
@@ -194,20 +184,16 @@ class EnterpriseOidcBroker {
     }
   }
 
-  public getPublicConfig(tenantId: string): OidcConfig {
-    const cfg = this.getConfig(tenantId);
+  public async getPublicConfig(tenantId: string): Promise<OidcConfig> {
+    const cfg = await this.getConfig(tenantId);
     return {
       ...cfg,
       clientSecret: maskSecretForUi(cfg.clientSecret),
     };
   }
 
-  public saveConfig(tenantId: string, incoming: Partial<OidcConfig>): OidcConfig {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT oidc_json, kms_json, queue_json FROM enterprise_security_config WHERE tenant_id = ?')
-      .get(tenantId) as { oidc_json: string; kms_json: string; queue_json: string } | undefined;
-    const prevRaw = row?.oidc_json ? (JSON.parse(row.oidc_json) as Partial<OidcConfig>) : {};
+  public async saveConfig(tenantId: string, incoming: Partial<OidcConfig>): Promise<OidcConfig> {
+    const prevRaw = ((await oidcRepo.getRawConfig(tenantId)) ?? {}) as Partial<OidcConfig>;
     const base = defaultOidcConfig();
 
     const preset: OidcProviderPreset =
@@ -219,7 +205,9 @@ class EnterpriseOidcBroker {
       enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : Boolean(prevRaw.enabled),
       providerPreset: preset,
       displayName: String(incoming.displayName ?? prevRaw.displayName ?? base.displayName).trim() || base.displayName,
-      issuerUrl: String(incoming.issuerUrl ?? prevRaw.issuerUrl ?? base.issuerUrl).trim().replace(/\/+$/, ''),
+      issuerUrl: String(incoming.issuerUrl ?? prevRaw.issuerUrl ?? base.issuerUrl)
+        .trim()
+        .replace(/\/+$/, ''),
       clientId: String(incoming.clientId ?? prevRaw.clientId ?? base.clientId).trim(),
       clientSecret: resolveSecretUpdate(incoming.clientSecret, prevRaw.clientSecret ?? ''),
       scopes: String(incoming.scopes ?? prevRaw.scopes ?? base.scopes).trim() || 'openid profile email groups',
@@ -234,18 +222,14 @@ class EnterpriseOidcBroker {
           : (prevRaw.allowLocalFallback ?? true),
     };
 
-    const now = new Date().toISOString();
-    db.prepare(
-      `INSERT INTO enterprise_security_config (tenant_id, oidc_json, kms_json, queue_json, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (tenant_id) DO UPDATE SET oidc_json = excluded.oidc_json, updated_at = excluded.updated_at`,
-    ).run(tenantId, JSON.stringify(stored), row?.kms_json ?? '{}', row?.queue_json ?? '{}', now);
-
+    await oidcRepo.saveRawConfig(tenantId, stored as unknown as Record<string, unknown>, new Date());
     this.discoveryCache.delete(stored.issuerUrl);
     return this.getConfig(tenantId);
   }
 
-  public async fetchDiscovery(issuerUrl: string): Promise<{ ok: true; doc: OidcDiscoveryDoc; latencyMs: number } | { ok: false; error: string; latencyMs: number }> {
+  public async fetchDiscovery(
+    issuerUrl: string,
+  ): Promise<{ ok: true; doc: OidcDiscoveryDoc; latencyMs: number } | { ok: false; error: string; latencyMs: number }> {
     const start = Date.now();
     const cleaned = issuerUrl.trim().replace(/\/+$/, '');
     if (!cleaned || !/^https?:\/\//i.test(cleaned)) {
@@ -261,11 +245,19 @@ class EnterpriseOidcBroker {
     try {
       const res = await fetch(wellKnown, { signal: controller.signal });
       if (!res.ok) {
-        return { ok: false, error: `Discovery OIDC fallita (HTTP ${res.status} su ${wellKnown}).`, latencyMs: Date.now() - start };
+        return {
+          ok: false,
+          error: `Discovery OIDC fallita (HTTP ${res.status} su ${wellKnown}).`,
+          latencyMs: Date.now() - start,
+        };
       }
       const doc = (await res.json()) as OidcDiscoveryDoc;
       if (!doc.authorization_endpoint || !doc.token_endpoint || !doc.jwks_uri) {
-        return { ok: false, error: 'Documento .well-known/openid-configuration incompleto.', latencyMs: Date.now() - start };
+        return {
+          ok: false,
+          error: 'Documento .well-known/openid-configuration incompleto.',
+          latencyMs: Date.now() - start,
+        };
       }
       this.discoveryCache.set(cleaned, { doc, fetchedAt: Date.now() });
       return { ok: true, doc, latencyMs: Date.now() - start };
@@ -285,7 +277,7 @@ class EnterpriseOidcBroker {
     redirectUri: string,
     popupMode = true,
   ): Promise<{ ok: true; url: string; state: string } | { ok: false; error: string }> {
-    const cfg = this.getConfig(tenantId);
+    const cfg = await this.getConfig(tenantId);
     if (!cfg.enabled) {
       return { ok: false, error: 'SSO OIDC non abilitato per questo workspace.' };
     }
@@ -359,7 +351,7 @@ class EnterpriseOidcBroker {
       return { ok: false, error: 'Sessione di autenticazione OIDC scaduta.' };
     }
 
-    const cfg = this.getConfig(pending.tenantId);
+    const cfg = await this.getConfig(pending.tenantId);
     const disc = await this.fetchDiscovery(cfg.issuerUrl);
     if (!disc.ok) return { ok: false, error: disc.error };
 
@@ -411,7 +403,9 @@ class EnterpriseOidcBroker {
       };
     }
 
-    const email = String(claims.email ?? claims.preferred_username ?? claims.upn ?? '').trim().toLowerCase();
+    const email = String(claims.email ?? claims.preferred_username ?? claims.upn ?? '')
+      .trim()
+      .toLowerCase();
     if (!email) {
       return { ok: false, error: 'Claim email/preferred_username assente nell ID token OIDC.' };
     }

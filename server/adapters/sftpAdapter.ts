@@ -4,11 +4,11 @@ import SftpClient from 'ssh2-sftp-client';
 import { inferFormatFromFilename } from '../parsers.js';
 import type { ConnectionsConfigState, SourceFormat } from '../tenantStore.js';
 import {
-  AdapterTestResult,
+  type AdapterTestResult,
   encodeBufferForStorage,
-  FetchedSourcePayload,
+  type FetchedSourcePayload,
   MAX_PAYLOAD_BYTES,
-  RemoteFileDescriptor,
+  type RemoteFileDescriptor,
 } from './types.js';
 
 function buildConnectOptions(cfg: ConnectionsConfigState['sftp']) {
@@ -61,7 +61,8 @@ export async function testSftpConnector(cfg: ConnectionsConfigState['sftp']): Pr
   const client = new SftpClient();
   try {
     await client.connect(buildConnectOptions(cfg));
-    const remoteDir = cfg.remotePath && cfg.remotePath.includes('.') ? path.posix.dirname(cfg.remotePath) : cfg.remotePath || '/';
+    const remoteDir =
+      cfg.remotePath && cfg.remotePath.includes('.') ? path.posix.dirname(cfg.remotePath) : cfg.remotePath || '/';
     const entries = await client.list(remoteDir);
     const fileCount = entries.filter((e) => e.type === '-').length;
     return {
@@ -98,7 +99,14 @@ export async function listSftpRemoteFiles(
   const results: RemoteFileDescriptor[] = [];
   try {
     await client.connect(buildConnectOptions(cfg));
-    const startDir = basePath && basePath !== '/' ? (basePath.includes('.') ? path.posix.dirname(basePath) : basePath) : cfg.remotePath ? path.posix.dirname(cfg.remotePath) : '/';
+    const startDir =
+      basePath && basePath !== '/'
+        ? basePath.includes('.')
+          ? path.posix.dirname(basePath)
+          : basePath
+        : cfg.remotePath
+          ? path.posix.dirname(cfg.remotePath)
+          : '/';
 
     const walk = async (dir: string, depth: number) => {
       if (depth > 3) return;

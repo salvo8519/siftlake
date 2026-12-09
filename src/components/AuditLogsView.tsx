@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
 import { Download, Eye, RefreshCw, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import { AuditChainVerification, AuditLogRecord, PaginatedAuditResponse } from '../types/collector';
+import type { AuditChainVerification, AuditLogRecord, PaginatedAuditResponse } from '../types/collector';
 import { formatAuditAction } from '../utils/formatters';
 import {
   Button,
@@ -208,9 +208,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
             </span>
           </div>
           {verification.latestHash && (
-            <span className="font-mono text-[11px] opacity-80">
-              HEAD: {verification.latestHash.slice(0, 16)}…
-            </span>
+            <span className="font-mono text-[11px] opacity-80">HEAD: {verification.latestHash.slice(0, 16)}…</span>
           )}
         </div>
       )}
@@ -228,11 +226,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
             />
           </div>
 
-          <FormSelect
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            className="!w-auto"
-          >
+          <FormSelect value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} className="!w-auto">
             <option value="ALL">{t.audit.actionFilterAll}</option>
             {actionTypes.map((act) => (
               <option key={act} value={act}>
@@ -324,9 +318,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
         onClose={() => setInspecting(null)}
         title={inspecting ? `${t.audit.drawerTitle} #${inspecting.id}` : t.audit.drawerTitle}
         subtitle={
-          inspecting
-            ? `${formatAuditAction(inspecting.action, locale)} · ${inspecting.actorUsername}`
-            : undefined
+          inspecting ? `${formatAuditAction(inspecting.action, locale)} · ${inspecting.actorUsername}` : undefined
         }
         footer={
           inspecting ? (
@@ -347,14 +339,8 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
                   value={new Date(inspecting.createdAt).toLocaleString(dateFmt)}
                   mono
                 />
-                <DetailField
-                  label={t.audit.colActor}
-                  value={`${inspecting.actorUsername} (${inspecting.actorRole})`}
-                />
-                <DetailField
-                  label={t.audit.colAction}
-                  value={formatAuditAction(inspecting.action, locale)}
-                />
+                <DetailField label={t.audit.colActor} value={`${inspecting.actorUsername} (${inspecting.actorRole})`} />
+                <DetailField label={t.audit.colAction} value={formatAuditAction(inspecting.action, locale)} />
                 <DetailField
                   label={locale === 'it' ? 'Codice Evento' : 'Event Code'}
                   value={inspecting.action}
@@ -383,10 +369,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
                   />
                   <DetailField
                     label={locale === 'it' ? 'Hash Precedente' : 'Previous Hash'}
-                    value={
-                      inspecting.prevHash ??
-                      (locale === 'it' ? 'Origine (GENESIS)' : 'Origin (GENESIS)')
-                    }
+                    value={inspecting.prevHash ?? (locale === 'it' ? 'Origine (GENESIS)' : 'Origin (GENESIS)')}
                     mono
                     copyValue={inspecting.prevHash ?? undefined}
                     fullWidth
@@ -396,10 +379,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
             )}
 
             <DetailSection title={t.audit.colDetail} noDivider>
-              <DetailCodeBlock
-                content={JSON.stringify(inspecting.detail, null, 2)}
-                label={t.audit.colDetail}
-              />
+              <DetailCodeBlock content={JSON.stringify(inspecting.detail, null, 2)} label={t.audit.colDetail} />
             </DetailSection>
           </div>
         )}
@@ -407,4 +387,3 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
     </div>
   );
 }
-

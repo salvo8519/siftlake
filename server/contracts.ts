@@ -1,63 +1,52 @@
-import { getConsoleDb } from './db.js';
-import { parseUniversalPayload, ParserOptions, UniversalFormat } from './parsers.js';
+import type {
+  ColumnLineageEdge,
+  ColumnMappingRule,
+  CrossFieldOp,
+  CrossFieldRule,
+  DatasetSchemaRecord,
+  DriftPolicy,
+  DuplicateStrategy,
+  DynamicDatasetRecord,
+  InferredSchemaResult,
+  MappingPreviewResult,
+  MappingPreviewRow,
+  QualityGateConfig,
+  SchemaBackfillResult,
+  SchemaBackfillSample,
+  SchemaDiffResult,
+  SchemaFieldDef,
+  SchemaFieldDiff,
+  SchemaFieldType,
+  SchemaVersionSnapshot,
+  TransformOp,
+} from '../shared/types/schemas.js';
+import { contractsRepo, type DatasetSchemaDbRow } from './db/repositories/contractsRepo.js';
+import { toDate, toIso } from './db/repositories/utils.js';
+import { type ParserOptions, parseUniversalPayload, type UniversalFormat } from './parsers.js';
 import { DATASET_ID_RE } from './tenantStore.js';
 
-export type SchemaFieldType = 'string' | 'integer' | 'decimal' | 'boolean' | 'date' | 'timestamp';
-export type DriftPolicy = 'STRICT' | 'IGNORE_EXTRA' | 'FLEX';
-export type DuplicateStrategy = 'last_wins' | 'first_wins' | 'quarantine';
-export type TransformOp = 'none' | 'trim' | 'uppercase' | 'lowercase' | 'eu_date' | 'eu_decimal' | 'default';
-export type CrossFieldOp = 'gte' | 'gt' | 'lte' | 'lt' | 'eq' | 'neq';
-
-export interface SchemaFieldDef {
-  name: string;
-  label?: string;
-  type: SchemaFieldType;
-  required: boolean;
-  min?: number | null;
-  max?: number | null;
-  minLength?: number | null;
-  maxLength?: number | null;
-  regex?: string | null;
-  enumValues?: string[] | null;
-}
-
-export interface CrossFieldRule {
-  id: string;
-  leftField: string;
-  operator: CrossFieldOp;
-  rightField: string;
-  message?: string;
-}
-
-export interface QualityGateConfig {
-  maxQuarantinePct: number;
-  minRows: number;
-  duplicateStrategy: DuplicateStrategy;
-}
-
-export interface ColumnMappingRule {
-  sourceColumn: string;
-  targetField: string;
-  transform: TransformOp;
-  defaultValue?: string;
-}
-
-export interface DatasetSchemaRecord {
-  id: string;
-  tenantId: string;
-  name: string;
-  description: string;
-  version: number;
-  primaryKey: string[];
-  fields: SchemaFieldDef[];
-  crossFieldRules: CrossFieldRule[];
-  driftPolicy: DriftPolicy;
-  qualityGate: QualityGateConfig;
-  isSystem: boolean;
-  recordCount?: number;
-  createdAt: string;
-  updatedAt: string;
-}
+export type {
+  ColumnLineageEdge,
+  ColumnMappingRule,
+  CrossFieldOp,
+  CrossFieldRule,
+  DatasetSchemaRecord,
+  DriftPolicy,
+  DuplicateStrategy,
+  DynamicDatasetRecord,
+  InferredSchemaResult,
+  MappingPreviewResult,
+  MappingPreviewRow,
+  QualityGateConfig,
+  SchemaBackfillResult,
+  SchemaBackfillSample,
+  SchemaDiffResult,
+  SchemaFieldDef,
+  SchemaFieldDiff,
+  SchemaFieldType,
+  SchemaVersionSnapshot,
+  TransformOp,
+};
 
 export interface ValidatedDynamicRecord {
   rowIndex: number;
@@ -82,117 +71,6 @@ export interface BatchContractResult {
   gatePassed: boolean;
   gateFailureReason: string | null;
   qualityScorePct: number;
-}
-
-export interface InferredSchemaResult {
-  suggestedId: string;
-  suggestedName: string;
-  primaryKey: string[];
-  fields: SchemaFieldDef[];
-  suggestedMappings: ColumnMappingRule[];
-  sampleRows: Array<Record<string, unknown>>;
-  rowsAnalyzed: number;
-  detectedHeaders: string[];
-}
-
-export interface DynamicDatasetRecord {
-  datasetId: string;
-  recordKey: string;
-  schemaVersion: number;
-  data: Record<string, unknown>;
-  extra: Record<string, unknown>;
-  sourceId: string;
-  sourceRunId: string;
-  updatedAt: string;
-}
-
-export interface MappingPreviewRow {
-  rowIndex: number;
-  raw: Record<string, unknown>;
-  mapped: Record<string, unknown>;
-  validated: Record<string, unknown>;
-  extra: Record<string, unknown>;
-  status: 'valid' | 'quarantine';
-  errorCode: string | null;
-  errorDetail: string | null;
-  recordKey: string | null;
-}
-
-export interface MappingPreviewResult {
-  totalSampleRows: number;
-  validCount: number;
-  quarantinedCount: number;
-  driftColumns: string[];
-  detectedHeaders: string[];
-  rows: MappingPreviewRow[];
-}
-
-export interface SchemaVersionSnapshot {
-  schemaId: string;
-  version: number;
-  primaryKey: string[];
-  fields: SchemaFieldDef[];
-  crossFieldRules: CrossFieldRule[];
-  driftPolicy: DriftPolicy;
-  qualityGate: QualityGateConfig;
-  changeSummary: string;
-  createdBy: string;
-  createdAt: string;
-}
-
-export interface SchemaFieldDiff {
-  field: string;
-  change: 'added' | 'removed' | 'modified';
-  breaking: boolean;
-  details: string[];
-}
-
-export interface SchemaDiffResult {
-  schemaId: string;
-  fromVersion: number;
-  toVersion: number;
-  breaking: boolean;
-  primaryKeyChanged: boolean;
-  driftPolicyChanged: { from: DriftPolicy; to: DriftPolicy } | null;
-  fieldDiffs: SchemaFieldDiff[];
-  crossFieldRulesChanged: boolean;
-  summary: string;
-}
-
-export interface SchemaBackfillSample {
-  recordKey: string;
-  fromVersion: number;
-  compatible: boolean;
-  errorCode: string | null;
-  errorDetail: string | null;
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
-}
-
-export interface SchemaBackfillResult {
-  schemaId: string;
-  targetVersion: number;
-  dryRun: boolean;
-  totalRecords: number;
-  compatibleCount: number;
-  incompatibleCount: number;
-  updatedCount: number;
-  quarantinedCount: number;
-  samples: SchemaBackfillSample[];
-}
-
-export interface ColumnLineageEdge {
-  id: number;
-  sourceId: string;
-  runId: string;
-  sourceFile: string;
-  sourceColumn: string;
-  transform: string;
-  targetDatasetId: string;
-  schemaVersion: number;
-  targetField: string;
-  sampleCount: number;
-  recordedAt: string;
 }
 
 const SAFE_FIELD_NAME_RE = /^[a-z][a-z0-9_]{0,62}$/;
@@ -308,9 +186,9 @@ export function applyColumnMapping(
     const targetField = rule.targetField.trim();
     if (!targetField) continue;
 
-    let rawVal: unknown = undefined;
+    let rawVal: unknown;
     if (srcCol) {
-      if (Object.prototype.hasOwnProperty.call(rawFields, srcCol)) {
+      if (Object.hasOwn(rawFields, srcCol)) {
         rawVal = rawFields[srcCol];
         consumedSourceKeys.add(srcCol);
       } else {
@@ -327,9 +205,9 @@ export function applyColumnMapping(
   // 2. Fill remaining schema fields by exact name match or built-in domain alias
   const aliasesForSchema = BUILTIN_ALIASES[schema.id] ?? {};
   for (const field of schema.fields) {
-    if (Object.prototype.hasOwnProperty.call(mapped, field.name)) continue;
+    if (Object.hasOwn(mapped, field.name)) continue;
 
-    if (Object.prototype.hasOwnProperty.call(rawFields, field.name)) {
+    if (Object.hasOwn(rawFields, field.name)) {
       mapped[field.name] = rawFields[field.name];
       consumedSourceKeys.add(field.name);
       continue;
@@ -386,7 +264,12 @@ function coerceAndValidateField(
     const normalizedNum =
       typeof rawVal === 'number'
         ? rawVal
-        : Number(strVal.replace(/[€$£\s]/g, '').replace(EU_DECIMAL_RE.test(strVal) ? /\./g : /(?!)/, '').replace(',', '.'));
+        : Number(
+            strVal
+              .replace(/[€$£\s]/g, '')
+              .replace(EU_DECIMAL_RE.test(strVal) ? /\./g : /(?!)/, '')
+              .replace(',', '.'),
+          );
     if (!Number.isFinite(normalizedNum)) {
       return {
         ok: false,
@@ -533,18 +416,19 @@ function evaluateCrossFieldRule(rule: CrossFieldRule, data: Record<string, unkno
 }
 
 export class ContractSchemaManager {
-  public ensureDefaultSchemasSeeded(tenantId: string): void {
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-    const ins = db.prepare(
-      `INSERT OR IGNORE INTO dataset_schemas
-        (tenant_id, id, name, description, version, primary_key_json, fields_json, cross_field_rules_json, drift_policy, quality_gate_json, is_system, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    );
+  public async ensureDefaultSchemasSeeded(tenantId: string): Promise<void> {
+    const now = new Date();
 
     const realEstateFields: SchemaFieldDef[] = [
       { name: 'asset_code', label: 'Codice Immobile', type: 'string', required: true, minLength: 2, maxLength: 64 },
-      { name: 'municipality_code', label: 'Codice Comune', type: 'string', required: true, minLength: 2, maxLength: 16 },
+      {
+        name: 'municipality_code',
+        label: 'Codice Comune',
+        type: 'string',
+        required: true,
+        minLength: 2,
+        maxLength: 16,
+      },
       { name: 'zone_code', label: 'Zona OMI', type: 'string', required: true, minLength: 1, maxLength: 16 },
       { name: 'property_type', label: 'Tipologia', type: 'string', required: true },
       { name: 'area_sqm', label: 'Superficie (mq)', type: 'decimal', required: true, min: 0.01, max: 1000000 },
@@ -567,58 +451,51 @@ export class ContractSchemaManager {
       duplicateStrategy: 'last_wins',
     };
 
-    ins.run(
-      tenantId,
-      'real_estate_assets',
-      'Quotazioni Immobiliari (OMI)',
-      'Dataset strutturato predefinito per quotazioni immobiliari con validazione superficie, prezzo e data rilevazione.',
-      JSON.stringify(['asset_code']),
-      JSON.stringify(realEstateFields),
-      JSON.stringify([]),
-      'IGNORE_EXTRA',
-      JSON.stringify(defaultGate),
-      now,
-      now,
-    );
-
-    ins.run(
-      tenantId,
-      'infrastructure_works',
-      'Cantieri & Opere Infrastrutturali',
-      'Dataset strutturato predefinito per avanzamento opere pubbliche, imprese appaltatrici e budget cantieri.',
-      JSON.stringify(['work_code']),
-      JSON.stringify(infraFields),
-      JSON.stringify([]),
-      'IGNORE_EXTRA',
-      JSON.stringify(defaultGate),
-      now,
-      now,
-    );
+    await contractsRepo.seedDefaultSchemas(tenantId, [
+      {
+        id: 'real_estate_assets',
+        name: 'Quotazioni Immobiliari (OMI)',
+        description:
+          'Dataset strutturato predefinito per quotazioni immobiliari con validazione superficie, prezzo e data rilevazione.',
+        primaryKey: ['asset_code'],
+        fields: realEstateFields,
+        crossFieldRules: [],
+        driftPolicy: 'IGNORE_EXTRA',
+        qualityGate: defaultGate as unknown as Record<string, unknown>,
+        now,
+      },
+      {
+        id: 'infrastructure_works',
+        name: 'Cantieri & Opere Infrastrutturali',
+        description:
+          'Dataset strutturato predefinito per avanzamento opere pubbliche, imprese appaltatrici e budget cantieri.',
+        primaryKey: ['work_code'],
+        fields: infraFields,
+        crossFieldRules: [],
+        driftPolicy: 'IGNORE_EXTRA',
+        qualityGate: defaultGate as unknown as Record<string, unknown>,
+        now,
+      },
+    ]);
   }
 
-  private mapSchemaRow(r: Record<string, unknown>, recordCount?: number): DatasetSchemaRecord {
-    const rawPolicy = String(r.drift_policy ?? 'IGNORE_EXTRA').toUpperCase();
-    const driftPolicy: DriftPolicy =
-      rawPolicy === 'STRICT' || rawPolicy === 'FLEX' ? rawPolicy : 'IGNORE_EXTRA';
-    let parsedGate: Partial<QualityGateConfig> = {};
-    try {
-      parsedGate = JSON.parse(String(r.quality_gate_json ?? '{}')) as Partial<QualityGateConfig>;
-    } catch {
-      parsedGate = {};
-    }
+  private mapSchemaRow(r: DatasetSchemaDbRow, recordCount?: number): DatasetSchemaRecord {
+    const rawPolicy = String(r.driftPolicy ?? 'IGNORE_EXTRA').toUpperCase();
+    const driftPolicy: DriftPolicy = rawPolicy === 'STRICT' || rawPolicy === 'FLEX' ? rawPolicy : 'IGNORE_EXTRA';
+    const parsedGate = (r.qualityGate ?? {}) as Partial<QualityGateConfig>;
     const rawDup = String(parsedGate.duplicateStrategy ?? 'last_wins');
     const duplicateStrategy: DuplicateStrategy =
       rawDup === 'first_wins' || rawDup === 'quarantine' ? rawDup : 'last_wins';
 
     return {
-      id: String(r.id),
-      tenantId: String(r.tenant_id),
-      name: String(r.name),
-      description: String(r.description ?? ''),
+      id: r.id,
+      tenantId: r.tenantId,
+      name: r.name,
+      description: r.description ?? '',
       version: Number(r.version ?? 1),
-      primaryKey: JSON.parse(String(r.primary_key_json ?? '["id"]')) as string[],
-      fields: JSON.parse(String(r.fields_json ?? '[]')) as SchemaFieldDef[],
-      crossFieldRules: JSON.parse(String(r.cross_field_rules_json ?? '[]')) as CrossFieldRule[],
+      primaryKey: Array.isArray(r.primaryKey) ? r.primaryKey : ['id'],
+      fields: Array.isArray(r.fields) ? (r.fields as SchemaFieldDef[]) : [],
+      crossFieldRules: Array.isArray(r.crossFieldRules) ? (r.crossFieldRules as CrossFieldRule[]) : [],
       driftPolicy,
       qualityGate: {
         maxQuarantinePct:
@@ -628,43 +505,27 @@ export class ContractSchemaManager {
         minRows: typeof parsedGate.minRows === 'number' ? Math.max(0, Math.floor(parsedGate.minRows)) : 0,
         duplicateStrategy,
       },
-      isSystem: Number(r.is_system) === 1,
+      isSystem: Boolean(r.isSystem),
       recordCount,
-      createdAt: String(r.created_at),
-      updatedAt: String(r.updated_at),
+      createdAt: toIso(r.createdAt),
+      updatedAt: toIso(r.updatedAt),
     };
   }
 
-  private getDatasetRecordCounts(tenantId: string): Map<string, number> {
-    const db = getConsoleDb();
-    const map = new Map<string, number>();
-    const dynRows = db
-      .prepare('SELECT dataset_id, COUNT(*) AS cnt FROM dataset_records WHERE tenant_id = ? GROUP BY dataset_id')
-      .all(tenantId) as Array<{ dataset_id: string; cnt: number }>;
-    for (const r of dynRows) {
-      map.set(r.dataset_id, Number(r.cnt));
-    }
-    return map;
+  public async listSchemas(tenantId: string): Promise<DatasetSchemaRecord[]> {
+    await this.ensureDefaultSchemasSeeded(tenantId);
+    const [counts, rows] = await Promise.all([
+      contractsRepo.getDatasetRecordCounts(tenantId),
+      contractsRepo.listSchemas(tenantId),
+    ]);
+    return rows.map((r) => this.mapSchemaRow(r, counts.get(r.id) ?? 0));
   }
 
-  public listSchemas(tenantId: string): DatasetSchemaRecord[] {
-    this.ensureDefaultSchemasSeeded(tenantId);
-    const db = getConsoleDb();
-    const counts = this.getDatasetRecordCounts(tenantId);
-    const rows = db
-      .prepare('SELECT * FROM dataset_schemas WHERE tenant_id = ? ORDER BY is_system DESC, created_at ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapSchemaRow(r, counts.get(String(r.id)) ?? 0));
-  }
-
-  public getSchema(tenantId: string, schemaId: string): DatasetSchemaRecord | null {
-    this.ensureDefaultSchemasSeeded(tenantId);
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT * FROM dataset_schemas WHERE tenant_id = ? AND id = ?')
-      .get(tenantId, schemaId) as Record<string, unknown> | undefined;
+  public async getSchema(tenantId: string, schemaId: string): Promise<DatasetSchemaRecord | null> {
+    await this.ensureDefaultSchemasSeeded(tenantId);
+    const row = await contractsRepo.getSchema(tenantId, schemaId);
     if (!row) return null;
-    const counts = this.getDatasetRecordCounts(tenantId);
+    const counts = await contractsRepo.getDatasetRecordCounts(tenantId);
     return this.mapSchemaRow(row, counts.get(schemaId) ?? 0);
   }
 
@@ -713,7 +574,7 @@ export class ContractSchemaManager {
     return null;
   }
 
-  public createSchema(
+  public async createSchema(
     tenantId: string,
     input: {
       id: string;
@@ -725,18 +586,17 @@ export class ContractSchemaManager {
       driftPolicy?: DriftPolicy;
       qualityGate?: Partial<QualityGateConfig>;
     },
-  ): { ok: true; schema: DatasetSchemaRecord } | { ok: false; error: string } {
-    this.ensureDefaultSchemasSeeded(tenantId);
+  ): Promise<{ ok: true; schema: DatasetSchemaRecord } | { ok: false; error: string }> {
+    await this.ensureDefaultSchemasSeeded(tenantId);
     const id = input.id.trim().toLowerCase();
     const err = this.validateSchemaPayload({ ...input, id });
     if (err) return { ok: false, error: err };
 
-    if (this.getSchema(tenantId, id)) {
+    if (await this.getSchema(tenantId, id)) {
       return { ok: false, error: `Esiste già uno schema con ID '${id}'.` };
     }
 
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
+    const now = new Date();
     const driftPolicy: DriftPolicy =
       input.driftPolicy === 'STRICT' || input.driftPolicy === 'FLEX' ? input.driftPolicy : 'IGNORE_EXTRA';
     const qualityGate: QualityGateConfig = {
@@ -744,38 +604,31 @@ export class ContractSchemaManager {
         typeof input.qualityGate?.maxQuarantinePct === 'number'
           ? Math.max(0, Math.min(100, input.qualityGate.maxQuarantinePct))
           : 100,
-      minRows:
-        typeof input.qualityGate?.minRows === 'number' ? Math.max(0, Math.floor(input.qualityGate.minRows)) : 0,
+      minRows: typeof input.qualityGate?.minRows === 'number' ? Math.max(0, Math.floor(input.qualityGate.minRows)) : 0,
       duplicateStrategy:
         input.qualityGate?.duplicateStrategy === 'first_wins' || input.qualityGate?.duplicateStrategy === 'quarantine'
           ? input.qualityGate.duplicateStrategy
           : 'last_wins',
     };
 
-    db.prepare(
-      `INSERT INTO dataset_schemas
-        (tenant_id, id, name, description, version, primary_key_json, fields_json, cross_field_rules_json, drift_policy, quality_gate_json, is_system, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 0, ?, ?)`,
-    ).run(
-      tenantId,
+    const row = await contractsRepo.createSchema(tenantId, {
       id,
-      input.name.trim(),
-      (input.description ?? '').trim(),
-      JSON.stringify(input.primaryKey),
-      JSON.stringify(input.fields),
-      JSON.stringify(input.crossFieldRules ?? []),
+      name: input.name.trim(),
+      description: (input.description ?? '').trim(),
+      primaryKey: input.primaryKey,
+      fields: input.fields,
+      crossFieldRules: input.crossFieldRules ?? [],
       driftPolicy,
-      JSON.stringify(qualityGate),
+      qualityGate: qualityGate as unknown as Record<string, unknown>,
       now,
-      now,
-    );
+    });
 
-    const created = this.getSchema(tenantId, id)!;
-    this.saveSchemaVersionSnapshot(tenantId, created, 'Initial contract version', 'system');
+    const created = this.mapSchemaRow(row, 0);
+    await this.saveSchemaVersionSnapshot(tenantId, created, 'Initial contract version', 'system');
     return { ok: true, schema: created };
   }
 
-  public updateSchema(
+  public async updateSchema(
     tenantId: string,
     schemaId: string,
     updates: {
@@ -787,8 +640,8 @@ export class ContractSchemaManager {
       driftPolicy?: DriftPolicy;
       qualityGate?: Partial<QualityGateConfig>;
     },
-  ): { ok: true; schema: DatasetSchemaRecord } | { ok: false; error: string } {
-    const existing = this.getSchema(tenantId, schemaId);
+  ): Promise<{ ok: true; schema: DatasetSchemaRecord } | { ok: false; error: string }> {
+    const existing = await this.getSchema(tenantId, schemaId);
     if (!existing) return { ok: false, error: `Schema '${schemaId}' non trovato.` };
 
     const nextName = updates.name?.trim() || existing.name;
@@ -826,75 +679,57 @@ export class ContractSchemaManager {
     });
     if (err) return { ok: false, error: err };
 
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
+    const now = new Date();
     const nextVersion = existing.version + 1;
 
-    db.prepare(
-      `UPDATE dataset_schemas
-       SET name = ?, description = ?, version = ?, primary_key_json = ?, fields_json = ?,
-           cross_field_rules_json = ?, drift_policy = ?, quality_gate_json = ?, updated_at = ?
-       WHERE tenant_id = ? AND id = ?`,
-    ).run(
-      nextName,
-      nextDescription,
-      nextVersion,
-      JSON.stringify(nextPk),
-      JSON.stringify(nextFields),
-      JSON.stringify(nextCross),
-      nextDrift,
-      JSON.stringify(nextGate),
+    await contractsRepo.updateSchema(tenantId, schemaId, {
+      name: nextName,
+      description: nextDescription,
+      version: nextVersion,
+      primaryKey: nextPk,
+      fields: nextFields,
+      crossFieldRules: nextCross,
+      driftPolicy: nextDrift,
+      qualityGate: nextGate as unknown as Record<string, unknown>,
       now,
-      tenantId,
-      schemaId,
-    );
+    });
 
-    const updated = this.getSchema(tenantId, schemaId)!;
+    const updated = (await this.getSchema(tenantId, schemaId))!;
     const diff = this.computeSchemaDiff(existing, updated);
-    this.saveSchemaVersionSnapshot(tenantId, updated, diff.summary, 'console');
+    await this.saveSchemaVersionSnapshot(tenantId, updated, diff.summary, 'console');
     return { ok: true, schema: updated };
   }
 
-  public deleteSchema(tenantId: string, schemaId: string): { ok: true } | { ok: false; error: string } {
-    const existing = this.getSchema(tenantId, schemaId);
+  public async deleteSchema(tenantId: string, schemaId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const existing = await this.getSchema(tenantId, schemaId);
     if (!existing) return { ok: false, error: `Schema '${schemaId}' non trovato.` };
     if (existing.isSystem) {
       return { ok: false, error: 'Gli schemi di sistema predefiniti possono essere modificati ma non eliminati.' };
     }
-    const db = getConsoleDb();
-    const usedBy = db
-      .prepare('SELECT COUNT(*) AS cnt FROM collector_sources WHERE tenant_id = ? AND target_table = ?')
-      .get(tenantId, schemaId) as { cnt: number };
-    if (Number(usedBy.cnt) > 0) {
+    const usedByCnt = await contractsRepo.countSourcesTargetingDataset(tenantId, schemaId);
+    if (usedByCnt > 0) {
       return {
         ok: false,
-        error: `Impossibile eliminare: ${usedBy.cnt} sorgente/i puntano ancora al dataset '${schemaId}'.`,
+        error: `Impossibile eliminare: ${usedByCnt} sorgente/i puntano ancora al dataset '${schemaId}'.`,
       };
     }
-    db.prepare('DELETE FROM dataset_records WHERE tenant_id = ? AND dataset_id = ?').run(tenantId, schemaId);
-    db.prepare('DELETE FROM dataset_schemas WHERE tenant_id = ? AND id = ?').run(tenantId, schemaId);
+    await contractsRepo.deleteSchemaAndRecords(tenantId, schemaId);
     return { ok: true };
   }
 
   // ---------------------------------------------------------------------------
   // Declarative Column Mapping CRUD
   // ---------------------------------------------------------------------------
-  public getSourceMapping(tenantId: string, sourceId: string): ColumnMappingRule[] {
-    const db = getConsoleDb();
-    const row = db
-      .prepare('SELECT mappings_json FROM source_mappings WHERE tenant_id = ? AND source_id = ?')
-      .get(tenantId, sourceId) as { mappings_json: string } | undefined;
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.mappings_json);
-      return Array.isArray(parsed) ? (parsed as ColumnMappingRule[]) : [];
-    } catch {
-      return [];
-    }
+  public async getSourceMapping(tenantId: string, sourceId: string): Promise<ColumnMappingRule[]> {
+    const raw = await contractsRepo.getSourceMapping(tenantId, sourceId);
+    return Array.isArray(raw) ? (raw as ColumnMappingRule[]) : [];
   }
 
-  public saveSourceMapping(tenantId: string, sourceId: string, mappings: ColumnMappingRule[]): ColumnMappingRule[] {
-    const db = getConsoleDb();
+  public async saveSourceMapping(
+    tenantId: string,
+    sourceId: string,
+    mappings: ColumnMappingRule[],
+  ): Promise<ColumnMappingRule[]> {
     const validOps = new Set<TransformOp>([
       'none',
       'trim',
@@ -912,11 +747,7 @@ export class ContractSchemaManager {
         transform: validOps.has(m.transform) ? m.transform : 'none',
         defaultValue: m.defaultValue !== undefined ? String(m.defaultValue) : undefined,
       }));
-    const now = new Date().toISOString();
-    db.prepare(
-      `INSERT OR REPLACE INTO source_mappings (tenant_id, source_id, mappings_json, updated_at)
-       VALUES (?, ?, ?, ?)`,
-    ).run(tenantId, sourceId, JSON.stringify(sanitized), now);
+    await contractsRepo.saveSourceMapping(tenantId, sourceId, sanitized, new Date());
     return sanitized;
   }
 
@@ -929,7 +760,12 @@ export class ContractSchemaManager {
     filename: string;
     parserOptions?: ParserOptions;
   }): InferredSchemaResult {
-    const parsed = parseUniversalPayload(options.content, options.format, options.filename, options.parserOptions ?? {});
+    const parsed = parseUniversalPayload(
+      options.content,
+      options.format,
+      options.filename,
+      options.parserOptions ?? {},
+    );
     const analyzed = parsed.records.slice(0, 200);
     const headerOrder: string[] = [];
     const headerSet = new Set<string>();
@@ -1016,11 +852,7 @@ export class ContractSchemaManager {
         enumValues,
       });
 
-      const suggestedTransform: TransformOp = sawEuDate
-        ? 'eu_date'
-        : sawEuDecimal
-          ? 'eu_decimal'
-          : 'trim';
+      const suggestedTransform: TransformOp = sawEuDate ? 'eu_date' : sawEuDecimal ? 'eu_decimal' : 'trim';
 
       if (rawHeader !== norm || suggestedTransform !== 'trim') {
         suggestedMappings.push({
@@ -1040,18 +872,15 @@ export class ContractSchemaManager {
 
     uniqueCandidates.sort((a, b) => b.score - a.score);
     const primaryKey =
-      uniqueCandidates.length > 0
-        ? [uniqueCandidates[0].name]
-        : fields.length > 0
-          ? [fields[0].name]
-          : ['id'];
+      uniqueCandidates.length > 0 ? [uniqueCandidates[0].name] : fields.length > 0 ? [fields[0].name] : ['id'];
 
     const baseName = options.filename.replace(/\.[^.]+$/, '');
     const suggestedId = normalizeIdentifier(baseName, 'custom_dataset');
-    const suggestedName = baseName
-      .replace(/[_-]+/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase())
-      .trim() || 'Custom Dataset';
+    const suggestedName =
+      baseName
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+        .trim() || 'Custom Dataset';
 
     return {
       suggestedId,
@@ -1234,82 +1063,46 @@ export class ContractSchemaManager {
   // ---------------------------------------------------------------------------
   // Universal Dynamic Storage Upsert & Queries
   // ---------------------------------------------------------------------------
-  public upsertDatasetRecords(
+  public async upsertDatasetRecords(
     tenantId: string,
     datasetId: string,
     schemaVersion: number,
     sourceId: string,
     runId: string,
     records: ValidatedDynamicRecord[],
-  ): number {
+  ): Promise<number> {
     if (records.length === 0) return 0;
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-
-    const dynUpsert = db.prepare(
-      `INSERT INTO dataset_records
-        (tenant_id, dataset_id, record_key, schema_version, data_json, extra_json, source_id, source_run_id, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (tenant_id, dataset_id, record_key) DO UPDATE SET
-        schema_version = excluded.schema_version,
-        data_json = excluded.data_json,
-        extra_json = excluded.extra_json,
-        source_id = excluded.source_id,
-        source_run_id = excluded.source_run_id,
-        updated_at = excluded.updated_at`,
+    return contractsRepo.upsertDatasetRecords(
+      tenantId,
+      datasetId,
+      schemaVersion,
+      sourceId,
+      runId,
+      records.map((r) => ({ recordKey: r.recordKey, data: r.data, extra: r.extra })),
+      new Date(),
     );
-
-    db.exec('BEGIN');
-    try {
-      for (const rec of records) {
-        dynUpsert.run(
-          tenantId,
-          datasetId,
-          rec.recordKey,
-          schemaVersion,
-          JSON.stringify(rec.data),
-          JSON.stringify(rec.extra),
-          sourceId,
-          runId,
-          now,
-        );
-      }
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-
-    return records.length;
   }
 
-  public getDatasetRecord(
+  public async getDatasetRecord(
     tenantId: string,
     datasetId: string,
     recordKey: string,
-  ): DynamicDatasetRecord | null {
-    const db = getConsoleDb();
-    const row = db
-      .prepare(
-        `SELECT * FROM dataset_records
-         WHERE tenant_id = ? AND dataset_id = ? AND LOWER(record_key) = LOWER(?)
-         LIMIT 1`,
-      )
-      .get(tenantId, datasetId, recordKey) as Record<string, unknown> | undefined;
+  ): Promise<DynamicDatasetRecord | null> {
+    const row = await contractsRepo.getDatasetRecord(tenantId, datasetId, recordKey);
     if (!row) return null;
     return {
-      datasetId: String(row.dataset_id),
-      recordKey: String(row.record_key),
-      schemaVersion: Number(row.schema_version ?? 1),
-      data: JSON.parse(String(row.data_json ?? '{}')) as Record<string, unknown>,
-      extra: JSON.parse(String(row.extra_json ?? '{}')) as Record<string, unknown>,
-      sourceId: String(row.source_id),
-      sourceRunId: String(row.source_run_id),
-      updatedAt: String(row.updated_at),
+      datasetId: row.datasetId,
+      recordKey: row.recordKey,
+      schemaVersion: Number(row.schemaVersion ?? 1),
+      data: row.data ?? {},
+      extra: row.extra ?? {},
+      sourceId: row.sourceId,
+      sourceRunId: row.sourceRunId,
+      updatedAt: toIso(row.updatedAt),
     };
   }
 
-  public queryDatasetRecords(
+  public async queryDatasetRecords(
     tenantId: string,
     datasetId: string,
     opts: {
@@ -1320,76 +1113,59 @@ export class ContractSchemaManager {
       sortDir?: string;
       exportAll?: boolean;
     } = {},
-  ): {
+  ): Promise<{
     schema: DatasetSchemaRecord | null;
     items: DynamicDatasetRecord[];
     total: number;
     page: number;
     pageSize: number;
     totalPages: number;
-  } {
-    const schema = this.getSchema(tenantId, datasetId);
-    const db = getConsoleDb();
+  }> {
+    const schema = await this.getSchema(tenantId, datasetId);
+    const search = (opts.search ?? '').trim();
+    const sortAsc = String(opts.sortDir ?? 'desc').toLowerCase() === 'asc';
+    const fieldByName = new Map((schema?.fields ?? []).map((f) => [f.name, f]));
 
-    const whereParts: string[] = ['tenant_id = ?', 'dataset_id = ?'];
-    const params: Array<string | number> = [tenantId, datasetId];
+    const sortByRecordKey = opts.sortBy === 'record_key';
+    const matchedField =
+      !sortByRecordKey && opts.sortBy && SAFE_FIELD_NAME_RE.test(opts.sortBy)
+        ? fieldByName.get(opts.sortBy)
+        : undefined;
+    const sortField = matchedField ? matchedField.name : null;
+    const sortFieldIsNumeric = matchedField?.type === 'integer' || matchedField?.type === 'decimal';
 
-    const search = (opts.search ?? '').trim().toLowerCase();
-    if (search) {
-      const like = `%${search}%`;
-      whereParts.push('(LOWER(record_key) LIKE ? OR LOWER(data_json) LIKE ? OR LOWER(extra_json) LIKE ?)');
-      params.push(like, like, like);
-    }
+    const pageSize = Number.isInteger(Number(opts.pageSize)) ? Number(opts.pageSize) : 10;
+    const page = Number.isInteger(Number(opts.page)) && Number(opts.page) >= 1 ? Number(opts.page) : 1;
 
-    const whereSql = whereParts.join(' AND ');
-    const total = Number(
-      (db.prepare(`SELECT COUNT(*) AS cnt FROM dataset_records WHERE ${whereSql}`).get(...params) as { cnt: number }).cnt,
-    );
+    const result = await contractsRepo.queryDatasetRecords(tenantId, datasetId, {
+      search,
+      sortField,
+      sortFieldIsNumeric,
+      sortByRecordKey,
+      sortAsc,
+      page,
+      pageSize,
+      exportAll: Boolean(opts.exportAll),
+    });
 
-    const sortDir = String(opts.sortDir ?? 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
-    const allowedFieldNames = new Set((schema?.fields ?? []).map((f) => f.name));
-    let orderSql = `updated_at ${sortDir}, record_key ASC`;
-    if (opts.sortBy === 'record_key') {
-      orderSql = `record_key ${sortDir}`;
-    } else if (opts.sortBy && allowedFieldNames.has(opts.sortBy) && SAFE_FIELD_NAME_RE.test(opts.sortBy)) {
-      orderSql = `json_extract(data_json, '$.${opts.sortBy}') ${sortDir}`;
-    }
-
-    const safePageSize = opts.exportAll
-      ? Math.max(1, Math.min(20000, total || 1))
-      : Math.max(1, Math.min(200, Number.isInteger(Number(opts.pageSize)) ? Number(opts.pageSize) : 10));
-    const totalPages = Math.max(1, Math.ceil(total / safePageSize));
-    const reqPage = Number.isInteger(Number(opts.page)) && Number(opts.page) >= 1 ? Number(opts.page) : 1;
-    const safePage = opts.exportAll ? 1 : Math.min(reqPage, totalPages);
-    const offset = (safePage - 1) * safePageSize;
-
-    const rows = db
-      .prepare(
-        `SELECT * FROM dataset_records
-         WHERE ${whereSql}
-         ORDER BY ${orderSql}
-         LIMIT ? OFFSET ?`,
-      )
-      .all(...params, safePageSize, offset) as Array<Record<string, unknown>>;
-
-    const items: DynamicDatasetRecord[] = rows.map((r) => ({
-      datasetId: String(r.dataset_id),
-      recordKey: String(r.record_key),
-      schemaVersion: Number(r.schema_version ?? 1),
-      data: JSON.parse(String(r.data_json ?? '{}')) as Record<string, unknown>,
-      extra: JSON.parse(String(r.extra_json ?? '{}')) as Record<string, unknown>,
-      sourceId: String(r.source_id),
-      sourceRunId: String(r.source_run_id),
-      updatedAt: String(r.updated_at),
+    const items: DynamicDatasetRecord[] = result.rows.map((r) => ({
+      datasetId: r.datasetId,
+      recordKey: r.recordKey,
+      schemaVersion: Number(r.schemaVersion ?? 1),
+      data: r.data ?? {},
+      extra: r.extra ?? {},
+      sourceId: r.sourceId,
+      sourceRunId: r.sourceRunId,
+      updatedAt: toIso(r.updatedAt),
     }));
 
     return {
       schema,
       items,
-      total,
-      page: safePage,
-      pageSize: safePageSize,
-      totalPages,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      totalPages: result.totalPages,
     };
   }
 
@@ -1509,62 +1285,51 @@ export class ContractSchemaManager {
   // ---------------------------------------------------------------------------
   // Milestone 2: Immutable Schema Versioning, Structural Diff & Backfill
   // ---------------------------------------------------------------------------
-  public saveSchemaVersionSnapshot(
+  public async saveSchemaVersionSnapshot(
     tenantId: string,
     schema: DatasetSchemaRecord,
     changeSummary: string,
     createdBy = 'system',
-  ): void {
-    const db = getConsoleDb();
-    db.prepare(
-      `INSERT OR IGNORE INTO dataset_schema_versions
-        (tenant_id, schema_id, version, primary_key_json, fields_json, cross_field_rules_json, drift_policy, quality_gate_json, change_summary, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      tenantId,
-      schema.id,
-      schema.version,
-      JSON.stringify(schema.primaryKey),
-      JSON.stringify(schema.fields),
-      JSON.stringify(schema.crossFieldRules),
-      schema.driftPolicy,
-      JSON.stringify(schema.qualityGate),
+  ): Promise<void> {
+    await contractsRepo.saveSchemaVersionSnapshot(tenantId, {
+      schemaId: schema.id,
+      version: schema.version,
+      primaryKey: schema.primaryKey,
+      fields: schema.fields,
+      crossFieldRules: schema.crossFieldRules,
+      driftPolicy: schema.driftPolicy,
+      qualityGate: schema.qualityGate as unknown as Record<string, unknown>,
       changeSummary,
       createdBy,
-      schema.updatedAt || new Date().toISOString(),
-    );
+      createdAt: toDate(schema.updatedAt),
+    });
   }
 
-  public listSchemaVersions(tenantId: string, schemaId: string): SchemaVersionSnapshot[] {
-    const current = this.getSchema(tenantId, schemaId);
+  public async listSchemaVersions(tenantId: string, schemaId: string): Promise<SchemaVersionSnapshot[]> {
+    const current = await this.getSchema(tenantId, schemaId);
     if (current) {
-      this.saveSchemaVersionSnapshot(tenantId, current, 'Baseline snapshot', 'system');
+      await this.saveSchemaVersionSnapshot(tenantId, current, 'Baseline snapshot', 'system');
     }
-    const db = getConsoleDb();
-    const rows = db
-      .prepare(
-        `SELECT * FROM dataset_schema_versions
-         WHERE tenant_id = ? AND schema_id = ?
-         ORDER BY version DESC`,
-      )
-      .all(tenantId, schemaId) as Array<Record<string, unknown>>;
-
+    const rows = await contractsRepo.listSchemaVersions(tenantId, schemaId);
     return rows.map((r) => ({
-      schemaId: String(r.schema_id),
+      schemaId: r.schemaId,
       version: Number(r.version),
-      primaryKey: JSON.parse(String(r.primary_key_json ?? '["id"]')) as string[],
-      fields: JSON.parse(String(r.fields_json ?? '[]')) as SchemaFieldDef[],
-      crossFieldRules: JSON.parse(String(r.cross_field_rules_json ?? '[]')) as CrossFieldRule[],
-      driftPolicy: (String(r.drift_policy || 'IGNORE_EXTRA') as DriftPolicy),
-      qualityGate: JSON.parse(String(r.quality_gate_json ?? '{}')) as QualityGateConfig,
-      changeSummary: String(r.change_summary ?? ''),
-      createdBy: String(r.created_by ?? 'system'),
-      createdAt: String(r.created_at ?? ''),
+      primaryKey: Array.isArray(r.primaryKey) ? r.primaryKey : ['id'],
+      fields: Array.isArray(r.fields) ? (r.fields as SchemaFieldDef[]) : [],
+      crossFieldRules: Array.isArray(r.crossFieldRules) ? (r.crossFieldRules as CrossFieldRule[]) : [],
+      driftPolicy: (r.driftPolicy || 'IGNORE_EXTRA') as DriftPolicy,
+      qualityGate: (r.qualityGate ?? {}) as unknown as QualityGateConfig,
+      changeSummary: r.changeSummary ?? '',
+      createdBy: r.createdBy ?? 'system',
+      createdAt: toIso(r.createdAt),
     }));
   }
 
   public computeSchemaDiff(
-    fromSchema: Pick<DatasetSchemaRecord, 'id' | 'version' | 'primaryKey' | 'fields' | 'crossFieldRules' | 'driftPolicy'>,
+    fromSchema: Pick<
+      DatasetSchemaRecord,
+      'id' | 'version' | 'primaryKey' | 'fields' | 'crossFieldRules' | 'driftPolicy'
+    >,
     toSchema: Pick<DatasetSchemaRecord, 'id' | 'version' | 'primaryKey' | 'fields' | 'crossFieldRules' | 'driftPolicy'>,
   ): SchemaDiffResult {
     const fromMap = new Map(fromSchema.fields.map((f) => [f.name, f]));
@@ -1597,13 +1362,21 @@ export class ContractSchemaManager {
         }
         if ((fromF.min ?? null) !== (toF.min ?? null)) {
           details.push(`Min: ${fromF.min ?? 'nessuno'} -> ${toF.min ?? 'nessuno'}`);
-          if (toF.min !== null && toF.min !== undefined && (fromF.min === null || fromF.min === undefined || toF.min > fromF.min)) {
+          if (
+            toF.min !== null &&
+            toF.min !== undefined &&
+            (fromF.min === null || fromF.min === undefined || toF.min > fromF.min)
+          ) {
             breaking = true;
           }
         }
         if ((fromF.max ?? null) !== (toF.max ?? null)) {
           details.push(`Max: ${fromF.max ?? 'nessuno'} -> ${toF.max ?? 'nessuno'}`);
-          if (toF.max !== null && toF.max !== undefined && (fromF.max === null || fromF.max === undefined || toF.max < fromF.max)) {
+          if (
+            toF.max !== null &&
+            toF.max !== undefined &&
+            (fromF.max === null || fromF.max === undefined || toF.max < fromF.max)
+          ) {
             breaking = true;
           }
         }
@@ -1658,7 +1431,8 @@ export class ContractSchemaManager {
     if (primaryKeyChanged) parts.push('PK cambiata');
     if (driftPolicyChanged) parts.push(`Drift ${driftPolicyChanged.from}->${driftPolicyChanged.to}`);
     if (crossFieldRulesChanged) parts.push('Cross-field aggiornate');
-    const summary = parts.length > 0 ? `${parts.join(', ')}${breaking ? ' [BREAKING]' : ' [COMPATIBLE]'}` : 'Metadati aggiornati';
+    const summary =
+      parts.length > 0 ? `${parts.join(', ')}${breaking ? ' [BREAKING]' : ' [COMPATIBLE]'}` : 'Metadati aggiornati';
 
     return {
       schemaId: toSchema.id,
@@ -1673,13 +1447,13 @@ export class ContractSchemaManager {
     };
   }
 
-  public diffSchemaVersions(
+  public async diffSchemaVersions(
     tenantId: string,
     schemaId: string,
     fromVersion: number,
     toVersion: number,
-  ): { ok: true; diff: SchemaDiffResult } | { ok: false; error: string } {
-    const versions = this.listSchemaVersions(tenantId, schemaId);
+  ): Promise<{ ok: true; diff: SchemaDiffResult } | { ok: false; error: string }> {
+    const versions = await this.listSchemaVersions(tenantId, schemaId);
     const vFrom = versions.find((v) => v.version === fromVersion);
     const vTo = versions.find((v) => v.version === toVersion);
     if (!vFrom || !vTo) {
@@ -1687,14 +1461,11 @@ export class ContractSchemaManager {
     }
     return {
       ok: true,
-      diff: this.computeSchemaDiff(
-        { id: schemaId, ...vFrom },
-        { id: schemaId, ...vTo },
-      ),
+      diff: this.computeSchemaDiff({ id: schemaId, ...vFrom }, { id: schemaId, ...vTo }),
     };
   }
 
-  public backfillSchemaVersion(
+  public async backfillSchemaVersion(
     tenantId: string,
     schemaId: string,
     opts: {
@@ -1702,114 +1473,100 @@ export class ContractSchemaManager {
       defaultValues?: Record<string, unknown>;
       quarantineIncompatible?: boolean;
     } = {},
-  ): { ok: true; result: SchemaBackfillResult } | { ok: false; error: string } {
-    const schema = this.getSchema(tenantId, schemaId);
+  ): Promise<{ ok: true; result: SchemaBackfillResult } | { ok: false; error: string }> {
+    const schema = await this.getSchema(tenantId, schemaId);
     if (!schema) return { ok: false, error: `Schema '${schemaId}' non trovato.` };
 
     const dryRun = opts.dryRun !== false;
     const defaults = opts.defaultValues ?? {};
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM dataset_records WHERE tenant_id = ? AND dataset_id = ? ORDER BY updated_at DESC')
-      .all(tenantId, schemaId) as Array<Record<string, unknown>>;
+    const rows = await contractsRepo.listAllDatasetRecords(tenantId, schemaId);
 
     let compatibleCount = 0;
     let incompatibleCount = 0;
-    let updatedCount = 0;
-    let quarantinedCount = 0;
     const samples: SchemaBackfillSample[] = [];
-    const now = new Date().toISOString();
+    const updatesToApply: Array<{ recordKey: string; data: Record<string, unknown>; extra: Record<string, unknown> }> =
+      [];
+    const quarantinesToInsert: Array<{
+      runId: string;
+      sourceId: string;
+      errorCode: string;
+      errorDetail: string;
+      rawRecord: Record<string, unknown>;
+    }> = [];
 
-    const updateStmt = db.prepare(
-      `UPDATE dataset_records
-       SET schema_version = ?, data_json = ?, extra_json = ?, updated_at = ?
-       WHERE tenant_id = ? AND dataset_id = ? AND record_key = ?`,
-    );
+    for (const r of rows) {
+      const recordKey = r.recordKey;
+      const fromVersion = Number(r.schemaVersion ?? 1);
+      const currentData = (r.data ?? {}) as Record<string, unknown>;
+      const currentExtra = (r.extra ?? {}) as Record<string, unknown>;
 
-    if (!dryRun) db.exec('BEGIN');
-    try {
-      for (const r of rows) {
-        const recordKey = String(r.record_key);
-        const fromVersion = Number(r.schema_version ?? 1);
-        const currentData = JSON.parse(String(r.data_json ?? '{}')) as Record<string, unknown>;
-        const currentExtra = JSON.parse(String(r.extra_json ?? '{}')) as Record<string, unknown>;
-
-        // Merge current data + extra (in case a FLEX extra field was promoted to first-class schema field!) + defaults
-        const candidateInput: Record<string, unknown> = { ...currentExtra, ...currentData };
-        for (const [k, v] of Object.entries(defaults)) {
-          if (candidateInput[k] === undefined || candidateInput[k] === null || String(candidateInput[k]).trim() === '') {
-            candidateInput[k] = v;
-          }
-        }
-
-        const check = this.revalidateSingleRecord(schema, candidateInput, []);
-        if (check.ok) {
-          compatibleCount++;
-          if (samples.length < 15) {
-            samples.push({
-              recordKey,
-              fromVersion,
-              compatible: true,
-              errorCode: null,
-              errorDetail: null,
-              before: currentData,
-              after: check.record.data,
-            });
-          }
-          if (!dryRun) {
-            updateStmt.run(
-              schema.version,
-              JSON.stringify(check.record.data),
-              JSON.stringify(check.record.extra),
-              now,
-              tenantId,
-              schemaId,
-              recordKey,
-            );
-            updatedCount++;
-          }
-        } else {
-          incompatibleCount++;
-          if (samples.length < 15) {
-            samples.push({
-              recordKey,
-              fromVersion,
-              compatible: false,
-              errorCode: check.code,
-              errorDetail: check.detail,
-              before: currentData,
-              after: candidateInput,
-            });
-          }
-          if (!dryRun && opts.quarantineIncompatible) {
-            const runId = String(r.source_run_id || 'schema_backfill');
-            // Ensure a run record exists for FK integrity if needed
-            const existingRun = db
-              .prepare('SELECT run_id FROM collector_runs WHERE run_id = ?')
-              .get(runId);
-            if (existingRun) {
-              db.prepare(
-                `INSERT INTO quarantine_rows
-                  (tenant_id, run_id, source_id, row_index, error_code, error_detail, raw_record_json, created_at, resolution_status)
-                 VALUES (?, ?, ?, 0, ?, ?, ?, ?, 'OPEN')`,
-              ).run(
-                tenantId,
-                runId,
-                String(r.source_id || schemaId),
-                `BACKFILL_V${schema.version}_${check.code}`,
-                check.detail,
-                JSON.stringify(candidateInput),
-                now,
-              );
-              quarantinedCount++;
-            }
-          }
+      // Merge current data + extra (in case a FLEX extra field was promoted to first-class schema field!) + defaults
+      const candidateInput: Record<string, unknown> = { ...currentExtra, ...currentData };
+      for (const [k, v] of Object.entries(defaults)) {
+        if (candidateInput[k] === undefined || candidateInput[k] === null || String(candidateInput[k]).trim() === '') {
+          candidateInput[k] = v;
         }
       }
-      if (!dryRun) db.exec('COMMIT');
-    } catch (err) {
-      if (!dryRun) db.exec('ROLLBACK');
-      throw err;
+
+      const check = this.revalidateSingleRecord(schema, candidateInput, []);
+      if (check.ok) {
+        compatibleCount++;
+        if (samples.length < 15) {
+          samples.push({
+            recordKey,
+            fromVersion,
+            compatible: true,
+            errorCode: null,
+            errorDetail: null,
+            before: currentData,
+            after: check.record.data,
+          });
+        }
+        if (!dryRun) {
+          updatesToApply.push({
+            recordKey,
+            data: check.record.data,
+            extra: check.record.extra,
+          });
+        }
+      } else {
+        incompatibleCount++;
+        if (samples.length < 15) {
+          samples.push({
+            recordKey,
+            fromVersion,
+            compatible: false,
+            errorCode: check.code,
+            errorDetail: check.detail,
+            before: currentData,
+            after: candidateInput,
+          });
+        }
+        if (!dryRun && opts.quarantineIncompatible && r.sourceRunId) {
+          quarantinesToInsert.push({
+            runId: r.sourceRunId,
+            sourceId: r.sourceId || schemaId,
+            errorCode: `BACKFILL_V${schema.version}_${check.code}`,
+            errorDetail: check.detail,
+            rawRecord: candidateInput,
+          });
+        }
+      }
+    }
+
+    let updatedCount = 0;
+    let quarantinedCount = 0;
+    if (!dryRun) {
+      const applied = await contractsRepo.applyBackfillMutations(
+        tenantId,
+        schemaId,
+        schema.version,
+        updatesToApply,
+        quarantinesToInsert,
+        new Date(),
+      );
+      updatedCount = applied.updatedCount;
+      quarantinedCount = applied.quarantinedCount;
     }
 
     return {
@@ -1831,7 +1588,7 @@ export class ContractSchemaManager {
   // ---------------------------------------------------------------------------
   // Milestone 2: Column-Level Data Lineage
   // ---------------------------------------------------------------------------
-  public recordColumnLineage(
+  public async recordColumnLineage(
     tenantId: string,
     params: {
       sourceId: string;
@@ -1842,121 +1599,89 @@ export class ContractSchemaManager {
       sampleCount: number;
       detectedHeaders: string[];
     },
-  ): number {
-    const db = getConsoleDb();
-    const now = new Date().toISOString();
-    const stmt = db.prepare(
-      `INSERT INTO column_lineage_edges
-        (tenant_id, source_id, run_id, source_file, source_column, transform, target_dataset_id, schema_version, target_field, sample_count, recorded_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-
+  ): Promise<number> {
+    const now = new Date();
     const mappedTargets = new Set<string>();
     const headersLower = new Map((params.detectedHeaders ?? []).map((h) => [h.toLowerCase(), h]));
     const aliasesForSchema = BUILTIN_ALIASES[params.schema.id] ?? {};
-    let count = 0;
+    const edges: Array<{
+      sourceId: string;
+      runId: string;
+      sourceFile: string;
+      sourceColumn: string;
+      transform: string;
+      targetDatasetId: string;
+      schemaVersion: number;
+      targetField: string;
+      sampleCount: number;
+      recordedAt: Date;
+    }> = [];
 
-    db.exec('BEGIN');
-    try {
-      for (const rule of params.mappings) {
-        if (!rule.targetField) continue;
-        mappedTargets.add(rule.targetField);
-        stmt.run(
-          tenantId,
-          params.sourceId,
-          params.runId,
-          params.sourceFile,
-          rule.sourceColumn || '(default)',
-          rule.transform || 'none',
-          params.schema.id,
-          params.schema.version,
-          rule.targetField,
-          params.sampleCount,
-          now,
-        );
-        count++;
-      }
+    for (const rule of params.mappings) {
+      if (!rule.targetField) continue;
+      mappedTargets.add(rule.targetField);
+      edges.push({
+        sourceId: params.sourceId,
+        runId: params.runId,
+        sourceFile: params.sourceFile,
+        sourceColumn: rule.sourceColumn || '(default)',
+        transform: rule.transform || 'none',
+        targetDatasetId: params.schema.id,
+        schemaVersion: params.schema.version,
+        targetField: rule.targetField,
+        sampleCount: params.sampleCount,
+        recordedAt: now,
+      });
+    }
 
-      for (const field of params.schema.fields) {
-        if (mappedTargets.has(field.name)) continue;
-        let matchedSrc = headersLower.get(field.name.toLowerCase());
-        if (!matchedSrc) {
-          for (const alias of aliasesForSchema[field.name] ?? []) {
-            const hit = headersLower.get(alias.toLowerCase());
-            if (hit) {
-              matchedSrc = hit;
-              break;
-            }
+    for (const field of params.schema.fields) {
+      if (mappedTargets.has(field.name)) continue;
+      let matchedSrc = headersLower.get(field.name.toLowerCase());
+      if (!matchedSrc) {
+        for (const alias of aliasesForSchema[field.name] ?? []) {
+          const hit = headersLower.get(alias.toLowerCase());
+          if (hit) {
+            matchedSrc = hit;
+            break;
           }
         }
-        if (matchedSrc) {
-          stmt.run(
-            tenantId,
-            params.sourceId,
-            params.runId,
-            params.sourceFile,
-            matchedSrc,
-            'auto_match',
-            params.schema.id,
-            params.schema.version,
-            field.name,
-            params.sampleCount,
-            now,
-          );
-          count++;
-        }
       }
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
+      if (matchedSrc) {
+        edges.push({
+          sourceId: params.sourceId,
+          runId: params.runId,
+          sourceFile: params.sourceFile,
+          sourceColumn: matchedSrc,
+          transform: 'auto_match',
+          targetDatasetId: params.schema.id,
+          schemaVersion: params.schema.version,
+          targetField: field.name,
+          sampleCount: params.sampleCount,
+          recordedAt: now,
+        });
+      }
     }
 
-    return count;
+    return contractsRepo.insertColumnLineageEdges(tenantId, edges);
   }
 
-  public queryColumnLineage(
+  public async queryColumnLineage(
     tenantId: string,
     opts: { datasetId?: string; fieldName?: string; sourceId?: string; limit?: number } = {},
-  ): ColumnLineageEdge[] {
-    const db = getConsoleDb();
-    const where: string[] = ['tenant_id = ?'];
-    const params: Array<string | number> = [tenantId];
-
-    if (opts.datasetId) {
-      where.push('target_dataset_id = ?');
-      params.push(opts.datasetId);
-    }
-    if (opts.fieldName) {
-      where.push('target_field = ?');
-      params.push(opts.fieldName);
-    }
-    if (opts.sourceId) {
-      where.push('source_id = ?');
-      params.push(opts.sourceId);
-    }
-    const limit = Math.max(1, Math.min(200, opts.limit ?? 100));
-    const rows = db
-      .prepare(
-        `SELECT * FROM column_lineage_edges
-         WHERE ${where.join(' AND ')}
-         ORDER BY id DESC
-         LIMIT ?`,
-      )
-      .all(...params, limit) as Array<Record<string, unknown>>;
-
+  ): Promise<ColumnLineageEdge[]> {
+    const rows = await contractsRepo.queryColumnLineage(tenantId, opts);
     return rows.map((r) => ({
       id: Number(r.id),
-      sourceId: String(r.source_id),
-      runId: String(r.run_id),
-      sourceFile: String(r.source_file),
-      sourceColumn: String(r.source_column),
-      transform: String(r.transform),
-      targetDatasetId: String(r.target_dataset_id),
-      schemaVersion: Number(r.schema_version),
-      targetField: String(r.target_field),
-      sampleCount: Number(r.sample_count ?? 0),
-      recordedAt: String(r.recorded_at),
+      sourceId: r.sourceId,
+      runId: r.runId,
+      sourceFile: r.sourceFile,
+      sourceColumn: r.sourceColumn,
+      transform: r.transform,
+      targetDatasetId: r.targetDatasetId,
+      schemaVersion: Number(r.schemaVersion),
+      targetField: r.targetField,
+      sampleCount: Number(r.sampleCount ?? 0),
+      recordedAt: toIso(r.recordedAt),
     }));
   }
 }

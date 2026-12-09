@@ -477,13 +477,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Dataset Silver\nSQLite WAL (dev)\nPG 16 + RLS (prod)\nUpsert PK idempotente",
+      "text": "Dataset Silver\nPGlite PG 18.7 (dev)\nPG 18 + RLS (prod)\nUpsert PK idempotente",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_silver",
-      "originalText": "Dataset Silver\nSQLite WAL (dev)\nPG 16 + RLS (prod)\nUpsert PK idempotente",
+      "originalText": "Dataset Silver\nPGlite PG 18.7 (dev)\nPG 18 + RLS (prod)\nUpsert PK idempotente",
       "lineHeight": 1.3
     },
     {
@@ -546,13 +546,13 @@
       "updated": 1733090000000,
       "link": null,
       "locked": false,
-      "text": "Worker Poliglotti\ngo-collector + rust-engine\nContratto JSON v1.0",
+      "text": "Worker Poliglotti\ngo-collector + rust-engine\nContratto JSON v1.1",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
       "containerId": "rect_workers",
-      "originalText": "Worker Poliglotti\ngo-collector + rust-engine\nContratto JSON v1.0",
+      "originalText": "Worker Poliglotti\ngo-collector + rust-engine\nContratto JSON v1.1",
       "lineHeight": 1.3
     },
     {

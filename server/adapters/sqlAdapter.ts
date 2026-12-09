@@ -2,12 +2,14 @@ import mysql from 'mysql2/promise';
 import { Client as PgClient } from 'pg';
 import type { MtlsRuntimeTlsOptions } from '../mtls.js';
 import type { ConnectionsConfigState } from '../tenantStore.js';
-import { AdapterTestResult, FetchedSourcePayload } from './types.js';
+import type { AdapterTestResult, FetchedSourcePayload } from './types.js';
 
 const FORBIDDEN_SQL_RE =
   /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|EXEC|EXECUTE|CALL|MERGE|REPLACE|LOCK|VACUUM|ATTACH|DETACH|PRAGMA|INTO\s+OUTFILE|LOAD_FILE)\b/i;
 
-export function validateReadOnlySqlQuery(query: string): { ok: true; normalized: string } | { ok: false; reason: string } {
+export function validateReadOnlySqlQuery(
+  query: string,
+): { ok: true; normalized: string } | { ok: false; reason: string } {
   const cleaned = (query ?? '')
     .replace(/--[^\r\n]*/g, ' ')
     .replace(/\/\*[\s\S]*?\*\//g, ' ')

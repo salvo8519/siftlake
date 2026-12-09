@@ -2,28 +2,27 @@ use crate::quarantine::{write_quarantine_batch, QuarantineError};
 use crate::schema::{validate_sql_identifier, FieldType, JobSpec, TargetSpec};
 use crate::validator::{QuarantineEntry, TypedValue, ValidatedRecord};
 use chrono::{DateTime, NaiveDate, Utc};
-use postgres::types::ToSql;
-use postgres::{Client, NoTls};
 use rust_decimal::Decimal;
+use sqlx::{Connection, PgConnection};
 use std::collections::HashMap;
 use thiserror::Error;
-use uuid::Uuid;
 
 #[derive(Debug, Error)]
 pub enum LoaderError {
     #[error("invalid SQL configuration: {0}")]
     InvalidSql(String),
     #[error("PostgreSQL connection/query error: {0}")]
-    Postgres(#[from] postgres::Error),
+    Sqlx(#[from] sqlx::Error),
     #[error("quarantine write failed: {0}")]
     Quarantine(#[from] QuarantineError),
 }
 
-pub fn connect_postgres(dsn: &str) -> Result<Client, LoaderError> {
-    Client::connect(dsn, NoTls).map_err(LoaderError::Postgres)
+pub async fn connect_postgres(dsn: &str) -> Result<PgConnection, LoaderError> {
+    PgConnection::connect(dsn).await.map_err(LoaderError::Sqlx)
 }
 
-/// Builds a deterministic parameterized UPSERT statement for the configured target table.
+/// Builds a deterministic parameterized UPSERT statement for the configured target table,
+/// automatically scoping inserts and conflict keys by `tenant_id` for PostgreSQL 18 RLS.
 pub fn build_upsert_sql(target: &TargetSpec, data_columns: &[String]) -> Result<String, LoaderError> {
     validate_sql_identifier(&target.table).map_err(LoaderError::InvalidSql)?;
     if data_columns.is_empty() {
@@ -33,7 +32,10 @@ pub fn build_upsert_sql(target: &TargetSpec, data_columns: &[String]) -> Result<
         return Err(LoaderError::InvalidSql("conflict_columns must not be empty".to_string()));
     }
 
-    let mut all_columns: Vec<String> = Vec::with_capacity(data_columns.len() + 2);
+    let mut all_columns: Vec<String> = Vec::with_capacity(data_columns.len() + 3);
+    if !data_columns.iter().any(|c| c == "tenant_id") {
+        all_columns.push("tenant_id".to_string());
+    }
     for col in data_columns {
         validate_sql_identifier(col).map_err(LoaderError::InvalidSql)?;
         all_columns.push(col.clone());
@@ -51,16 +53,21 @@ pub fn build_upsert_sql(target: &TargetSpec, data_columns: &[String]) -> Result<
         if col == "updated_at" {
             placeholders.push("now()".to_string());
         } else {
-            placeholders.push(format!("${}", param_idx));
+            placeholders.push(format!("${param_idx}"));
             param_idx += 1;
         }
     }
 
+    let mut conflict_cols: Vec<String> = Vec::with_capacity(target.conflict_columns.len() + 1);
+    if !target.conflict_columns.iter().any(|c| c == "tenant_id") {
+        conflict_cols.push("tenant_id".to_string());
+    }
     for col in &target.conflict_columns {
         validate_sql_identifier(col).map_err(LoaderError::InvalidSql)?;
+        conflict_cols.push(col.clone());
     }
 
-    let conflict_clause = target.conflict_columns.join(", ");
+    let conflict_clause = conflict_cols.join(", ");
     let on_conflict_action = if target.update_columns.is_empty() {
         "DO NOTHING".to_string()
     } else {
@@ -70,7 +77,7 @@ pub fn build_upsert_sql(target: &TargetSpec, data_columns: &[String]) -> Result<
             if col == "updated_at" {
                 assignments.push("updated_at = now()".to_string());
             } else {
-                assignments.push(format!("{} = EXCLUDED.{}", col, col));
+                assignments.push(format!("{col} = EXCLUDED.{col}"));
             }
         }
         format!("DO UPDATE SET {}", assignments.join(", "))
@@ -121,34 +128,10 @@ pub fn deduplicate_batch<'a>(
     deduped
 }
 
-enum SqlParam {
-    Text(Option<String>),
-    Decimal(Option<Decimal>),
-    Integer(Option<i64>),
-    Date(Option<NaiveDate>),
-    Timestamp(Option<DateTime<Utc>>),
-    Boolean(Option<bool>),
-    Uuid(Uuid),
-}
-
-impl SqlParam {
-    fn as_tosql(&self) -> &(dyn ToSql + Sync) {
-        match self {
-            SqlParam::Text(v) => v,
-            SqlParam::Decimal(v) => v,
-            SqlParam::Integer(v) => v,
-            SqlParam::Date(v) => v,
-            SqlParam::Timestamp(v) => v,
-            SqlParam::Boolean(v) => v,
-            SqlParam::Uuid(v) => v,
-        }
-    }
-}
-
 /// Flushes both valid records (via transactional UPSERT) and quarantined records
-/// in a single PostgreSQL transaction.
-pub fn flush_batch(
-    client: &mut Client,
+/// in a single RLS-scoped PostgreSQL 18 transaction (`SET LOCAL ROLE collector_app`).
+pub async fn flush_batch(
+    conn: &mut PgConnection,
     job: &JobSpec,
     data_columns: &[String],
     valid_records: &[ValidatedRecord],
@@ -158,44 +141,62 @@ pub fn flush_batch(
         return Ok(0);
     }
 
-    let mut tx = client.transaction()?;
+    let tenant_id = if job.tenant_id.trim().is_empty() {
+        "default"
+    } else {
+        job.tenant_id.trim()
+    };
+
+    let mut tx = conn.begin().await?;
+    sqlx::query("SET LOCAL ROLE collector_app")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+        .bind(tenant_id)
+        .execute(&mut *tx)
+        .await?;
+
     let mut upserted: u64 = 0;
 
     if !valid_records.is_empty() {
         let upsert_sql = build_upsert_sql(&job.target, data_columns)?;
-        let stmt = tx.prepare(&upsert_sql)?;
         let deduped = deduplicate_batch(valid_records, &job.target.conflict_columns);
         let col_types = job.field_type_map();
+        let needs_tenant_bind = !data_columns.iter().any(|c| c == "tenant_id");
+        let needs_run_id_bind = !data_columns.iter().any(|c| c == "source_run_id");
 
         for rec in deduped {
-            let mut owned_params: Vec<SqlParam> = Vec::with_capacity(data_columns.len() + 1);
+            let mut query = sqlx::query(&upsert_sql);
+            if needs_tenant_bind {
+                query = query.bind(tenant_id);
+            }
             for col in data_columns {
-                let param = match rec.values.get(col) {
-                    Some(TypedValue::Text(s)) => SqlParam::Text(Some(s.clone())),
-                    Some(TypedValue::Decimal(d)) => SqlParam::Decimal(Some(*d)),
-                    Some(TypedValue::Integer(i)) => SqlParam::Integer(Some(*i)),
-                    Some(TypedValue::Date(d)) => SqlParam::Date(Some(*d)),
-                    Some(TypedValue::Timestamp(ts)) => SqlParam::Timestamp(Some(*ts)),
-                    Some(TypedValue::Boolean(b)) => SqlParam::Boolean(Some(*b)),
+                if col == "updated_at" {
+                    continue;
+                }
+                query = match rec.values.get(col) {
+                    Some(TypedValue::Text(s)) => query.bind(Some(s.as_str())),
+                    Some(TypedValue::Decimal(d)) => query.bind(Some(*d)),
+                    Some(TypedValue::Integer(i)) => query.bind(Some(*i)),
+                    Some(TypedValue::Date(d)) => query.bind(Some(*d)),
+                    Some(TypedValue::Timestamp(ts)) => query.bind(Some(*ts)),
+                    Some(TypedValue::Boolean(b)) => query.bind(Some(*b)),
                     Some(TypedValue::Null) | None => match col_types.get(col) {
-                        Some(FieldType::Decimal) => SqlParam::Decimal(None),
-                        Some(FieldType::Integer) => SqlParam::Integer(None),
-                        Some(FieldType::Date) => SqlParam::Date(None),
-                        Some(FieldType::Timestamp) => SqlParam::Timestamp(None),
-                        Some(FieldType::Boolean) => SqlParam::Boolean(None),
-                        _ => SqlParam::Text(None),
+                        Some(FieldType::Decimal) => query.bind(Option::<Decimal>::None),
+                        Some(FieldType::Integer) => query.bind(Option::<i64>::None),
+                        Some(FieldType::Date) => query.bind(Option::<NaiveDate>::None),
+                        Some(FieldType::Timestamp) => query.bind(Option::<DateTime<Utc>>::None),
+                        Some(FieldType::Boolean) => query.bind(Option::<bool>::None),
+                        _ => query.bind(Option::<&str>::None),
                     },
                 };
-                owned_params.push(param);
             }
-            if !data_columns.iter().any(|c| c == "source_run_id") {
-                owned_params.push(SqlParam::Uuid(job.run_id));
+            if needs_run_id_bind {
+                query = query.bind(job.run_id);
             }
 
-            let param_refs: Vec<&(dyn ToSql + Sync)> =
-                owned_params.iter().map(SqlParam::as_tosql).collect();
-            let affected = tx.execute(&stmt, &param_refs)?;
-            upserted += affected;
+            let res = query.execute(&mut *tx).await?;
+            upserted += res.rows_affected();
         }
     }
 
@@ -203,13 +204,15 @@ pub fn flush_batch(
         write_quarantine_batch(
             &mut tx,
             &job.target.quarantine_table,
+            tenant_id,
             job.run_id,
             &job.source_id,
             quarantine_entries,
-        )?;
+        )
+        .await?;
     }
 
-    tx.commit()?;
+    tx.commit().await?;
     Ok(upserted)
 }
 
@@ -235,8 +238,8 @@ mod tests {
         let sql = build_upsert_sql(&target, &cols).unwrap();
         assert_eq!(
             sql,
-            "INSERT INTO real_estate_assets (asset_code, price_eur, source_run_id, updated_at) \
-             VALUES ($1, $2, $3, now()) ON CONFLICT (asset_code) \
+            "INSERT INTO real_estate_assets (tenant_id, asset_code, price_eur, source_run_id, updated_at) \
+             VALUES ($1, $2, $3, $4, now()) ON CONFLICT (tenant_id, asset_code) \
              DO UPDATE SET price_eur = EXCLUDED.price_eur, source_run_id = EXCLUDED.source_run_id, updated_at = now()"
         );
     }

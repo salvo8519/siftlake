@@ -1,5 +1,5 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/I18nContext';
 
 export type ThemeMode = 'light' | 'dark';
@@ -113,9 +113,7 @@ export function ThemeLightDarkSwitch() {
         aria-label={isIt ? 'Tema chiaro' : 'Light theme'}
         aria-pressed={!isDark}
         className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition-colors ${
-          !isDark
-            ? 'bg-white text-slate-900 shadow-xs'
-            : 'text-slate-400 hover:text-slate-200'
+          !isDark ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-400 hover:text-slate-200'
         }`}
       >
         <Sun className="h-3.5 w-3.5" />
@@ -127,9 +125,7 @@ export function ThemeLightDarkSwitch() {
         aria-label={isIt ? 'Tema scuro' : 'Dark theme'}
         aria-pressed={isDark}
         className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition-colors ${
-          isDark
-            ? 'bg-[#253040] text-slate-100 shadow-xs'
-            : 'text-slate-500 hover:text-slate-900'
+          isDark ? 'bg-[#253040] text-slate-100 shadow-xs' : 'text-slate-500 hover:text-slate-900'
         }`}
       >
         <Moon className="h-3.5 w-3.5" />
@@ -181,4 +177,3 @@ export function ThemeToggle({ variant = 'header' }: { variant?: 'header' | 'side
     </div>
   );
 }
-

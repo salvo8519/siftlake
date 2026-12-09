@@ -395,19 +395,19 @@ export function formatAuditAction(action: string, locale: Locale): string {
 
   const dict = locale === 'it' ? mapIt : mapEn;
   if (dict[action]) return dict[action];
-  return action
-    .replace(/[._]/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return action.replace(/[._]/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export function formatRecordPreviewSummary(obj: Record<string, unknown> | undefined | null): string {
   if (!obj || typeof obj !== 'object') return '—';
   const entries = Object.entries(obj);
   if (entries.length === 0) return '—';
-  return entries
-    .slice(0, 4)
-    .map(([k, v]) => `${k}: ${v === null || v === undefined || v === '' ? '—' : String(v)}`)
-    .join(' · ') + (entries.length > 4 ? ` (+${entries.length - 4})` : '');
+  return (
+    entries
+      .slice(0, 4)
+      .map(([k, v]) => `${k}: ${v === null || v === undefined || v === '' ? '—' : String(v)}`)
+      .join(' · ') + (entries.length > 4 ? ` (+${entries.length - 4})` : '')
+  );
 }
 
 export function formatPermissionLabel(code: string, locale: Locale): string {
@@ -451,4 +451,3 @@ export function formatRoleLabel(roleCode: string, locale: Locale): string {
   const map = locale === 'it' ? it : en;
   return map[roleCode] ?? roleCode;
 }
-

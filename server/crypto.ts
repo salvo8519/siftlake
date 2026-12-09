@@ -1,5 +1,7 @@
 import crypto from 'crypto';
-import { getConsoleDb } from './db.js';
+import { onDbClose } from './db/client.js';
+import { type EncryptionKeyDbRow, kmsRepo } from './db/repositories/kmsRepo.js';
+import { toIso, toIsoOrNull } from './db/repositories/utils.js';
 
 const ENC_V1_PREFIX = 'enc:v1:';
 const ENC_V2_PREFIX = 'enc:v2:';
@@ -40,75 +42,142 @@ export interface LocalKeyVersionRecord {
   retiredAt: string | null;
 }
 
-export function ensureActiveKeyVersion(): LocalKeyVersionRecord {
-  const db = getConsoleDb();
-  const row = db
-    .prepare('SELECT * FROM encryption_keys WHERE active = 1 ORDER BY version DESC LIMIT 1')
-    .get() as Record<string, unknown> | undefined;
-  if (row) {
-    return {
-      version: Number(row.version),
-      provider: String(row.provider ?? 'local_env'),
-      salt: String(row.salt),
-      active: Boolean(row.active),
-      createdBy: String(row.created_by ?? 'system'),
-      createdAt: String(row.created_at),
-      retiredAt: row.retired_at ? String(row.retired_at) : null,
-    };
-  }
-  const salt = crypto.randomBytes(16).toString('hex');
-  const now = new Date().toISOString();
-  db.prepare(
-    `INSERT OR IGNORE INTO encryption_keys (version, provider, salt, active, created_by, created_at)
-     VALUES (1, 'local_env', ?, 1, 'system', ?)`,
-  ).run(salt, now);
+const keyRingCache = new Map<number, LocalKeyVersionRecord>();
+let keyRingHydrated = false;
+
+function mapKeyRow(row: EncryptionKeyDbRow): LocalKeyVersionRecord {
   return {
+    version: Number(row.version),
+    provider: row.provider ?? 'local_env',
+    salt: row.salt,
+    active: Boolean(row.active),
+    createdBy: row.createdBy ?? 'system',
+    createdAt: toIso(row.createdAt),
+    retiredAt: toIsoOrNull(row.retiredAt),
+  };
+}
+
+export function resetKeyRingCache(): void {
+  keyRingCache.clear();
+  keyRingHydrated = false;
+}
+
+onDbClose(() => {
+  resetKeyRingCache();
+});
+
+export function registerKeyVersionInCache(rec: LocalKeyVersionRecord): void {
+  if (rec.active) {
+    for (const existing of keyRingCache.values()) {
+      if (existing.active && existing.version !== rec.version) {
+        existing.active = false;
+        existing.retiredAt = rec.createdAt;
+      }
+    }
+  }
+  keyRingCache.set(rec.version, rec);
+}
+
+/**
+ * Hydrates the in-memory encryption key ring from PostgreSQL (`encryption_keys`),
+ * bootstrapping version 1 if the table is empty.
+ */
+export async function ensureEncryptionKeyRingLoaded(forceReload = false): Promise<LocalKeyVersionRecord> {
+  if (keyRingHydrated && !forceReload) {
+    const active = getActiveFromCache();
+    if (active) return active;
+  }
+
+  let rows = await kmsRepo.listEncryptionKeys();
+  if (rows.length === 0) {
+    const initialSalt = crypto.randomBytes(16).toString('hex');
+    const created = await kmsRepo.ensureInitialEncryptionKey(initialSalt, new Date());
+    rows = [created];
+  }
+
+  keyRingCache.clear();
+  for (const r of rows) {
+    const mapped = mapKeyRow(r);
+    keyRingCache.set(mapped.version, mapped);
+  }
+  keyRingHydrated = true;
+
+  const active = getActiveFromCache();
+  if (active) return active;
+
+  // Fallback: pick highest version if none flagged active
+  const latest = Array.from(keyRingCache.values()).sort((a, b) => b.version - a.version)[0];
+  return latest;
+}
+
+function getActiveFromCache(): LocalKeyVersionRecord | null {
+  const active = Array.from(keyRingCache.values())
+    .filter((k) => k.active)
+    .sort((a, b) => b.version - a.version)[0];
+  return active ?? null;
+}
+
+export async function ensureActiveKeyVersionAsync(): Promise<LocalKeyVersionRecord> {
+  return ensureEncryptionKeyRingLoaded(true);
+}
+
+export async function listLocalKeyVersionsAsync(): Promise<LocalKeyVersionRecord[]> {
+  await ensureEncryptionKeyRingLoaded(true);
+  return Array.from(keyRingCache.values()).sort((a, b) => b.version - a.version);
+}
+
+export async function getKeySaltForVersionAsync(version: number): Promise<string | null> {
+  const cached = keyRingCache.get(version);
+  if (cached) return cached.salt;
+  const row = await kmsRepo.getEncryptionKeyByVersion(version);
+  if (!row) return null;
+  const mapped = mapKeyRow(row);
+  keyRingCache.set(mapped.version, mapped);
+  return mapped.salt;
+}
+
+/**
+ * Synchronous accessor backed by the hydrated PostgreSQL key-ring cache.
+ * When invoked in isolated unit tests without an open database, seeds a
+ * deterministic ephemeral in-memory v1 key until `ensureEncryptionKeyRingLoaded` runs.
+ */
+export function ensureActiveKeyVersion(): LocalKeyVersionRecord {
+  const active = getActiveFromCache();
+  if (active) return active;
+  const fallback: LocalKeyVersionRecord = {
     version: 1,
     provider: 'local_env',
-    salt,
+    salt: crypto.randomBytes(16).toString('hex'),
     active: true,
     createdBy: 'system',
-    createdAt: now,
+    createdAt: new Date().toISOString(),
     retiredAt: null,
   };
+  keyRingCache.set(1, fallback);
+  return fallback;
 }
 
 export function listLocalKeyVersions(): LocalKeyVersionRecord[] {
   ensureActiveKeyVersion();
-  const db = getConsoleDb();
-  const rows = db.prepare('SELECT * FROM encryption_keys ORDER BY version DESC').all() as Array<
-    Record<string, unknown>
-  >;
-  return rows.map((row) => ({
-    version: Number(row.version),
-    provider: String(row.provider ?? 'local_env'),
-    salt: String(row.salt),
-    active: Boolean(row.active),
-    createdBy: String(row.created_by ?? 'system'),
-    createdAt: String(row.created_at),
-    retiredAt: row.retired_at ? String(row.retired_at) : null,
-  }));
+  return Array.from(keyRingCache.values()).sort((a, b) => b.version - a.version);
 }
 
 function deriveKeyForVersion(version: number): Buffer {
-  const db = getConsoleDb();
-  const row = db.prepare('SELECT salt FROM encryption_keys WHERE version = ?').get(version) as
-    | { salt: string }
-    | undefined;
-  if (!row) {
+  let rec = keyRingCache.get(version);
+  if (!rec && version === 1 && !keyRingHydrated) {
+    rec = ensureActiveKeyVersion();
+  }
+  if (!rec) {
     throw new Error(`Encryption key version v${version} not found in key ring`);
   }
   return crypto
     .createHash('sha256')
-    .update(`udc:aes256gcm:v2:${version}:${row.salt}:${getRootSecretMaterial()}`, 'utf8')
+    .update(`udc:aes256gcm:v2:${version}:${rec.salt}:${getRootSecretMaterial()}`, 'utf8')
     .digest();
 }
 
 export function isEncryptedSecret(value: string | null | undefined): boolean {
-  return (
-    typeof value === 'string' &&
-    (value.startsWith(ENC_V1_PREFIX) || value.startsWith(ENC_V2_PREFIX))
-  );
+  return typeof value === 'string' && (value.startsWith(ENC_V1_PREFIX) || value.startsWith(ENC_V2_PREFIX));
 }
 
 export function getSecretKeyVersion(stored: string | null | undefined): number {
@@ -185,10 +254,7 @@ export function resolveSecretUpdate(incoming: unknown, existingStored: string): 
 }
 
 export function signWebhookPayload(secret: string, timestamp: string, payloadJson: string): string {
-  return crypto
-    .createHmac('sha256', secret)
-    .update(`${timestamp}.${payloadJson}`, 'utf8')
-    .digest('hex');
+  return crypto.createHmac('sha256', secret).update(`${timestamp}.${payloadJson}`, 'utf8').digest('hex');
 }
 
 export function verifyWebhookSignature(
@@ -209,8 +275,5 @@ export function verifyWebhookSignature(
 }
 
 export function computeAuditChainHash(prevHash: string, canonicalPayload: string): string {
-  return crypto
-    .createHash('sha256')
-    .update(`${prevHash}|${canonicalPayload}`, 'utf8')
-    .digest('hex');
+  return crypto.createHash('sha256').update(`${prevHash}|${canonicalPayload}`, 'utf8').digest('hex');
 }

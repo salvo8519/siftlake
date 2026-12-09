@@ -1,19 +1,23 @@
 import crypto from 'crypto';
 import type { Request, Response } from 'express';
+import type {
+  ApiKeyRateLimitTier,
+  ApiKeyScope,
+  ApiKeyView,
+  AuditChainVerification,
+  AuditLogRecord,
+  AuthUser,
+  PermissionCode,
+  RoleRecord,
+  UserSessionRecord,
+} from '../shared/types/auth.js';
 import { computeAuditChainHash } from './crypto.js';
-import { DEFAULT_WORKSPACE_ID, DEFAULT_WORKSPACE_NAME, getConsoleDb } from './db.js';
+import { DEFAULT_WORKSPACE_ID, DEFAULT_WORKSPACE_NAME } from './db/migrate.js';
+import * as identityRepo from './db/repositories/identityRepo.js';
 import { API_VERSION } from './openapi.js';
 import { extractClientIp } from './security.js';
 
-export type PermissionCode =
-  | 'roles:manage'
-  | 'users:manage'
-  | 'apikeys:manage'
-  | 'connections:manage'
-  | 'pipeline:run'
-  | 'results:read'
-  | 'runs:read'
-  | 'quarantine:read';
+export type { ApiKeyRateLimitTier, ApiKeyScope, AuditChainVerification, AuditLogRecord, PermissionCode, RoleRecord };
 
 export const ALL_PERMISSIONS: PermissionCode[] = [
   'roles:manage',
@@ -26,51 +30,13 @@ export const ALL_PERMISSIONS: PermissionCode[] = [
   'quarantine:read',
 ];
 
-export type ApiKeyScope = 'results:read' | 'runs:read' | 'quarantine:read' | 'pipeline:trigger';
-
-export interface RoleRecord {
-  id: string;
-  code: string;
-  name: string;
-  description: string;
-  permissions: PermissionCode[];
-  isSystem: boolean;
-  userCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface UserRecord {
-  id: string;
-  username: string;
-  email: string;
-  fullName: string;
+export interface UserRecord extends AuthUser {
   passwordHash: string;
-  roleCode: string;
-  roleName: string;
-  permissions: PermissionCode[];
-  active: boolean;
-  createdAt: string;
 }
 
-export interface PublicUserView {
-  id: string;
-  username: string;
-  email: string;
-  fullName: string;
-  roleCode: string;
-  roleName: string;
-  permissions: PermissionCode[];
-  active: boolean;
-  createdAt: string;
-}
+export type PublicUserView = AuthUser;
 
-export type ApiKeyRateLimitTier = 'starter' | 'pro' | 'enterprise';
-
-export const API_KEY_TIER_PRESETS: Record<
-  ApiKeyRateLimitTier,
-  { rateLimitPerMin: number; dailyQuota: number }
-> = {
+export const API_KEY_TIER_PRESETS: Record<ApiKeyRateLimitTier, { rateLimitPerMin: number; dailyQuota: number }> = {
   starter: { rateLimitPerMin: 60, dailyQuota: 10_000 },
   pro: { rateLimitPerMin: 300, dailyQuota: 100_000 },
   enterprise: { rateLimitPerMin: 1_200, dailyQuota: 1_000_000 },
@@ -105,59 +71,9 @@ export interface ApiKeyRecord {
   revoked: boolean;
 }
 
-export interface PublicApiKeyView {
-  id: string;
-  tenantId: string;
-  name: string;
-  prefix: string;
-  scopes: ApiKeyScope[];
-  createdBy: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  rateLimitTier: ApiKeyRateLimitTier;
-  rateLimitPerMin: number;
-  dailyQuota: number;
-  revoked: boolean;
-}
+export type PublicApiKeyView = ApiKeyView;
 
-export interface SessionRecord {
-  jti: string;
-  userId: string;
-  username: string;
-  fullName: string;
-  roleCode: string;
-  ipAddress: string;
-  userAgent: string;
-  createdAt: string;
-  lastSeenAt: string;
-  expiresAt: string;
-  revoked: boolean;
-  isCurrent?: boolean;
-}
-
-export interface AuditLogRecord {
-  id: number;
-  tenantId: string;
-  actorId: string;
-  actorUsername: string;
-  actorRole: string;
-  action: string;
-  resourceType: string;
-  resourceId: string;
-  detail: Record<string, unknown>;
-  prevHash: string | null;
-  entryHash: string | null;
-  createdAt: string;
-}
-
-export interface AuditChainVerification {
-  valid: boolean;
-  checkedCount: number;
-  legacyUnchainedCount: number;
-  brokenAtId: number | null;
-  latestHash: string | null;
-}
+export type SessionRecord = UserSessionRecord;
 
 export interface AuthContext {
   authType: 'session' | 'api_key';
@@ -181,8 +97,32 @@ const SESSION_SECRET =
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const SESSION_TTL_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
 
+function canonicalizeJsonValue(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(canonicalizeJsonValue);
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    const v = (value as Record<string, unknown>)[key];
+    if (v !== undefined) {
+      sorted[key] = canonicalizeJsonValue(v);
+    }
+  }
+  return sorted;
+}
+
+/**
+ * Deterministic key-sorted JSON serializer so PostgreSQL JSONB round-trips
+ * always yield byte-identical canonical payloads for hash-chain verification.
+ */
+export function stableJsonStringify(value: unknown): string {
+  return JSON.stringify(canonicalizeJsonValue(value));
+}
+
 export function isRequestHttps(req: Request): boolean {
-  const fwdProto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim().toLowerCase();
+  const fwdProto = String(req.headers['x-forwarded-proto'] ?? '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
   return req.secure || fwdProto === 'https';
 }
 
@@ -391,9 +331,7 @@ export function paginateArray<T>(
 }
 
 function sanitizeUsername(raw: string, fallbackEmail: string): string {
-  const base = (raw.trim() || fallbackEmail.split('@')[0] || 'user')
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '');
+  const base = (raw.trim() || fallbackEmail.split('@')[0] || 'user').toLowerCase().replace(/[^a-z0-9._-]+/g, '');
   return base || 'user';
 }
 
@@ -412,14 +350,15 @@ export class PlatformAuthStore {
   private envAdminPassword: string;
 
   constructor() {
-    getConsoleDb();
     this.envAdminEmail = (process.env.COLLECTOR_ADMIN_EMAIL ?? '').trim().toLowerCase();
     this.envAdminPassword = (process.env.COLLECTOR_ADMIN_PASSWORD ?? '').trim();
+  }
 
+  public async ensureEnvAdminSeeded(): Promise<void> {
     if (this.envAdminEmail && this.envAdminPassword.length >= 8) {
-      const existing = this.findUserByEmail(this.envAdminEmail);
+      const existing = await this.findUserByEmail(this.envAdminEmail);
       if (!existing) {
-        this.createAdminAccount(
+        await this.createAdminAccount(
           sanitizeUsername('', this.envAdminEmail),
           this.envAdminEmail,
           'Platform Administrator',
@@ -438,10 +377,9 @@ export class PlatformAuthStore {
     };
   }
 
-  public needsBootstrap(): boolean {
-    const db = getConsoleDb();
-    const row = db.prepare('SELECT COUNT(*) AS cnt FROM console_users').get() as { cnt: number };
-    return Number(row.cnt) === 0;
+  public async needsBootstrap(): Promise<boolean> {
+    const cnt = await identityRepo.countUsers();
+    return cnt === 0;
   }
 
   public isDemoLoginEnabled(): boolean {
@@ -451,87 +389,49 @@ export class PlatformAuthStore {
   // ---------------------------------------------------------------------------
   // Roles CRUD
   // ---------------------------------------------------------------------------
-  private mapRoleRow(r: Record<string, unknown>): RoleRecord {
-    const db = getConsoleDb();
-    const code = String(r.code);
-    const cntRow = db
-      .prepare('SELECT COUNT(*) AS cnt FROM console_users WHERE role_code = ?')
-      .get(code) as { cnt: number };
-    let perms: PermissionCode[] = [];
-    try {
-      const parsed = JSON.parse(String(r.permissions_json));
-      if (Array.isArray(parsed)) {
-        perms = parsed.filter((p): p is PermissionCode => ALL_PERMISSIONS.includes(p as PermissionCode));
-      }
-    } catch {
-      perms = [];
-    }
-    return {
-      id: String(r.id),
-      code,
-      name: String(r.name),
-      description: String(r.description),
-      permissions: perms,
-      isSystem: Number(r.is_system) === 1,
-      userCount: Number(cntRow.cnt),
-      createdAt: String(r.created_at),
-      updatedAt: String(r.updated_at),
-    };
+  public async listRoles(): Promise<RoleRecord[]> {
+    return identityRepo.listRoles();
   }
 
-  public listRoles(): RoleRecord[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM console_roles ORDER BY is_system DESC, created_at ASC')
-      .all() as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapRoleRow(r));
+  public async getRoleById(id: string): Promise<RoleRecord | null> {
+    return identityRepo.getRoleById(id);
   }
 
-  public getRoleById(id: string): RoleRecord | null {
-    const db = getConsoleDb();
-    const r = db.prepare('SELECT * FROM console_roles WHERE id = ?').get(id) as Record<string, unknown> | undefined;
-    return r ? this.mapRoleRow(r) : null;
+  public async getRoleByCode(code: string): Promise<RoleRecord | null> {
+    return identityRepo.getRoleByCode(code);
   }
 
-  public getRoleByCode(code: string): RoleRecord | null {
-    const db = getConsoleDb();
-    const r = db
-      .prepare('SELECT * FROM console_roles WHERE code = ?')
-      .get(code.trim().toLowerCase()) as Record<string, unknown> | undefined;
-    return r ? this.mapRoleRow(r) : null;
-  }
-
-  public createRole(input: {
+  public async createRole(input: {
     code: string;
     name: string;
     description: string;
     permissions: PermissionCode[];
-  }): RoleRecord {
-    const db = getConsoleDb();
+  }): Promise<RoleRecord> {
     const cleanCode = input.code
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9_]+/g, '_')
       .replace(/^_|_$/g, '');
     const id = `role-${crypto.randomUUID().slice(0, 8)}`;
-    const now = new Date().toISOString();
     const safePerms = Array.from(
       new Set(input.permissions.filter((p): p is PermissionCode => ALL_PERMISSIONS.includes(p))),
     );
-    db.prepare(
-      `INSERT INTO console_roles (id, code, name, description, permissions_json, is_system, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
-    ).run(id, cleanCode, input.name.trim(), input.description.trim(), JSON.stringify(safePerms), now, now);
-    return this.getRoleById(id)!;
+    return identityRepo.insertRole({
+      id,
+      code: cleanCode,
+      name: input.name.trim(),
+      description: input.description.trim(),
+      permissions: safePerms,
+      now: new Date(),
+    });
   }
 
-  public updateRole(
+  public async updateRole(
     id: string,
     input: { name?: string; description?: string; permissions?: PermissionCode[] },
-  ): RoleRecord | null {
-    const existing = this.getRoleById(id);
+  ): Promise<RoleRecord | null> {
+    const existing = await this.getRoleById(id);
     if (!existing) return null;
-    const db = getConsoleDb();
     const nextName = input.name?.trim() || existing.name;
     const nextDesc = input.description !== undefined ? input.description.trim() : existing.description;
     let nextPerms =
@@ -545,15 +445,16 @@ export class PlatformAuthStore {
       if (!nextPerms.includes('users:manage')) nextPerms = ['users:manage', ...nextPerms];
     }
 
-    const now = new Date().toISOString();
-    db.prepare(
-      'UPDATE console_roles SET name = ?, description = ?, permissions_json = ?, updated_at = ? WHERE id = ?',
-    ).run(nextName, nextDesc, JSON.stringify(nextPerms), now, id);
-    return this.getRoleById(id);
+    return identityRepo.updateRoleRow(id, {
+      name: nextName,
+      description: nextDesc,
+      permissions: nextPerms,
+      updatedAt: new Date(),
+    });
   }
 
-  public deleteRole(id: string): { ok: true } | { ok: false; reason: string; status: number } {
-    const existing = this.getRoleById(id);
+  public async deleteRole(id: string): Promise<{ ok: true } | { ok: false; reason: string; status: number }> {
+    const existing = await this.getRoleById(id);
     if (!existing) return { ok: false, reason: 'Ruolo non trovato.', status: 404 };
     if (existing.isSystem) {
       return { ok: false, reason: 'I ruoli di sistema predefiniti non possono essere eliminati.', status: 400 };
@@ -565,79 +466,67 @@ export class PlatformAuthStore {
         status: 409,
       };
     }
-    const db = getConsoleDb();
-    db.prepare('DELETE FROM console_roles WHERE id = ?').run(id);
+    await identityRepo.deleteRoleRow(id);
     return { ok: true };
   }
 
   // ---------------------------------------------------------------------------
   // Users CRUD (Mono-tenant, Multi-user)
   // ---------------------------------------------------------------------------
-  private mapUserRow(r: Record<string, unknown>): UserRecord {
-    const email = String(r.email);
-    const rawUsername = String(r.username ?? '').trim();
-    const username = rawUsername || sanitizeUsername('', email);
-    let roleCode = String(r.role_code ?? '').trim();
+  private async enrichUserRow(
+    r: identityRepo.StoredUserRow,
+    rolesByCode?: Map<string, RoleRecord>,
+  ): Promise<UserRecord> {
+    const username = r.username.trim() || sanitizeUsername('', r.email);
+    let roleCode = r.roleCode.trim();
     if (!roleCode) {
-      roleCode = String(r.global_role) === 'super_admin' ? 'platform_admin' : 'operator';
+      roleCode = r.globalRole === 'super_admin' ? 'platform_admin' : 'operator';
     }
-    const role = this.getRoleByCode(roleCode) ?? this.getRoleByCode('viewer');
+    const role = rolesByCode
+      ? (rolesByCode.get(roleCode) ?? rolesByCode.get('viewer') ?? null)
+      : ((await this.getRoleByCode(roleCode)) ?? (await this.getRoleByCode('viewer')));
+
     return {
-      id: String(r.id),
+      id: r.id,
       username,
-      email,
-      fullName: String(r.full_name),
-      passwordHash: String(r.password_hash),
+      email: r.email,
+      fullName: r.fullName,
+      passwordHash: r.passwordHash,
       roleCode: role?.code ?? 'viewer',
       roleName: role?.name ?? 'Viewer',
       permissions: role?.permissions ?? ['results:read'],
-      active: Number(r.active) === 1,
-      createdAt: String(r.created_at),
+      active: r.active,
+      createdAt: r.createdAt,
     };
   }
 
-  public findUserById(id: string): UserRecord | null {
-    const db = getConsoleDb();
-    const r = db.prepare('SELECT * FROM console_users WHERE id = ?').get(id) as
-      | Record<string, unknown>
-      | undefined;
-    return r ? this.mapUserRow(r) : null;
+  public async findUserById(id: string): Promise<UserRecord | null> {
+    const row = await identityRepo.findUserRowById(id);
+    return row ? this.enrichUserRow(row) : null;
   }
 
-  public findUserByEmail(email: string): UserRecord | null {
-    const db = getConsoleDb();
-    const r = db
-      .prepare('SELECT * FROM console_users WHERE LOWER(email) = ?')
-      .get(email.trim().toLowerCase()) as Record<string, unknown> | undefined;
-    return r ? this.mapUserRow(r) : null;
+  public async findUserByEmail(email: string): Promise<UserRecord | null> {
+    const row = await identityRepo.findUserRowByEmail(email);
+    return row ? this.enrichUserRow(row) : null;
   }
 
-  public findUserByIdentifier(identifier: string): UserRecord | null {
-    const clean = identifier.trim().toLowerCase();
-    if (!clean) return null;
-    const db = getConsoleDb();
-    const r = db
-      .prepare(
-        `SELECT * FROM console_users
-         WHERE LOWER(email) = ?
-            OR LOWER(username) = ?
-            OR (instr(email, '@') > 1 AND LOWER(substr(email, 1, instr(email, '@') - 1)) = ?)
-         ORDER BY created_at ASC
-         LIMIT 1`,
-      )
-      .get(clean, clean, clean) as Record<string, unknown> | undefined;
-    return r ? this.mapUserRow(r) : null;
+  public async findUserByIdentifier(identifier: string): Promise<UserRecord | null> {
+    const row = await identityRepo.findUserRowByIdentifier(identifier);
+    return row ? this.enrichUserRow(row) : null;
   }
 
-  public listUsers(): UserRecord[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM console_users ORDER BY created_at DESC')
-      .all() as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapUserRow(r));
+  public async listUsers(): Promise<UserRecord[]> {
+    const [rows, roles] = await Promise.all([identityRepo.listUserRows(), identityRepo.listRoles()]);
+    const roleMap = new Map(roles.map((role) => [role.code, role]));
+    return Promise.all(rows.map((r) => this.enrichUserRow(r, roleMap)));
   }
 
-  public createAdminAccount(username: string, email: string, fullName: string, password: string): UserRecord {
+  public async createAdminAccount(
+    username: string,
+    email: string,
+    fullName: string,
+    password: string,
+  ): Promise<UserRecord> {
     return this.createUser({
       username: sanitizeUsername(username, email),
       email,
@@ -648,42 +537,33 @@ export class PlatformAuthStore {
     });
   }
 
-  public createUser(input: {
+  public async createUser(input: {
     username: string;
     email: string;
     fullName: string;
     password: string;
     roleCode: string;
     active?: boolean;
-  }): UserRecord {
-    const db = getConsoleDb();
+  }): Promise<UserRecord> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const normalizedUsername = sanitizeUsername(input.username, normalizedEmail);
     const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
-    const now = new Date().toISOString();
     const globalRole = input.roleCode === 'platform_admin' ? 'super_admin' : 'member';
-    const isActive = input.active === false ? 0 : 1;
-
-    db.prepare(
-      `INSERT INTO console_users
-        (id, username, email, full_name, password_hash, role_code, global_role, active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+    const inserted = await identityRepo.insertUserRow({
       id,
-      normalizedUsername,
-      normalizedEmail,
-      input.fullName.trim(),
-      hashPassword(input.password),
-      input.roleCode,
+      username: normalizedUsername,
+      email: normalizedEmail,
+      fullName: input.fullName.trim(),
+      passwordHash: hashPassword(input.password),
+      roleCode: input.roleCode,
       globalRole,
-      isActive,
-      now,
-    );
-
-    return this.findUserById(id)!;
+      active: input.active !== false,
+      createdAt: new Date(),
+    });
+    return this.enrichUserRow(inserted);
   }
 
-  public updateUser(
+  public async updateUser(
     userId: string,
     updates: {
       username?: string;
@@ -693,38 +573,35 @@ export class PlatformAuthStore {
       active?: boolean;
       password?: string;
     },
-  ): UserRecord | null {
-    const existing = this.findUserById(userId);
+  ): Promise<UserRecord | null> {
+    const existing = await this.findUserById(userId);
     if (!existing) return null;
-    const db = getConsoleDb();
     const nextEmail = updates.email ? updates.email.trim().toLowerCase() : existing.email;
-    const nextUsername = updates.username
-      ? sanitizeUsername(updates.username, nextEmail)
-      : existing.username;
+    const nextUsername = updates.username ? sanitizeUsername(updates.username, nextEmail) : existing.username;
     const nextFullName = updates.fullName ? updates.fullName.trim() : existing.fullName;
     const nextRoleCode = updates.roleCode ? updates.roleCode.trim().toLowerCase() : existing.roleCode;
     const nextGlobalRole = nextRoleCode === 'platform_admin' ? 'super_admin' : 'member';
-    const nextActive = typeof updates.active === 'boolean' ? (updates.active ? 1 : 0) : existing.active ? 1 : 0;
+    const nextActive = typeof updates.active === 'boolean' ? updates.active : existing.active;
     const nextPasswordHash =
       updates.password && updates.password.length >= 8 ? hashPassword(updates.password) : existing.passwordHash;
 
-    db.prepare(
-      `UPDATE console_users
-       SET username = ?, email = ?, full_name = ?, password_hash = ?, role_code = ?, global_role = ?, active = ?
-       WHERE id = ?`,
-    ).run(nextUsername, nextEmail, nextFullName, nextPasswordHash, nextRoleCode, nextGlobalRole, nextActive, userId);
-
-    return this.findUserById(userId);
+    const updated = await identityRepo.updateUserRow(userId, {
+      username: nextUsername,
+      email: nextEmail,
+      fullName: nextFullName,
+      passwordHash: nextPasswordHash,
+      roleCode: nextRoleCode,
+      globalRole: nextGlobalRole,
+      active: nextActive,
+    });
+    return updated ? this.enrichUserRow(updated) : null;
   }
 
-  public deleteUser(userId: string): boolean {
-    const db = getConsoleDb();
-    const res = db.prepare('DELETE FROM console_users WHERE id = ?').run(userId);
-    return Number(res.changes) > 0;
+  public async deleteUser(userId: string): Promise<boolean> {
+    return identityRepo.deleteUserRow(userId);
   }
 
-  public ensureDemoPersonaUser(persona: 'platform_admin' | 'user_admin' | 'user'): UserRecord {
-    const db = getConsoleDb();
+  public async ensureDemoPersonaUser(persona: 'platform_admin' | 'user_admin' | 'user'): Promise<UserRecord> {
     const cfg =
       persona === 'platform_admin'
         ? {
@@ -747,15 +624,11 @@ export class PlatformAuthStore {
               roleCode: 'operator',
             };
 
-    const existing = this.findUserByEmail(cfg.email);
+    const existing = await this.findUserByEmail(cfg.email);
     if (existing) {
       if (!existing.active || existing.roleCode !== cfg.roleCode || existing.fullName.includes('(Demo)')) {
-        db.prepare('UPDATE console_users SET active = 1, role_code = ?, full_name = ? WHERE id = ?').run(
-          cfg.roleCode,
-          cfg.fullName,
-          existing.id,
-        );
-        return this.findUserById(existing.id)!;
+        const updated = await identityRepo.updateDemoUserBasics(existing.id, cfg.roleCode, cfg.fullName);
+        if (updated) return this.enrichUserRow(updated);
       }
       return existing;
     }
@@ -771,7 +644,7 @@ export class PlatformAuthStore {
     });
   }
 
-  public authenticatePassword(identifier: string, password: string): UserRecord | null {
+  public async authenticatePassword(identifier: string, password: string): Promise<UserRecord | null> {
     const normalized = identifier.trim().toLowerCase();
     const envAdminUsername = this.envAdminEmail.includes('@')
       ? this.envAdminEmail.slice(0, this.envAdminEmail.indexOf('@'))
@@ -785,100 +658,73 @@ export class PlatformAuthStore {
       const a = Buffer.from(password, 'utf8');
       const b = Buffer.from(this.envAdminPassword, 'utf8');
       if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
-        const existing = this.findUserByEmail(this.envAdminEmail);
+        const existing = await this.findUserByEmail(this.envAdminEmail);
         return (
           existing ??
-          this.createAdminAccount(envAdminUsername, this.envAdminEmail, 'Platform Administrator', this.envAdminPassword)
+          (await this.createAdminAccount(
+            envAdminUsername,
+            this.envAdminEmail,
+            'Platform Administrator',
+            this.envAdminPassword,
+          ))
         );
       }
       return null;
     }
 
-    const user = this.findUserByIdentifier(normalized);
+    const user = await this.findUserByIdentifier(normalized);
     if (!user || !user.active) return null;
     return verifyPassword(password, user.passwordHash) ? user : null;
   }
 
-  public createSessionForRequest(userId: string, req: Request): { token: string; jti: string; expiresAt: string } {
-    const db = getConsoleDb();
+  public async createSessionForRequest(
+    userId: string,
+    req: Request,
+  ): Promise<{ token: string; jti: string; expiresAt: string }> {
     const jti = crypto.randomUUID();
     const now = new Date();
-    const nowIso = now.toISOString();
-    const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
+    const expiresDate = new Date(now.getTime() + SESSION_TTL_MS);
+    const expiresAt = expiresDate.toISOString();
     const ipAddress = extractClientIp(req);
     const userAgent = String(req.headers['user-agent'] ?? '').slice(0, 240);
 
-    db.prepare(
-      `INSERT INTO user_sessions (jti, user_id, ip_address, user_agent, created_at, last_seen_at, expires_at, revoked)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
-    ).run(jti, userId, ipAddress, userAgent, nowIso, nowIso, expiresAt);
+    await identityRepo.createSessionRow({
+      jti,
+      tenantId: DEFAULT_WORKSPACE_ID,
+      userId,
+      ipAddress,
+      userAgent,
+      createdAt: now,
+      expiresAt: expiresDate,
+    });
 
     const token = signSessionToken(userId, jti);
     return { token, jti, expiresAt };
   }
 
-  public revokeToken(token: string): void {
+  public async revokeToken(token: string): Promise<void> {
     this.revokedTokens.add(token);
     const verified = verifySessionToken(token);
     if (verified?.jti) {
-      const db = getConsoleDb();
-      db.prepare('UPDATE user_sessions SET revoked = 1 WHERE jti = ?').run(verified.jti);
+      await identityRepo.revokeSessionByJtiGlobal(verified.jti);
     }
   }
 
-  public listActiveSessions(filterUserId: string | null, currentJti: string | null): SessionRecord[] {
-    const db = getConsoleDb();
-    const nowIso = new Date().toISOString();
-    const sql = filterUserId
-      ? `SELECT s.*, u.username, u.full_name, u.role_code
-         FROM user_sessions s
-         JOIN console_users u ON u.id = s.user_id
-         WHERE s.revoked = 0 AND s.expires_at > ? AND s.user_id = ?
-         ORDER BY s.last_seen_at DESC`
-      : `SELECT s.*, u.username, u.full_name, u.role_code
-         FROM user_sessions s
-         JOIN console_users u ON u.id = s.user_id
-         WHERE s.revoked = 0 AND s.expires_at > ?
-         ORDER BY s.last_seen_at DESC`;
-    const rows = (filterUserId
-      ? db.prepare(sql).all(nowIso, filterUserId)
-      : db.prepare(sql).all(nowIso)) as Array<Record<string, unknown>>;
-
-    return rows.map((r) => ({
-      jti: String(r.jti),
-      userId: String(r.user_id),
-      username: String(r.username ?? ''),
-      fullName: String(r.full_name ?? ''),
-      roleCode: String(r.role_code ?? ''),
-      ipAddress: String(r.ip_address ?? 'unknown'),
-      userAgent: String(r.user_agent ?? ''),
-      createdAt: String(r.created_at),
-      lastSeenAt: String(r.last_seen_at),
-      expiresAt: String(r.expires_at),
-      revoked: Number(r.revoked) === 1,
-      isCurrent: Boolean(currentJti && String(r.jti) === currentJti),
-    }));
+  public async listActiveSessions(filterUserId: string | null, currentJti: string | null): Promise<SessionRecord[]> {
+    return identityRepo.listActiveSessionRows(filterUserId, currentJti, DEFAULT_WORKSPACE_ID);
   }
 
-  public revokeSessionByJti(jti: string, requesterUserId: string, canManageAll: boolean): boolean {
-    const db = getConsoleDb();
-    const res = canManageAll
-      ? db.prepare('UPDATE user_sessions SET revoked = 1 WHERE jti = ? AND revoked = 0').run(jti)
-      : db.prepare('UPDATE user_sessions SET revoked = 1 WHERE jti = ? AND user_id = ? AND revoked = 0').run(jti, requesterUserId);
-    return Number(res.changes) > 0;
+  public async revokeSessionByJti(jti: string, requesterUserId: string, canManageAll: boolean): Promise<boolean> {
+    return identityRepo.revokeSessionByJtiScoped(jti, requesterUserId, canManageAll, DEFAULT_WORKSPACE_ID);
   }
 
-  public revokeOtherSessions(userId: string, currentJti: string | null): number {
-    const db = getConsoleDb();
-    const res = currentJti
-      ? db.prepare('UPDATE user_sessions SET revoked = 1 WHERE user_id = ? AND jti != ? AND revoked = 0').run(userId, currentJti)
-      : db.prepare('UPDATE user_sessions SET revoked = 1 WHERE user_id = ? AND revoked = 0').run(userId);
-    return Number(res.changes);
+  public async revokeOtherSessions(userId: string, currentJti: string | null): Promise<number> {
+    return identityRepo.revokeOtherSessionRows(userId, currentJti, DEFAULT_WORKSPACE_ID);
   }
 
-  public resolveSessionFromRequest(
+  public async resolveSessionFromRequest(
     req: Request,
-  ): { user: UserRecord; token: string; jti: string | null; viaCookie: boolean } | null {
+  ): Promise<{ user: UserRecord; token: string; jti: string | null; viaCookie: boolean } | null> {
     const authHeader = req.headers.authorization;
     let token = '';
     let viaCookie = false;
@@ -897,19 +743,13 @@ export class PlatformAuthStore {
     if (!verified) return null;
 
     if (verified.jti) {
-      const db = getConsoleDb();
-      const sess = db
-        .prepare('SELECT revoked, expires_at FROM user_sessions WHERE jti = ?')
-        .get(verified.jti) as { revoked: number; expires_at: string } | undefined;
-      if (sess) {
-        if (Number(sess.revoked) === 1 || new Date(sess.expires_at).getTime() <= Date.now()) {
-          return null;
-        }
-        db.prepare('UPDATE user_sessions SET last_seen_at = ? WHERE jti = ?').run(new Date().toISOString(), verified.jti);
+      const sessStatus = await identityRepo.getAndTouchSessionByJti(verified.jti);
+      if (sessStatus.found && !sessStatus.valid) {
+        return null;
       }
     }
 
-    const user = this.findUserById(verified.sub);
+    const user = await this.findUserById(verified.sub);
     if (!user || !user.active) return null;
     return { user, token, jti: verified.jti || null, viaCookie };
   }
@@ -941,7 +781,7 @@ export class PlatformAuthStore {
     ].join('|');
   }
 
-  public recordAuditLog(input: {
+  public async recordAuditLog(input: {
     tenantId?: string;
     actorId: string;
     actorUsername: string;
@@ -950,79 +790,43 @@ export class PlatformAuthStore {
     resourceType: string;
     resourceId: string;
     detail?: Record<string, unknown>;
-  }): void {
-    const db = getConsoleDb();
+  }): Promise<void> {
     const tenantId = input.tenantId ?? DEFAULT_WORKSPACE_ID;
-    const now = new Date().toISOString();
-    const detailJson = JSON.stringify(input.detail ?? {});
+    const now = new Date();
+    const detailObj = input.detail ?? {};
+    const detailJson = stableJsonStringify(detailObj);
 
-    const latest = db
-      .prepare('SELECT entry_hash FROM audit_logs WHERE tenant_id = ? AND entry_hash IS NOT NULL ORDER BY id DESC LIMIT 1')
-      .get(tenantId) as { entry_hash: string } | undefined;
-    const prevHash = latest?.entry_hash ?? 'GENESIS';
-    const canonical = this.buildAuditCanonicalString({
+    await identityRepo.appendAuditLog(
       tenantId,
-      actorId: input.actorId,
-      actorUsername: input.actorUsername,
-      actorRole: input.actorRole,
-      action: input.action,
-      resourceType: input.resourceType,
-      resourceId: input.resourceId,
-      detailJson,
-      createdAt: now,
-    });
-    const entryHash = computeAuditChainHash(prevHash, canonical);
-
-    db.prepare(
-      `INSERT INTO audit_logs
-        (tenant_id, actor_id, actor_username, actor_role, action, resource_type, resource_id, detail_json, prev_hash, entry_hash, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      tenantId,
-      input.actorId,
-      input.actorUsername,
-      input.actorRole,
-      input.action,
-      input.resourceType,
-      input.resourceId,
-      detailJson,
-      prevHash,
-      entryHash,
-      now,
+      {
+        actorId: input.actorId,
+        actorUsername: input.actorUsername,
+        actorRole: input.actorRole,
+        action: input.action,
+        resourceType: input.resourceType,
+        resourceId: input.resourceId,
+        detail: detailObj,
+        createdAt: now,
+      },
+      (prevHash, createdAtIso) => {
+        const canonical = this.buildAuditCanonicalString({
+          tenantId,
+          actorId: input.actorId,
+          actorUsername: input.actorUsername,
+          actorRole: input.actorRole,
+          action: input.action,
+          resourceType: input.resourceType,
+          resourceId: input.resourceId,
+          detailJson,
+          createdAt: createdAtIso,
+        });
+        return computeAuditChainHash(prevHash, canonical);
+      },
     );
   }
 
-  private mapAuditRow(r: Record<string, unknown>): AuditLogRecord {
-    let detail: Record<string, unknown> = {};
-    try {
-      const parsed = JSON.parse(String(r.detail_json ?? '{}'));
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        detail = parsed as Record<string, unknown>;
-      }
-    } catch {
-      detail = {};
-    }
-    return {
-      id: Number(r.id),
-      tenantId: String(r.tenant_id),
-      actorId: String(r.actor_id),
-      actorUsername: String(r.actor_username),
-      actorRole: String(r.actor_role),
-      action: String(r.action),
-      resourceType: String(r.resource_type),
-      resourceId: String(r.resource_id),
-      detail,
-      prevHash: r.prev_hash ? String(r.prev_hash) : null,
-      entryHash: r.entry_hash ? String(r.entry_hash) : null,
-      createdAt: String(r.created_at),
-    };
-  }
-
-  public verifyAuditLogChain(tenantId = DEFAULT_WORKSPACE_ID): AuditChainVerification {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM audit_logs WHERE tenant_id = ? ORDER BY id ASC')
-      .all(tenantId) as Array<Record<string, unknown>>;
+  public async verifyAuditLogChain(tenantId = DEFAULT_WORKSPACE_ID): Promise<AuditChainVerification> {
+    const rows = await identityRepo.listAllAuditLogsAsc(tenantId);
 
     let expectedPrev = 'GENESIS';
     let checkedCount = 0;
@@ -1030,22 +834,22 @@ export class PlatformAuthStore {
     let latestHash: string | null = null;
 
     for (const r of rows) {
-      const storedHash = r.entry_hash ? String(r.entry_hash) : null;
-      const storedPrev = r.prev_hash ? String(r.prev_hash) : null;
+      const storedHash = r.entryHash;
+      const storedPrev = r.prevHash;
       if (!storedHash || !storedPrev) {
         legacyUnchainedCount += 1;
         continue;
       }
       const canonical = this.buildAuditCanonicalString({
-        tenantId: String(r.tenant_id),
-        actorId: String(r.actor_id),
-        actorUsername: String(r.actor_username),
-        actorRole: String(r.actor_role),
-        action: String(r.action),
-        resourceType: String(r.resource_type),
-        resourceId: String(r.resource_id),
-        detailJson: String(r.detail_json ?? '{}'),
-        createdAt: String(r.created_at),
+        tenantId: r.tenantId,
+        actorId: r.actorId,
+        actorUsername: r.actorUsername,
+        actorRole: r.actorRole,
+        action: r.action,
+        resourceType: r.resourceType,
+        resourceId: r.resourceId,
+        detailJson: stableJsonStringify(r.detail ?? {}),
+        createdAt: r.createdAt,
       });
       const recomputed = computeAuditChainHash(expectedPrev, canonical);
       if (storedPrev !== expectedPrev || storedHash !== recomputed) {
@@ -1053,7 +857,7 @@ export class PlatformAuthStore {
           valid: false,
           checkedCount,
           legacyUnchainedCount,
-          brokenAtId: Number(r.id),
+          brokenAtId: r.id,
           latestHash,
         };
       }
@@ -1071,156 +875,72 @@ export class PlatformAuthStore {
     };
   }
 
-  public listAuditLogs(tenantId = DEFAULT_WORKSPACE_ID, limit = 500): AuditLogRecord[] {
-    const db = getConsoleDb();
+  public async listAuditLogs(tenantId = DEFAULT_WORKSPACE_ID, limit = 500): Promise<AuditLogRecord[]> {
     const safeLimit = Math.max(1, Math.min(1000, limit));
-    const rows = db
-      .prepare('SELECT * FROM audit_logs WHERE tenant_id = ? ORDER BY id DESC LIMIT ?')
-      .all(tenantId, safeLimit) as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapAuditRow(r));
+    return identityRepo.listAuditLogsDesc(tenantId, safeLimit);
   }
 
-  public queryAuditLogs(
+  public async queryAuditLogs(
     tenantId = DEFAULT_WORKSPACE_ID,
     opts: { page?: number; pageSize?: number; search?: string; action?: string } = {},
-  ): {
+  ): Promise<{
     logs: AuditLogRecord[];
     total: number;
     page: number;
     pageSize: number;
     totalPages: number;
     actions: string[];
-  } {
-    const db = getConsoleDb();
-    const whereParts: string[] = ['tenant_id = ?'];
-    const params: Array<string | number> = [tenantId];
-
-    const action = (opts.action ?? '').trim();
-    if (action && action.toUpperCase() !== 'ALL') {
-      whereParts.push('action = ?');
-      params.push(action);
-    }
-
-    const search = (opts.search ?? '').trim().toLowerCase();
-    if (search) {
-      const like = `%${search}%`;
-      whereParts.push(
-        '(LOWER(actor_username) LIKE ? OR LOWER(actor_role) LIKE ? OR LOWER(action) LIKE ? OR LOWER(resource_type) LIKE ? OR LOWER(resource_id) LIKE ? OR LOWER(detail_json) LIKE ?)',
-      );
-      params.push(like, like, like, like, like, like);
-    }
-
-    const whereClause = whereParts.join(' AND ');
-    const countRow = db
-      .prepare(`SELECT COUNT(*) AS cnt FROM audit_logs WHERE ${whereClause}`)
-      .get(...params) as { cnt: number };
-    const total = Number(countRow.cnt);
-
-    const safePageSize = Math.max(1, Math.min(200, Number.isInteger(Number(opts.pageSize)) ? Number(opts.pageSize) : 10));
-    const totalPages = Math.max(1, Math.ceil(total / safePageSize));
-    const requestedPage = Number.isInteger(Number(opts.page)) && Number(opts.page) >= 1 ? Number(opts.page) : 1;
-    const safePage = Math.min(requestedPage, totalPages);
-    const offset = (safePage - 1) * safePageSize;
-
-    const rows = db
-      .prepare(
-        `SELECT * FROM audit_logs
-         WHERE ${whereClause}
-         ORDER BY id DESC
-         LIMIT ? OFFSET ?`,
-      )
-      .all(...params, safePageSize, offset) as Array<Record<string, unknown>>;
-
-    const actionRows = db
-      .prepare('SELECT DISTINCT action FROM audit_logs WHERE tenant_id = ? ORDER BY action ASC')
-      .all(tenantId) as Array<{ action: string }>;
-
-    return {
-      logs: rows.map((r) => this.mapAuditRow(r)),
-      total,
-      page: safePage,
-      pageSize: safePageSize,
-      totalPages,
-      actions: actionRows.map((a) => String(a.action)),
-    };
+  }> {
+    return identityRepo.queryAuditLogs(tenantId, opts);
   }
 
-  public exportAuditLogs(
+  public async exportAuditLogs(
     tenantId = DEFAULT_WORKSPACE_ID,
     opts: { search?: string; action?: string; limit?: number } = {},
-  ): AuditLogRecord[] {
-    const db = getConsoleDb();
-    const whereParts: string[] = ['tenant_id = ?'];
-    const params: Array<string | number> = [tenantId];
-
-    const action = (opts.action ?? '').trim();
-    if (action && action.toUpperCase() !== 'ALL') {
-      whereParts.push('action = ?');
-      params.push(action);
-    }
-
-    const search = (opts.search ?? '').trim().toLowerCase();
-    if (search) {
-      const like = `%${search}%`;
-      whereParts.push(
-        '(LOWER(actor_username) LIKE ? OR LOWER(actor_role) LIKE ? OR LOWER(action) LIKE ? OR LOWER(resource_type) LIKE ? OR LOWER(resource_id) LIKE ? OR LOWER(detail_json) LIKE ?)',
-      );
-      params.push(like, like, like, like, like, like);
-    }
-
-    const limit = Math.max(1, Math.min(5000, opts.limit ?? 5000));
-    const rows = db
-      .prepare(`SELECT * FROM audit_logs WHERE ${whereParts.join(' AND ')} ORDER BY id DESC LIMIT ?`)
-      .all(...params, limit) as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapAuditRow(r));
+  ): Promise<AuditLogRecord[]> {
+    return identityRepo.exportAuditLogs(tenantId, opts);
   }
 
   // ---------------------------------------------------------------------------
   // API Keys (Scoped to mono-tenant default workspace, with Expiration & Rotation)
   // ---------------------------------------------------------------------------
-  private mapApiKeyRow(r: Record<string, unknown>): ApiKeyRecord {
-    const rawTier = String(r.rate_limit_tier ?? '');
-    const rateLimitTier: ApiKeyRateLimitTier = isValidRateLimitTier(rawTier)
-      ? rawTier
+  private normalizeApiKeyRow(r: identityRepo.StoredApiKeyRow): ApiKeyRecord {
+    const rateLimitTier: ApiKeyRateLimitTier = isValidRateLimitTier(r.rateLimitTier)
+      ? r.rateLimitTier
       : DEFAULT_API_KEY_TIER;
     const preset = API_KEY_TIER_PRESETS[rateLimitTier];
-    const rawLimit = Number(r.rate_limit_per_min);
     const rateLimitPerMin =
-      Number.isFinite(rawLimit) && rawLimit >= MIN_API_KEY_RATE_LIMIT
-        ? Math.min(Math.floor(rawLimit), MAX_API_KEY_RATE_LIMIT)
+      Number.isFinite(r.rateLimitPerMin) && r.rateLimitPerMin >= MIN_API_KEY_RATE_LIMIT
+        ? Math.min(Math.floor(r.rateLimitPerMin), MAX_API_KEY_RATE_LIMIT)
         : preset.rateLimitPerMin;
-    const rawDaily = Number(r.daily_quota);
     const dailyQuota =
-      Number.isFinite(rawDaily) && rawDaily >= MIN_API_KEY_DAILY_QUOTA
-        ? Math.min(Math.floor(rawDaily), MAX_API_KEY_DAILY_QUOTA)
+      Number.isFinite(r.dailyQuota) && r.dailyQuota >= MIN_API_KEY_DAILY_QUOTA
+        ? Math.min(Math.floor(r.dailyQuota), MAX_API_KEY_DAILY_QUOTA)
         : preset.dailyQuota;
     return {
-      id: String(r.id),
-      tenantId: String(r.tenant_id),
-      name: String(r.name),
-      prefix: String(r.prefix),
-      keyHash: String(r.key_hash),
-      scopes: JSON.parse(String(r.scopes_json)) as ApiKeyScope[],
-      createdBy: String(r.created_by),
-      createdAt: String(r.created_at),
-      lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
-      expiresAt: r.expires_at ? String(r.expires_at) : null,
+      id: r.id,
+      tenantId: r.tenantId,
+      name: r.name,
+      prefix: r.prefix,
+      keyHash: r.keyHash,
+      scopes: r.scopes as ApiKeyScope[],
+      createdBy: r.createdBy,
+      createdAt: r.createdAt,
+      lastUsedAt: r.lastUsedAt,
+      expiresAt: r.expiresAt,
       rateLimitTier,
       rateLimitPerMin,
       dailyQuota,
-      revoked: Number(r.revoked) === 1,
+      revoked: r.revoked,
     };
   }
 
-  public listApiKeysForWorkspace(): ApiKeyRecord[] {
-    const db = getConsoleDb();
-    const rows = db
-      .prepare('SELECT * FROM tenant_api_keys WHERE tenant_id = ? ORDER BY created_at DESC')
-      .all(DEFAULT_WORKSPACE_ID) as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapApiKeyRow(r));
+  public async listApiKeysForWorkspace(): Promise<ApiKeyRecord[]> {
+    const rows = await identityRepo.listApiKeys(DEFAULT_WORKSPACE_ID);
+    return rows.map((r) => this.normalizeApiKeyRow(r));
   }
 
-  public createApiKey(
+  public async createApiKey(
     name: string,
     scopes: ApiKeyScope[],
     createdByEmail: string,
@@ -1228,8 +948,7 @@ export class PlatformAuthStore {
     rateLimitPerMin?: number | null,
     rateLimitTier?: ApiKeyRateLimitTier | null,
     dailyQuota?: number | null,
-  ): { record: ApiKeyRecord; rawKey: string } {
-    const db = getConsoleDb();
+  ): Promise<{ record: ApiKeyRecord; rawKey: string }> {
     const rawSecret = crypto.randomBytes(24).toString('base64url');
     const rawKey = `udc_live_${rawSecret}`;
     const safeScopes: ApiKeyScope[] = scopes.length > 0 ? scopes : ['results:read', 'runs:read'];
@@ -1238,9 +957,7 @@ export class PlatformAuthStore {
       typeof expiresInDays === 'number' && Number.isFinite(expiresInDays) && expiresInDays > 0
         ? new Date(now.getTime() + Math.min(expiresInDays, 3650) * 86_400_000).toISOString()
         : null;
-    const safeTier: ApiKeyRateLimitTier = isValidRateLimitTier(rateLimitTier)
-      ? rateLimitTier
-      : DEFAULT_API_KEY_TIER;
+    const safeTier: ApiKeyRateLimitTier = isValidRateLimitTier(rateLimitTier) ? rateLimitTier : DEFAULT_API_KEY_TIER;
     const preset = API_KEY_TIER_PRESETS[safeTier];
     const safeRateLimit =
       typeof rateLimitPerMin === 'number' &&
@@ -1249,13 +966,11 @@ export class PlatformAuthStore {
         ? Math.min(Math.floor(rateLimitPerMin), MAX_API_KEY_RATE_LIMIT)
         : preset.rateLimitPerMin;
     const safeDailyQuota =
-      typeof dailyQuota === 'number' &&
-      Number.isFinite(dailyQuota) &&
-      dailyQuota >= MIN_API_KEY_DAILY_QUOTA
+      typeof dailyQuota === 'number' && Number.isFinite(dailyQuota) && dailyQuota >= MIN_API_KEY_DAILY_QUOTA
         ? Math.min(Math.floor(dailyQuota), MAX_API_KEY_DAILY_QUOTA)
         : preset.dailyQuota;
 
-    const record: ApiKeyRecord = {
+    const inserted = await identityRepo.insertApiKey({
       id: `key-${crypto.randomUUID().slice(0, 8)}`,
       tenantId: DEFAULT_WORKSPACE_ID,
       name: name.trim(),
@@ -1263,50 +978,27 @@ export class PlatformAuthStore {
       keyHash: hashApiKey(rawKey),
       scopes: safeScopes,
       createdBy: createdByEmail,
-      createdAt: now.toISOString(),
-      lastUsedAt: null,
+      createdAt: now,
       expiresAt,
       rateLimitTier: safeTier,
       rateLimitPerMin: safeRateLimit,
       dailyQuota: safeDailyQuota,
-      revoked: false,
-    };
-    db.prepare(
-      `INSERT INTO tenant_api_keys
-        (id, tenant_id, name, prefix, key_hash, scopes_json, created_by, created_at, last_used_at, expires_at, rate_limit_tier, rate_limit_per_min, daily_quota, revoked)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 0)`,
-    ).run(
-      record.id,
-      record.tenantId,
-      record.name,
-      record.prefix,
-      record.keyHash,
-      JSON.stringify(record.scopes),
-      record.createdBy,
-      record.createdAt,
-      record.expiresAt,
-      record.rateLimitTier,
-      record.rateLimitPerMin,
-      record.dailyQuota,
-    );
-    return { record, rawKey };
+    });
+    return { record: this.normalizeApiKeyRow(inserted), rawKey };
   }
 
-  public updateApiKeyRateLimit(
+  public async updateApiKeyRateLimit(
     keyId: string,
     opts: {
       rateLimitTier?: ApiKeyRateLimitTier;
       rateLimitPerMin?: number;
       dailyQuota?: number;
     },
-  ): ApiKeyRecord | null {
-    const db = getConsoleDb();
-    const existingRow = db
-      .prepare('SELECT * FROM tenant_api_keys WHERE id = ? AND tenant_id = ? AND revoked = 0')
-      .get(keyId, DEFAULT_WORKSPACE_ID) as Record<string, unknown> | undefined;
+  ): Promise<ApiKeyRecord | null> {
+    const existingRow = await identityRepo.getActiveApiKeyById(keyId, DEFAULT_WORKSPACE_ID);
     if (!existingRow) return null;
 
-    const existing = this.mapApiKeyRow(existingRow);
+    const existing = this.normalizeApiKeyRow(existingRow);
     const nextTier: ApiKeyRateLimitTier = isValidRateLimitTier(opts.rateLimitTier)
       ? opts.rateLimitTier
       : existing.rateLimitTier;
@@ -1314,96 +1006,57 @@ export class PlatformAuthStore {
 
     const nextRateLimit =
       typeof opts.rateLimitPerMin === 'number' && Number.isFinite(opts.rateLimitPerMin)
-        ? Math.max(
-            MIN_API_KEY_RATE_LIMIT,
-            Math.min(Math.floor(opts.rateLimitPerMin), MAX_API_KEY_RATE_LIMIT),
-          )
+        ? Math.max(MIN_API_KEY_RATE_LIMIT, Math.min(Math.floor(opts.rateLimitPerMin), MAX_API_KEY_RATE_LIMIT))
         : opts.rateLimitTier && opts.rateLimitTier !== existing.rateLimitTier
           ? preset.rateLimitPerMin
           : existing.rateLimitPerMin;
 
     const nextDailyQuota =
       typeof opts.dailyQuota === 'number' && Number.isFinite(opts.dailyQuota)
-        ? Math.max(
-            MIN_API_KEY_DAILY_QUOTA,
-            Math.min(Math.floor(opts.dailyQuota), MAX_API_KEY_DAILY_QUOTA),
-          )
+        ? Math.max(MIN_API_KEY_DAILY_QUOTA, Math.min(Math.floor(opts.dailyQuota), MAX_API_KEY_DAILY_QUOTA))
         : opts.rateLimitTier && opts.rateLimitTier !== existing.rateLimitTier
           ? preset.dailyQuota
           : existing.dailyQuota;
 
-    const res = db
-      .prepare(
-        `UPDATE tenant_api_keys
-         SET rate_limit_tier = ?, rate_limit_per_min = ?, daily_quota = ?
-         WHERE id = ? AND tenant_id = ? AND revoked = 0`,
-      )
-      .run(nextTier, nextRateLimit, nextDailyQuota, keyId, DEFAULT_WORKSPACE_ID);
-    if (Number(res.changes) === 0) return null;
-    const updatedRow = db
-      .prepare('SELECT * FROM tenant_api_keys WHERE id = ? AND tenant_id = ?')
-      .get(keyId, DEFAULT_WORKSPACE_ID) as Record<string, unknown> | undefined;
-    return updatedRow ? this.mapApiKeyRow(updatedRow) : null;
+    const updated = await identityRepo.updateApiKeyRateLimitRow(keyId, DEFAULT_WORKSPACE_ID, {
+      rateLimitTier: nextTier,
+      rateLimitPerMin: nextRateLimit,
+      dailyQuota: nextDailyQuota,
+    });
+    return updated ? this.normalizeApiKeyRow(updated) : null;
   }
 
-  public lookupApiKeyRateLimitPolicy(rawApiKey: string): {
+  public async lookupApiKeyRateLimitPolicy(rawApiKey: string): Promise<{
     keyId: string;
     tier: ApiKeyRateLimitTier;
     rateLimitPerMin: number;
     dailyQuota: number;
-  } | null {
+  } | null> {
     const trimmed = rawApiKey.trim();
     if (!trimmed.startsWith('udc_live_')) return null;
-    const db = getConsoleDb();
     const digest = hashApiKey(trimmed);
-    const r = db
-      .prepare(
-        'SELECT id, rate_limit_tier, rate_limit_per_min, daily_quota, expires_at FROM tenant_api_keys WHERE key_hash = ? AND revoked = 0',
-      )
-      .get(digest) as
-      | {
-          id?: unknown;
-          rate_limit_tier?: unknown;
-          rate_limit_per_min?: unknown;
-          daily_quota?: unknown;
-          expires_at?: unknown;
-        }
-      | undefined;
+    const r = await identityRepo.findActiveApiKeyByHash(digest);
     if (!r) return null;
-    if (r.expires_at && new Date(String(r.expires_at)).getTime() <= Date.now()) {
+    if (r.expiresAt && new Date(r.expiresAt).getTime() <= Date.now()) {
       return null;
     }
-    const tier: ApiKeyRateLimitTier = isValidRateLimitTier(r.rate_limit_tier)
-      ? r.rate_limit_tier
-      : DEFAULT_API_KEY_TIER;
-    const preset = API_KEY_TIER_PRESETS[tier];
-    const rpm = Number(r.rate_limit_per_min);
-    const daily = Number(r.daily_quota);
+    const normalized = this.normalizeApiKeyRow(r);
     return {
-      keyId: String(r.id),
-      tier,
-      rateLimitPerMin:
-        Number.isFinite(rpm) && rpm >= MIN_API_KEY_RATE_LIMIT
-          ? Math.min(Math.floor(rpm), MAX_API_KEY_RATE_LIMIT)
-          : preset.rateLimitPerMin,
-      dailyQuota:
-        Number.isFinite(daily) && daily >= MIN_API_KEY_DAILY_QUOTA
-          ? Math.min(Math.floor(daily), MAX_API_KEY_DAILY_QUOTA)
-          : preset.dailyQuota,
+      keyId: normalized.id,
+      tier: normalized.rateLimitTier,
+      rateLimitPerMin: normalized.rateLimitPerMin,
+      dailyQuota: normalized.dailyQuota,
     };
   }
 
-  public rotateApiKey(
+  public async rotateApiKey(
     keyId: string,
     actorEmail: string,
-  ): { oldKeyId: string; record: ApiKeyRecord; rawKey: string } | null {
-    const db = getConsoleDb();
-    const existingRow = db
-      .prepare('SELECT * FROM tenant_api_keys WHERE id = ? AND tenant_id = ? AND revoked = 0')
-      .get(keyId, DEFAULT_WORKSPACE_ID) as Record<string, unknown> | undefined;
+  ): Promise<{ oldKeyId: string; record: ApiKeyRecord; rawKey: string } | null> {
+    const existingRow = await identityRepo.getActiveApiKeyById(keyId, DEFAULT_WORKSPACE_ID);
     if (!existingRow) return null;
 
-    const existing = this.mapApiKeyRow(existingRow);
+    const existing = this.normalizeApiKeyRow(existingRow);
     let expiresInDays: number | null = null;
     if (existing.expiresAt) {
       const origMs = new Date(existing.expiresAt).getTime() - new Date(existing.createdAt).getTime();
@@ -1412,45 +1065,54 @@ export class PlatformAuthStore {
       }
     }
 
-    db.prepare('UPDATE tenant_api_keys SET revoked = 1 WHERE id = ? AND tenant_id = ?').run(keyId, DEFAULT_WORKSPACE_ID);
-    const created = this.createApiKey(
-      existing.name,
-      existing.scopes,
-      actorEmail,
-      expiresInDays,
-      existing.rateLimitPerMin,
-      existing.rateLimitTier,
-      existing.dailyQuota,
-    );
-    return { oldKeyId: existing.id, ...created };
+    const rawSecret = crypto.randomBytes(24).toString('base64url');
+    const rawKey = `udc_live_${rawSecret}`;
+    const now = new Date();
+    const expiresAt =
+      typeof expiresInDays === 'number' && Number.isFinite(expiresInDays) && expiresInDays > 0
+        ? new Date(now.getTime() + Math.min(expiresInDays, 3650) * 86_400_000).toISOString()
+        : null;
+
+    const inserted = await identityRepo.rotateApiKeyAtomic(existing.id, DEFAULT_WORKSPACE_ID, {
+      id: `key-${crypto.randomUUID().slice(0, 8)}`,
+      name: existing.name,
+      prefix: rawKey.slice(0, 16),
+      keyHash: hashApiKey(rawKey),
+      scopes: existing.scopes,
+      createdBy: actorEmail,
+      createdAt: now,
+      expiresAt,
+      rateLimitTier: existing.rateLimitTier,
+      rateLimitPerMin: existing.rateLimitPerMin,
+      dailyQuota: existing.dailyQuota,
+    });
+
+    return {
+      oldKeyId: existing.id,
+      record: this.normalizeApiKeyRow(inserted),
+      rawKey,
+    };
   }
 
-  public revokeApiKey(keyId: string): boolean {
-    const db = getConsoleDb();
-    const res = db
-      .prepare('UPDATE tenant_api_keys SET revoked = 1 WHERE id = ? AND tenant_id = ?')
-      .run(keyId, DEFAULT_WORKSPACE_ID);
-    return Number(res.changes) > 0;
+  public async revokeApiKey(keyId: string): Promise<boolean> {
+    return identityRepo.revokeApiKeyRow(keyId, DEFAULT_WORKSPACE_ID);
   }
 
-  public resolveAuthContext(req: Request, allowApiKey: boolean): AuthContext | null {
-    const db = getConsoleDb();
+  public async resolveAuthContext(req: Request, allowApiKey: boolean): Promise<AuthContext | null> {
     if (allowApiKey) {
       const rawApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
       if (rawApiKey.startsWith('udc_live_')) {
         const digest = hashApiKey(rawApiKey);
-        const r = db
-          .prepare('SELECT * FROM tenant_api_keys WHERE key_hash = ? AND revoked = 0')
-          .get(digest) as Record<string, unknown> | undefined;
+        const r = await identityRepo.findActiveApiKeyByHash(digest);
         if (!r) return null;
-        if (r.expires_at && new Date(String(r.expires_at)).getTime() <= Date.now()) {
+        if (r.expiresAt && new Date(r.expiresAt).getTime() <= Date.now()) {
           return null;
         }
-        const now = new Date().toISOString();
-        db.prepare('UPDATE tenant_api_keys SET last_used_at = ? WHERE id = ?').run(now, String(r.id));
+        const now = new Date();
+        await identityRepo.touchApiKeyLastUsed(r.id, now);
         const keyRec: ApiKeyRecord = {
-          ...this.mapApiKeyRow(r),
-          lastUsedAt: now,
+          ...this.normalizeApiKeyRow(r),
+          lastUsedAt: now.toISOString(),
         };
         return {
           authType: 'api_key',
@@ -1466,7 +1128,7 @@ export class PlatformAuthStore {
       }
     }
 
-    const session = this.resolveSessionFromRequest(req);
+    const session = await this.resolveSessionFromRequest(req);
     if (!session) return null;
     const { user, viaCookie, jti } = session;
 

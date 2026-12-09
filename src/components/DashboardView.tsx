@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,10 +9,11 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import { useEventStream } from '../realtime/EventStreamContext';
-import { ActiveSection, DashboardSourceHealth, DashboardSummaryResponse } from '../types/collector';
+import type { ActiveSection, DashboardSourceHealth, DashboardSummaryResponse } from '../types/collector';
 import { formatAuditAction, formatRunStatus } from '../utils/formatters';
 import { OnboardingWizardModal } from './OnboardingWizardModal';
 import {
@@ -199,14 +199,9 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
 
   const kpis = data?.kpis;
   const chartItems = data?.recentRunsChart ?? [];
-  const maxBar = Math.max(
-    1,
-    ...chartItems.map((c) => Math.max(1, c.rowsValid + c.rowsQuarantined)),
-  );
+  const maxBar = Math.max(1, ...chartItems.map((c) => Math.max(1, c.rowsValid + c.rowsQuarantined)));
 
-  const progressRatio = autoRefreshEnabled
-    ? Math.max(0, Math.min(1, secondsRemaining / POLL_INTERVAL_SECONDS))
-    : 0;
+  const progressRatio = autoRefreshEnabled ? Math.max(0, Math.min(1, secondsRemaining / POLL_INTERVAL_SECONDS)) : 0;
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progressRatio);
 
   return (
@@ -227,11 +222,7 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
               }
               aria-live="off"
             >
-              <svg
-                className="h-3.5 w-3.5 -rotate-90 shrink-0"
-                viewBox="0 0 14 14"
-                aria-hidden="true"
-              >
+              <svg className="h-3.5 w-3.5 -rotate-90 shrink-0" viewBox="0 0 14 14" aria-hidden="true">
                 <circle
                   cx="7"
                   cy="7"
@@ -264,9 +255,7 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
                     <span className="text-slate-500 dark:text-slate-400">
                       {locale === 'it' ? 'Aggiorna tra' : 'Refresh in'}
                     </span>{' '}
-                    <span className="font-medium text-slate-800 dark:text-slate-100">
-                      {secondsRemaining}s
-                    </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">{secondsRemaining}s</span>
                   </>
                 ) : (
                   <span className="text-slate-500 dark:text-slate-400">
@@ -298,11 +287,7 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
                 }
                 className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:bg-[#eef2f6] dark:hover:bg-[#1e2733] hover:text-slate-900 dark:hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-colors"
               >
-                {autoRefreshEnabled ? (
-                  <Pause className="h-3 w-3" />
-                ) : (
-                  <Play className="h-3 w-3" />
-                )}
+                {autoRefreshEnabled ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
               </button>
             </div>
             {canManage && (
@@ -437,7 +422,10 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
                     >
                       <div className="flex h-32 w-full max-w-[36px] flex-col justify-end overflow-hidden rounded-t bg-[#eef2f6] dark:bg-[#1e2733]">
                         {quarHeightPct > 0 && (
-                          <div className="w-full bg-amber-500 dark:bg-amber-400" style={{ height: `${quarHeightPct}%` }} />
+                          <div
+                            className="w-full bg-amber-500 dark:bg-amber-400"
+                            style={{ height: `${quarHeightPct}%` }}
+                          />
                         )}
                         <div
                           className={`w-full ${
@@ -477,11 +465,7 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
 
         <SectionCard
           className="lg:col-span-4"
-          title={
-            (data?.recentAudit?.length ?? 0) > 0
-              ? t.dashboard.recentAuditTitle
-              : t.dashboard.recentRunsTitle
-          }
+          title={(data?.recentAudit?.length ?? 0) > 0 ? t.dashboard.recentAuditTitle : t.dashboard.recentRunsTitle}
           actions={
             <button
               type="button"
@@ -779,15 +763,25 @@ export function DashboardView({ onNavigate, refreshSignal }: DashboardViewProps)
                 />
                 <DetailField
                   label={locale === 'it' ? 'Ultimo Run' : 'Last Run At'}
-                  value={inspectingSource.lastRunAt ? new Date(inspectingSource.lastRunAt).toLocaleString(dateFmt) : undefined}
+                  value={
+                    inspectingSource.lastRunAt
+                      ? new Date(inspectingSource.lastRunAt).toLocaleString(dateFmt)
+                      : undefined
+                  }
                   mono
                 />
-                <DetailField label={locale === 'it' ? 'Totale Run' : 'Total Runs'} value={inspectingSource.totalRuns.toLocaleString(dateFmt)} mono />
+                <DetailField
+                  label={locale === 'it' ? 'Totale Run' : 'Total Runs'}
+                  value={inspectingSource.totalRuns.toLocaleString(dateFmt)}
+                  mono
+                />
                 <DetailField
                   label={t.dashboard.colQuarantine}
                   value={inspectingSource.openQuarantine.toLocaleString(dateFmt)}
                   mono
-                  valueClassName={inspectingSource.openQuarantine > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}
+                  valueClassName={
+                    inspectingSource.openQuarantine > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''
+                  }
                 />
                 <DetailField
                   label={locale === 'it' ? 'Ultime righe valide' : 'Last Valid Rows'}

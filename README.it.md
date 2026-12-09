@@ -7,16 +7,16 @@
 </p>
 
 <p align="center">
-  <img alt="Versione" src="https://img.shields.io/badge/version-4.0.0-1d4ed8?style=flat-square" />
+  <img alt="Versione" src="https://img.shields.io/badge/version-5.0.0-1d4ed8?style=flat-square" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Node%2022%20%2B%20React%2019-2563eb?style=flat-square" />
   <img alt="Go & Rust" src="https://img.shields.io/badge/Workers-Go%201.23%20%2B%20Rust-0f172a?style=flat-square" />
   <img alt="OpenAPI" src="https://img.shields.io/badge/API-OpenAPI%203.1%20%2B%20Scalar-0284c7?style=flat-square" />
-  <img alt="Storage" src="https://img.shields.io/badge/Storage-SQLite%20WAL%20%7C%20PostgreSQL%2016%20RLS%20%7C%20S3-059669?style=flat-square" />
+  <img alt="Storage" src="https://img.shields.io/badge/Storage-PostgreSQL%2018%20%7C%20PGlite%20%7C%20RLS%20%7C%20S3-059669?style=flat-square" />
   <img alt="Licenza" src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" />
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Italiano</strong> &nbsp;·&nbsp; <a href="https://salvo8519.github.io/siftlake/">Portale Documentazione</a>
+  <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Italiano</strong> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog (v5.0.0)</a> &nbsp;·&nbsp; <a href="https://salvo8519.github.io/siftlake/">Portale Documentazione</a>
 </p>
 
 **SiftLake** è una piattaforma **config-driven e schema-agnostic** di **data ingestion, validazione contratti dati e governance operativa**. I flussi upstream provenienti da qualsiasi protocollo o formato vengono **setacciati** attraverso Contratti Dati deterministici, gate di idempotenza e workflow di Quarantena prima di atterrare in dataset validati esposti tramite REST API versionate (`/api/v1`).
@@ -42,8 +42,8 @@
 | **Throughput Misurato** | **108.143 righe/sec** · 100.000 righe validate in **925 ms** · latenza chunk p50 **14,3 ms** (p95 **31,5 ms**) · **43,9 MB** heap JS di picco (`npm run benchmark`) |
 | **Affidabilità dei Dati** | Deduplicazione payload `SHA-256` · lock atomici per sorgente · archivio raw immutabile (**RustFS / S3**) · **Quarantena** a livello di riga con rettifica inline e replay (le righe valide del batch non vengono mai bloccate) |
 | **Sicurezza & Governance** | **Matrice RBAC** interattiva (protetta da trigger DB) · API Key a tier · `scrypt` + `AES-256-GCM` + rotazione KMS zero-downtime · mTLS · OIDC (PKCE/JWKS) · audit log a catena hash SHA-256 · backup cifrati (`UDCBK2`) |
-| **Scale-Out Poliglotta** | Console & API Gateway unificati **Node.js 22 / TypeScript** + **Go 1.23 Collector** & **Rust Streaming Engine** (`Contract v1.0`) + coda worker **NATS JetStream** + **Docker / Helm** |
-| **Verifica Automatizzata** | **24 test backend/sicurezza** + **10 test E2E live su tutti i canali** + **suite container reali PostgreSQL/NATS** + **Playwright E2E** + **Docs-as-Code bilingue in CI** (`Zensical`) |
+| **Scale-Out Poliglotta** | Console & API Gateway unificati **Node.js 22 / TypeScript** (Drizzle + **PostgreSQL 18.7 / PGlite**) + **Go 1.23 Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + coda **NATS JetStream** + **Docker / Helm** |
+| **Verifica Automatizzata** | **40 test backend/sicurezza/RLS** + **9 suite golden di caratterizzazione API** + **10 test E2E live su tutti i canali** + **suite container reali PostgreSQL 18 / NATS** + **Playwright E2E** + **Biome** + **Docs-as-Code bilingue in CI** (`Zensical`) |
 
 ---
 
@@ -164,10 +164,10 @@ sequenceDiagram
 
 | Decisione di Design | Motivazione |
 | :--- | :--- |
-| **SQLite WAL zero-dipendenze in locale, PostgreSQL 16 + RLS in produzione** | Gli sviluppatori avviano l'intera piattaforma in `< 10s` senza demoni esterni (`node:sqlite`), mentre in produzione si scala su PostgreSQL 16 con Row-Level Security (`migrations/003_rls_security.sql`). |
+| **PGlite (PG 18.7) embedded in locale, PostgreSQL 18.7 + RLS fail-closed in produzione** | Gli sviluppatori avviano l'intera piattaforma in `< 10s` senza demoni esterni tramite **PGlite 0.5.17** (vero PostgreSQL 18.7 in WASM), mentre in produzione si scala su **PostgreSQL 18.7** condividendo lo stesso schema Drizzle (`server/db/schema.ts`) e Row-Level Security fail-closed con ruolo `collector_app` (`migrations/0000_baseline.sql`, `migrations/0001_rls_and_roles.sql`). Vedi [ADR-0001](docs/adr/0001-postgresql-18-and-pglite.md) e [ADR-0002](docs/adr/0002-drizzle-single-schema-and-rls.md). |
 | **Schema Registry Dinamico al posto di tabelle di dominio hardcoded** | Aggiungere un nuovo dataset non richiede deploy di codice né migrazioni manuali: si definisce o inferisce lo schema, si impostano drift policy e mapping e lo si interroga subito via `/api/v1/datasets/:id/records`. |
 | **Quarantena a livello di riga invece di ETL "fail-whole-batch"** | File upstream sporchi non corrompono mai silenziosamente i dati a valle e non bloccano le righe pulite; gli operatori correggono le anomalie inline e le riprocessano sullo stesso motore di contratti. |
-| **Contratto dual-binary Go/Rust (`Contract v1.0`)** | Carichi batch elevati possono delegare trasporto di rete (`go-collector`) e validazione streaming a memoria limitata (`rust-engine`) tramite un contratto JSON rigoroso su `stdin`/`stdout` ([`docs/it/contract_go_rust.md`](docs/it/contract_go_rust.md)). |
+| **Contratto dual-binary Go/Rust (`Contract v1.1`)** | Carichi batch elevati delegano trasporto di rete (`go-collector` con `sqlc`) e validazione streaming a memoria limitata (`rust-engine` con `sqlx` async) tramite un contratto JSON rigoroso su `stdin`/`stdout` con propagazione `tenant_id` per RLS ([`docs/it/contract_go_rust.md`](docs/it/contract_go_rust.md), [ADR-0003](docs/adr/0003-go-rust-contract-v1-1-and-sqlc-sqlx.md)). |
 | **Documentazione Zensical derivata dal codice (`npm run docs:sync`)** | Endpoint OpenAPI, matrice RBAC, tier API, connettori, formati, drift policy e variabili `.env.example` vengono generati automaticamente dal sorgente TypeScript in EN e IT e verificati in CI (`--check`) a zero drift. |
 
 ---
@@ -258,11 +258,11 @@ Benchmark riproducibile eseguito con `npm run benchmark` (`100.000` righe sintet
 | Livello | Controlli Implementati |
 | :--- | :--- |
 | **Autenticazione & Sessioni** | Hashing password `scrypt` · cookie di sessione firmati HMAC (`HttpOnly; SameSite; Secure` in prod) · revoca multi-sessione · **OIDC/SSO (PKCE + JWKS)** opzionale |
-| **Autorizzazione (RBAC)** | Matrice Ruoli-Permessi interattiva (`platform_admin`, `user_admin`, `operator`, `viewer` + ruoli custom) · trigger SQLite/PostgreSQL contro eliminazione ruoli di sistema o lockout admin |
+| **Autorizzazione (RBAC)** | Matrice Ruoli-Permessi interattiva (`platform_admin`, `user_admin`, `operator`, `viewer` + ruoli custom) · trigger PostgreSQL 18.7 contro eliminazione ruoli di sistema o lockout admin + RLS `collector_app` fail-closed |
 | **Sicurezza API Gateway** | API Key con scope salvate come hash SHA-256 (`udc_live_*`) · rate-limit a finestra scorrevole (`starter` 60/m, `pro` 300/m, `enterprise` 1.200/m) · quote giornaliere · envelope errori `/api/v1` uniforme |
 | **Segreti & Crittografia** | Cifratura at-rest `AES-256-GCM` per credenziali connettori e segreti webhook · rotazione chiavi zero-downtime · **HashiCorp Vault Transit / AWS KMS / GCP KMS** opzionale · certificati client mTLS (`http_get`, `sql_query`) |
 | **Hardening Connettori** | Protezione SSRF su HTTP/webhook · blocco Zip-Slip · guardia ReDoS su regex · parser guard SQL in sola lettura · confinamento directory workspace symlink-aware per `local_dir` · validazione chiavi PEM/OpenSSH per SFTP |
-| **Auditabilità & Recovery** | **Audit log a catena hash SHA-256** anti-manomissione verificabile su richiesta · backup cifrati `AES-256-GCM` (`UDCBK2`) con verifica automatica di ripristino |
+| **Auditabilità & Recovery** | **Audit log a catena hash SHA-256** anti-manomissione verificabile su richiesta · backup logici PostgreSQL cifrati `AES-256-GCM` (`UDCBK2`) con verifica automatica di ripristino su PGlite effimero |
 
 Consulta [`SECURITY.md`](SECURITY.md) per la checklist completa di hardening in produzione e la policy di segnalazione vulnerabilità.
 
@@ -271,7 +271,7 @@ Consulta [`SECURITY.md`](SECURITY.md) per la checklist completa di hardening in 
 ## Avvio Rapido (In Meno di 2 Minuti)
 
 ### Prerequisiti
-- **Node.js 22+** (richiesto per `node:sqlite` integrato)
+- **Node.js 22+** (esegue **PGlite 0.5.17 / PostgreSQL 18.7** integrato senza configurazione)
 - **Bun 1.2+** oppure **npm**
 
 ### 1. Clona, Installa e Avvia in Locale
@@ -280,8 +280,8 @@ Consulta [`SECURITY.md`](SECURITY.md) per la checklist completa di hardening in 
 git clone https://github.com/salvo8519/siftlake.git
 cd siftlake
 bun install          # oppure: npm install
-cp .env.example .env # i default funzionano subito in sviluppo locale
-npm run dev
+cp .env.example .env # i default funzionano subito con PGlite PG 18.7 integrato
+npm run dev          # oppure: make dev
 ```
 
 ### 2. Apri la Console & le API
@@ -297,7 +297,7 @@ npm run dev
 
 ## Deploy in Produzione (Docker Compose & Kubernetes Helm)
 
-### Stack Produzione Docker Compose (PostgreSQL 16 + RustFS + Grafana Alloy + Loki)
+### Stack Produzione Docker Compose (PostgreSQL 18.7 + RustFS + Grafana Alloy + Loki)
 
 ```bash
 # Imposta in .env segreti casuali ad alta entropia (32+ byte):
@@ -319,12 +319,16 @@ helm template siftlake deploy/helm/universal-data-collector > rendered.yaml
 ## Qualità, Test & Documentazione Auto-Sincronizzata
 
 ```bash
-# Controllo tipi TypeScript e bundle produzione
+# Lint/format Biome, controllo tipi TypeScript strict e bundle produzione
+npm run check
 npm run lint
 npm run build
 
-# 24 test unitari e di sicurezza (crittografia, RBAC, SSRF, parser, contratti, backup)
+# 40 test unitari, sicurezza e RLS fail-closed (crittografia, RBAC, SSRF, parser, contratti, backup, RLS)
 npm test
+
+# 9 suite golden di caratterizzazione API
+npm run test:characterization
 
 # 10 test E2E live su tutti i canali operativi (richiede server attivo su :3000)
 npm run test:channels
@@ -338,6 +342,9 @@ npm run docs:sync -- --check
 # Rigenera diagrammi C4 (EN+IT) o asset visuali/video demo (EN+IT)
 npm run docs:diagrams
 npm run docs:media
+
+# Interfaccia canonica Makefile
+make dev | make prod | make stop | make migrate | make db-reset | make test
 ```
 
 ### Portale Documentazione (Zensical)
@@ -353,13 +360,15 @@ La documentazione completa (Inglese + Italiano) è costruita con **Zensical** (`
 | [Schemi, Contratti & Quarantena](docs/it/guide/schemas-and-quarantine.md) | [Schemas, Contracts & Quarantine](docs/guide/schemas-and-quarantine.md) |
 | [RBAC, API Key & Sicurezza](docs/it/guide/rbac-and-security.md) | [RBAC, API Keys & Security](docs/guide/rbac-and-security.md) |
 | [Architettura di Sistema](docs/it/architecture.md) | [System Architecture](docs/architecture.md) |
-| [Contratto Go ↔ Rust v1.0](docs/it/contract_go_rust.md) | [Go ↔ Rust Contract v1.0](docs/contract_go_rust.md) |
+| [Contratto Go ↔ Rust v1.1](docs/it/contract_go_rust.md) | [Go ↔ Rust Contract v1.1](docs/contract_go_rust.md) |
+| [Decisioni Architetturali (ADR 0001–0003)](docs/adr/0001-postgresql-18-and-pglite.md) | [Architecture Decisions (ADR 0001–0003)](docs/adr/0001-postgresql-18-and-pglite.md) |
 | [Reference Auto-Sincronizzati (API, RBAC, Connettori, Env)](docs/it/reference/api-endpoints.md) | [Auto-Synced Reference (API, RBAC, Connectors, Env)](docs/reference/api-endpoints.md) |
 
 ---
 
 ## Contributi & Licenza
 
+- **Changelog & Invarianti**: consulta [`CHANGELOG.md`](CHANGELOG.md) e [`AGENTS.md`](AGENTS.md).
 - **Contributi**: consulta [`CONTRIBUTING.md`](CONTRIBUTING.md) per standard di codice, workflow test e convenzioni PR.
 - **Sicurezza**: consulta [`SECURITY.md`](SECURITY.md) per hardening di produzione e segnalazione vulnerabilità.
 - **Licenza**: rilasciato sotto licenza [MIT](LICENSE).

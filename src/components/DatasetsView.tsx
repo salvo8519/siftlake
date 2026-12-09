@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Download, GitBranch, Search } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
-import {
+import type {
   ColumnLineageEdge,
   DatasetSchemaRecord,
   DynamicDatasetRecord,
   PaginatedDynamicDatasetResponse,
   SchemaFieldDef,
 } from '../types/collector';
+import { formatDriftPolicyShort, formatTransformLabel } from '../utils/formatters';
 import {
   Button,
   DetailCodeBlock,
@@ -22,7 +23,6 @@ import {
   TablePagination,
   useToast,
 } from './ui';
-import { formatDriftPolicyShort, formatTransformLabel } from '../utils/formatters';
 
 function formatFieldValue(value: unknown, field: SchemaFieldDef, numFmt: string, isIt: boolean): string {
   if (value === null || value === undefined || value === '') return '—';
@@ -318,7 +318,11 @@ export function DatasetsView({ refreshSignal }: { refreshSignal: number }) {
                         {renderSortIcon(field.name)}
                         <button
                           type="button"
-                          title={locale === 'it' ? `Tracciabilità: ${field.label || field.name}` : `Column lineage: ${field.label || field.name}`}
+                          title={
+                            locale === 'it'
+                              ? `Tracciabilità: ${field.label || field.name}`
+                              : `Column lineage: ${field.label || field.name}`
+                          }
                           onClick={(e) => {
                             e.stopPropagation();
                             void openColumnLineage(field.name);
@@ -439,7 +443,9 @@ export function DatasetsView({ refreshSignal }: { refreshSignal: number }) {
               <thead className="border-b border-[#dde3ec] dark:border-[#293545] bg-[#eef2f6]/80 dark:bg-[#1e2733]/90 text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="px-3 py-2">{locale === 'it' ? 'Campo Destinazione' : 'Target Field'}</th>
-                  <th className="px-3 py-2">{locale === 'it' ? 'Colonna Sorgente → Trasformazione' : 'Source Column → Transform'}</th>
+                  <th className="px-3 py-2">
+                    {locale === 'it' ? 'Colonna Sorgente → Trasformazione' : 'Source Column → Transform'}
+                  </th>
                   <th className="px-3 py-2">{locale === 'it' ? 'Sorgente / File' : 'Source / File'}</th>
                   <th className="px-3 py-2 text-right">{locale === 'it' ? 'Righe' : 'Rows'}</th>
                 </tr>
@@ -482,11 +488,7 @@ export function DatasetsView({ refreshSignal }: { refreshSignal: number }) {
               ? 'Dettaglio Record'
               : 'Record Details'
         }
-        subtitle={
-          inspectingRecord
-            ? `${inspectingRecord.sourceId} · v${inspectingRecord.schemaVersion}`
-            : undefined
-        }
+        subtitle={inspectingRecord ? `${inspectingRecord.sourceId} · v${inspectingRecord.schemaVersion}` : undefined}
         widthClass="max-w-xl"
         footer={
           <Button variant="secondary" onClick={() => setInspectingRecord(null)}>
@@ -513,7 +515,9 @@ export function DatasetsView({ refreshSignal }: { refreshSignal: number }) {
                       label={field.label || field.name}
                       value={formatted}
                       mono={isMono}
-                      copyValue={raw !== null && raw !== undefined && String(raw).trim() !== '' ? String(raw) : undefined}
+                      copyValue={
+                        raw !== null && raw !== undefined && String(raw).trim() !== '' ? String(raw) : undefined
+                      }
                     />
                   );
                 })}

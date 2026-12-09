@@ -13,22 +13,25 @@ Generato automaticamente da `.env.example`. Copia `.env.example` in `.env` prima
 | `COLLECTOR_STAGING_DIR` | `/tmp/collector/staging` |  |
 | `COLLECTOR_RUST_ENGINE_BIN` | `./rust-engine/target/release/rust-engine` |  |
 
-## Operational Console Auth, Encryption & Embedded SQLite DB
+## Operational Console Auth, Encryption & Backups (PostgreSQL 18 / PGlite)
 
 | Variabile | Default / Esempio | Note |
 | -------- | ----------------- | ----- |
-| `CONSOLE_SQLITE_PATH` | `./data/collector_console.db` | In production (NODE_ENV=production), set strong 32+ byte random values for COLLECTOR_ENCRYPTION_KEY and COLLECTOR_SESSION_SECRET. Leave COLLECTOR_ADMIN_EMAIL/PASSWORD empty in local dev to use the first-run Admin Setup form. |
-| `COLLECTOR_BACKUP_DIR` | `./data/backups` |  |
+| `COLLECTOR_BACKUP_DIR` | `./data/backups` | In production (NODE_ENV=production), set strong 32+ byte random values for COLLECTOR_ENCRYPTION_KEY and COLLECTOR_SESSION_SECRET. Leave COLLECTOR_ADMIN_EMAIL/PASSWORD empty in local dev to use the first-run Admin Setup form. |
 | `COLLECTOR_ENCRYPTION_KEY` | _(vuoto)_ |  |
 | `COLLECTOR_MASTER_KEY` | _(vuoto)_ |  |
 | `COLLECTOR_SESSION_SECRET` | _(vuoto)_ |  |
 | `COLLECTOR_ADMIN_EMAIL` | _(vuoto)_ |  |
 | `COLLECTOR_ADMIN_PASSWORD` | _(vuoto)_ |  |
 
-## PostgreSQL (optional production storage backend with RLS)
+## PostgreSQL 18 + Drizzle ORM (Dual-driver: PGlite embedded by default, node-postgres when DATABASE_URL is set)
 
 | Variabile | Default / Esempio | Note |
 | -------- | ----------------- | ----- |
+| `DATABASE_URL` | _(vuoto)_ | Leave DATABASE_URL empty in local dev or AI Studio to run embedded PostgreSQL 18 (PGlite) in PGLITE_DATA_DIR. |
+| `PGLITE_DATA_DIR` | `./data/pglite` |  |
+| `MIGRATE_ON_START` | `true` |  |
+| `SEED_DEMO_TABLES` | `true` |  |
 | `POSTGRES_HOST` | `localhost` |  |
 | `POSTGRES_PORT` | `5432` |  |
 | `POSTGRES_DB` | `collector_db` |  |
