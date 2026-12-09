@@ -20,6 +20,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "check": "biome check .",
+    "check:size": "node scripts/check-component-size.mjs",
     "check:fix": "biome check --write .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx server/db/migrate.ts",

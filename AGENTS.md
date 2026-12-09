@@ -15,7 +15,7 @@ This document is the authoritative operational reference for engineers and codin
 | Apply migrations | `npm run db:migrate` / `make migrate` | Applies every pending file in `migrations/` in order, tracked by Drizzle, under `pg_advisory_lock`. |
 | Generate new migration | `npm run db:generate` | Generates SQL migration from `server/db/schema/*.ts` via `drizzle-kit`. |
 | Reset local database | `make db-reset` | Destructive local reset (removes `./data/pglite` or resets Compose DB and re-migrates). |
-| TypeScript check + Biome check | `npm run lint && npm run check` | Zero TypeScript errors (`tsc --noEmit`) and zero Biome errors (`biome check .`). Auto-fix formatting with `npm run check:fix`. |
+| TypeScript check + Biome check | `npm run lint && npm run check && npm run check:size` | Zero TypeScript errors (`tsc --noEmit`) and zero Biome errors (`biome check .`). Auto-fix formatting with `npm run check:fix`. |
 | Production frontend build | `npm run build` | Builds Vite bundle into `dist/`. |
 | Backend, RLS & module test suite | `npm test` | Runs all 6 Node test suites (40 tests) on isolated PGlite PG 18.7 instances (or live PG 18 when `DATABASE_URL` is set). |
 | RLS policy suite only | `npm run test:rls` | Executes `tests/db-rls.test.ts` (dual-target PGlite / PostgreSQL 18). |
@@ -55,7 +55,7 @@ This document is the authoritative operational reference for engineers and codin
    - Environment variables are read only through `server/config.ts` (typed accessors, validated at startup by `validateConfig()`); document new variables in `.env.example` and run `npm run docs:sync`. Biome `noProcessEnv` enforces this in `server/`.
    - Database libraries (`pg`, `drizzle-orm`, `@electric-sql/pglite`) are imported only under `server/db/` (and by the external SQL connector `server/adapters/sqlAdapter.ts`). Biome `noRestrictedImports` enforces this.
    - Server logs go through `server/logger.ts` (pino, structured JSON, secret redaction); `console` is reserved for CLI scripts.
-   - Keep React view modules and sub-components under **500 lines**. Preserve all `data-testid` attributes (`kms-rotate-btn`, `backups-create-btn`, `nav-item-*`, `sidebar-section-*`).
+   - Keep React view modules and sub-components under **500 lines** (`npm run check:size`, run in CI). Split a large view into a `use<View>` hook (state, data loading, handlers) and sub-components that receive its view model, as in `src/components/apiManagement/`. Preserve all `data-testid` attributes (`kms-rotate-btn`, `backups-create-btn`, `nav-item-*`, `sidebar-section-*`).
    - Never use floating `:latest` tags in `docker-compose.yml` or `docker-compose.prod.yml`.
 
 5. **Security Baseline**
