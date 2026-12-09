@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { serverConfig } from '../config.js';
 import { eventBus } from '../eventBus.js';
 import { type AuthContext, type PlatformAuthStore, paginateArray, sendV1Envelope } from '../platform.js';
 
@@ -21,9 +22,9 @@ export function escapeCsvCell(value: unknown): string {
 }
 
 export function resolveOidcCallbackUrl(req: Request): string {
-  const appUrl = process.env.APP_URL?.trim();
-  if (appUrl && /^https?:\/\//i.test(appUrl)) {
-    return `${appUrl.replace(/\/+$/, '')}/api/auth/oidc/callback`;
+  const appUrl = serverConfig.appUrl();
+  if (appUrl) {
+    return `${appUrl}/api/auth/oidc/callback`;
   }
   const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http')
     .split(',')[0]

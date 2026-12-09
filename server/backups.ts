@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import type { BackupSnapshotRecord, BackupTarget } from '../shared/types/security.js';
+import { storageConfig } from './config.js';
 import { ensureActiveKeyVersionAsync, getKeySaltForVersionAsync, getRootSecretMaterial } from './crypto.js';
 import { closeDbHandle, createDbHandle, execRawSql, getDbHandle, queryRaw, resolveDatabaseUrl } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
@@ -66,7 +67,7 @@ async function deriveBackupEncryptionKey(keyVersion: number): Promise<Buffer> {
 }
 
 function getBackupDirectory(): string {
-  const dir = path.resolve(process.cwd(), process.env.COLLECTOR_BACKUP_DIR?.trim() || './data/backups');
+  const dir = path.resolve(process.cwd(), storageConfig.backupDir());
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }

@@ -3,6 +3,7 @@ import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { databaseConfig } from '../config.js';
 import { ensureEncryptionKeyRingLoaded } from '../crypto.js';
 import {
   closeDb,
@@ -41,10 +42,7 @@ function resolveDefaultMigrationsFolder(): string {
 
 function shouldSeedDemoTables(driver: DbDriver, explicit?: boolean): boolean {
   if (typeof explicit === 'boolean') return explicit;
-  const envVal = process.env.SEED_DEMO_TABLES?.trim().toLowerCase();
-  if (envVal === 'true' || envVal === '1') return true;
-  if (envVal === 'false' || envVal === '0') return false;
-  return driver === 'pglite';
+  return databaseConfig.seedDemoTables() ?? driver === 'pglite';
 }
 
 export const SYSTEM_ROLE_SEEDS: ReadonlyArray<{
@@ -270,10 +268,7 @@ export async function runMigrations(options: RunMigrationsOptions = {}): Promise
 }
 
 export function shouldMigrateOnStart(driver: DbDriver): boolean {
-  const raw = process.env.MIGRATE_ON_START?.trim().toLowerCase();
-  if (raw === 'true' || raw === '1') return true;
-  if (raw === 'false' || raw === '0') return false;
-  return driver === 'pglite';
+  return databaseConfig.migrateOnStart() ?? driver === 'pglite';
 }
 
 async function runCli(): Promise<void> {

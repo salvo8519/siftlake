@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type RequestHandler, type Response, Router } from 'express';
 import { sendV1Envelope } from '../http/envelope.js';
+import { logger } from '../logger.js';
 
 /**
  * Express 4 Router wrapper that forwards rejected Promises from async route handlers
@@ -44,7 +45,7 @@ export function jsonErrorHandler(err: unknown, req: Request, res: Response, _nex
     typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number' ? err.status : 500;
   const message = status < 500 && err instanceof Error ? err.message : 'Internal server error';
   if (status >= 500) {
-    console.error('[http] Unhandled error:', err);
+    logger.error({ err, method: req.method, path: req.originalUrl }, 'unhandled request error');
   }
   if (req.originalUrl.startsWith('/api/v1/')) {
     sendV1Envelope(res, {

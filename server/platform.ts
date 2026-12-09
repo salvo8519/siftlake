@@ -11,6 +11,7 @@ import type {
   RoleRecord,
   UserSessionRecord,
 } from '../shared/types/auth.js';
+import { securityConfig } from './config.js';
 import { computeAuditChainHash } from './crypto.js';
 import { DEFAULT_WORKSPACE_ID, DEFAULT_WORKSPACE_NAME } from './db/migrate.js';
 import * as identityRepo from './db/repositories/identityRepo.js';
@@ -89,10 +90,7 @@ export interface AuthContext {
 
 export const SESSION_COOKIE_NAME = 'udc_session';
 
-const SESSION_SECRET =
-  process.env.COLLECTOR_SESSION_SECRET && process.env.COLLECTOR_SESSION_SECRET.trim().length >= 16
-    ? process.env.COLLECTOR_SESSION_SECRET.trim()
-    : crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET = securityConfig.sessionSecret() ?? crypto.randomBytes(32).toString('hex');
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const SESSION_TTL_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
@@ -350,8 +348,8 @@ export class PlatformAuthStore {
   private envAdminPassword: string;
 
   constructor() {
-    this.envAdminEmail = (process.env.COLLECTOR_ADMIN_EMAIL ?? '').trim().toLowerCase();
-    this.envAdminPassword = (process.env.COLLECTOR_ADMIN_PASSWORD ?? '').trim();
+    this.envAdminEmail = securityConfig.bootstrapAdminEmail();
+    this.envAdminPassword = securityConfig.bootstrapAdminPassword();
   }
 
   public async ensureEnvAdminSeeded(): Promise<void> {
@@ -383,7 +381,7 @@ export class PlatformAuthStore {
   }
 
   public isDemoLoginEnabled(): boolean {
-    return process.env.NODE_ENV !== 'production' || process.env.COLLECTOR_DEMO_LOGIN === 'true';
+    return securityConfig.demoLoginEnabled();
   }
 
   // ---------------------------------------------------------------------------

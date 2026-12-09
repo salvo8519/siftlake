@@ -13,6 +13,39 @@ Generated directly from `.env.example`. Copy `.env.example` to `.env` before sta
 | `COLLECTOR_STAGING_DIR` | `/tmp/collector/staging` |  |
 | `COLLECTOR_RUST_ENGINE_BIN` | `./rust-engine/target/release/rust-engine` |  |
 
+## Console server (read and validated at startup by server/config.ts; blank means unset)
+
+| Variable | Default / Example | Notes |
+| -------- | ----------------- | ----- |
+| `CONSOLE_PORT` | _(empty)_ | CONSOLE_PORT / PORT apply in production only: the dev server and AI Studio preview use 3000. |
+| `PORT` | _(empty)_ |  |
+
+## Public base URL used in OIDC callbacks, for example https://siftlake.example.com
+
+| Variable | Default / Example | Notes |
+| -------- | ----------------- | ----- |
+| `APP_URL` | _(empty)_ |  |
+
+## fatal | error | warn | info | debug | trace | silent (default: info in production, debug otherwise)
+
+| Variable | Default / Example | Notes |
+| -------- | ----------------- | ----- |
+| `LOG_LEVEL` | _(empty)_ |  |
+| `DISABLE_HMR` | _(empty)_ |  |
+
+## Demo personas are always on outside production; set "true" to allow them in production.
+
+| Variable | Default / Example | Notes |
+| -------- | ----------------- | ----- |
+| `COLLECTOR_DEMO_LOGIN` | _(empty)_ |  |
+
+## "true" exposes /api/metrics without authentication (for a private Prometheus scraper).
+
+| Variable | Default / Example | Notes |
+| -------- | ----------------- | ----- |
+| `COLLECTOR_METRICS_PUBLIC` | _(empty)_ |  |
+| `LOKI_PUSH_URL` | _(empty)_ |  |
+
 ## Operational Console Auth, Encryption & Backups (PostgreSQL 18 / PGlite)
 
 | Variable | Default / Example | Notes |
@@ -31,6 +64,12 @@ Generated directly from `.env.example`. Copy `.env.example` to `.env` before sta
 | `DATABASE_URL` | _(empty)_ | Leave DATABASE_URL empty in local dev or AI Studio to run embedded PostgreSQL 18 (PGlite) in PGLITE_DATA_DIR. |
 | `PGLITE_DATA_DIR` | `./data/pglite` |  |
 | `MIGRATE_ON_START` | `true` |  |
+
+## Maximum PostgreSQL pool connections (2-100, default 20)
+
+| Variable | Default / Example | Notes |
+| -------- | ----------------- | ----- |
+| `PG_POOL_MAX` | _(empty)_ |  |
 | `SEED_DEMO_TABLES` | `true` |  |
 | `POSTGRES_HOST` | `localhost` |  |
 | `POSTGRES_PORT` | `5432` |  |
