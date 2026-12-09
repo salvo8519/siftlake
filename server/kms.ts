@@ -5,6 +5,7 @@ import type {
   KmsHealthTestResult,
   KmsProviderType,
 } from '../shared/types/security.js';
+import { kmsConfig } from './config.js';
 import {
   decryptSecret,
   encryptSecret,
@@ -23,18 +24,18 @@ export type { EnterpriseKmsConfig, KeyRotationReport, KmsHealthTestResult, KmsPr
 export function defaultKmsConfig(): EnterpriseKmsConfig {
   return {
     provider: 'local_env',
-    vaultUrl: process.env.VAULT_ADDR?.trim() || 'https://vault.internal:8200',
-    vaultMount: process.env.VAULT_TRANSIT_MOUNT?.trim() || 'transit',
-    vaultKeyName: process.env.VAULT_KEY_NAME?.trim() || 'udc-master-key',
+    vaultUrl: kmsConfig.vaultUrl(),
+    vaultMount: kmsConfig.vaultMount(),
+    vaultKeyName: kmsConfig.vaultKeyName(),
     vaultToken: '',
-    awsRegion: process.env.AWS_REGION?.trim() || 'eu-west-1',
-    awsKeyArn: process.env.AWS_KMS_KEY_ARN?.trim() || '',
+    awsRegion: kmsConfig.awsRegion(),
+    awsKeyArn: kmsConfig.awsKeyArn(),
     awsAccessKeyId: '',
     awsSecretAccessKey: '',
-    gcpProject: process.env.GCP_PROJECT_ID?.trim() || '',
-    gcpLocation: process.env.GCP_KMS_LOCATION?.trim() || 'europe-west1',
-    gcpKeyRing: process.env.GCP_KMS_KEY_RING?.trim() || 'udc-keyring',
-    gcpCryptoKey: process.env.GCP_KMS_KEY_NAME?.trim() || 'udc-kek',
+    gcpProject: kmsConfig.gcpProject(),
+    gcpLocation: kmsConfig.gcpLocation(),
+    gcpKeyRing: kmsConfig.gcpKeyRing(),
+    gcpCryptoKey: kmsConfig.gcpCryptoKey(),
     gcpServiceAccountJson: '',
     lastRotatedAt: null,
   };

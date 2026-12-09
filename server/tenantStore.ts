@@ -16,6 +16,7 @@ import type {
   TargetTableType,
   VirtualSourceFile,
 } from '../shared/types/sources.js';
+import { connectionDefaults } from './config.js';
 import { decryptSecret, encryptSecret, maskSecretForUi, resolveSecretUpdate } from './crypto.js';
 import {
   type CollectorSourceDbRow,
@@ -64,26 +65,19 @@ export function createDefaultConnections(tenantId: string): ConnectionsConfigSta
   }`;
   return {
     postgres: {
-      host: process.env.POSTGRES_HOST || 'localhost',
-      port: Number(process.env.POSTGRES_PORT || 5432),
-      database: process.env.POSTGRES_DB || 'collector_db',
-      username: process.env.POSTGRES_USER || 'collector',
+      ...connectionDefaults.postgres(),
       password: '',
       sslMode: 'disable',
       lockTtlSeconds: 300,
     },
     rustfs: {
-      endpoint: process.env.RUSTFS_ENDPOINT || 'http://localhost:9000',
-      region: process.env.RUSTFS_REGION || 'us-east-1',
+      ...connectionDefaults.rustfs(),
       bucket: safeBucket,
-      accessKey: process.env.RUSTFS_ACCESS_KEY || '',
       secretKey: '',
       forcePathStyle: true,
     },
     sftp: {
-      host: process.env.SFTP_HOST || 'localhost',
-      port: Number(process.env.SFTP_PORT || 2222),
-      username: process.env.SFTP_USER || 'collector_sftp',
+      ...connectionDefaults.sftp(),
       authMethod: 'password',
       password: '',
       privateKeyPath: '',
@@ -94,7 +88,7 @@ export function createDefaultConnections(tenantId: string): ConnectionsConfigSta
       maxRetries: 3,
     },
     httpGet: {
-      url: process.env.INFRA_HTTP_ENDPOINT || 'http://localhost:8088/api/v1/works',
+      url: connectionDefaults.infraHttpEndpoint(),
       bearerToken: '',
       useConditionalHeaders: true,
       schedule: '*/15 * * * *',
@@ -144,8 +138,7 @@ export function createDefaultConnections(tenantId: string): ConnectionsConfigSta
       maxPayloadMb: 10,
     },
     observability: {
-      env: process.env.COLLECTOR_ENV || 'local',
-      lokiUrl: process.env.LOKI_PUSH_URL || 'http://loki:3100/loki/api/v1/push',
+      ...connectionDefaults.observability(),
       alloyUrl: 'http://localhost:12345',
       updateManifestUrl: 'https://releases.example.internal/universal-data-collector/manifest.json',
     },

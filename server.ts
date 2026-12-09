@@ -2,9 +2,11 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createApp } from './server/app.js';
+import { isProduction, serverConfig, validateConfig } from './server/config.js';
 import { ensureEncryptionKeyRingLoaded } from './server/crypto.js';
 import { closeDb, getDbHandle } from './server/db/client.js';
 import { runMigrations, shouldMigrateOnStart } from './server/db/migrate.js';
+import { logger } from './server/logger.js';
 import { jsonErrorHandler } from './server/middleware/errorHandler.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -36,8 +38,9 @@ async function startServer() {
     }
     if (shouldMigrateOnStart(dbHandle.driver)) {
       const mig = await runMigrations({ handle: dbHandle });
-      console.log(
-        `[db] Ready: driver=${mig.driver} migrations=${mig.migrationsAppliedCount} demoTables=${mig.demoTablesEnabled}`,
+      logger.info(
+        { driver: mig.driver, migrations: mig.migrationsAppliedCount, demoTables: mig.demoTablesEnabled },
+        'database ready',
       );
     }
     await ensureEncryptionKeyRingLoaded(true);
@@ -51,7 +54,7 @@ async function startServer() {
     if (!dbReadyPromise) {
       dbReadyPromise = initDatabaseOnce().catch((err) => {
         const normalized = err instanceof Error ? err : new Error(String(err));
-        console.error('Database initialization failed:', normalized);
+        logger.error({ err: normalized }, 'database initialization failed');
         dbReadyPromise = null;
         throw normalized;
       });
@@ -62,12 +65,11 @@ async function startServer() {
   // In production (including characterization/CI tests), await DB readiness before accepting connections.
   // In dev mode (AI Studio preview), bind port 3000 and initialize Vite FIRST so cold PGlite WASM
   // instantiation never blocks TCP listen or the initial HTTP health probe.
-  if (process.env.NODE_ENV === 'production') {
+  if (isProduction()) {
     await ensureDbReady();
   }
 
-  const port =
-    process.env.NODE_ENV === 'production' ? Number(process.env.CONSOLE_PORT || process.env.PORT || 3000) : 3000;
+  const port = serverConfig.port();
 
   let viteServerRef: { close: () => Promise<void> } | null = null;
   const serverApp = express();
@@ -91,17 +93,17 @@ async function startServer() {
   serverApp.use(app);
 
   const httpServer = serverApp.listen(port, '0.0.0.0', () => {
-    console.log(`SiftLake Console & API v1 running on http://0.0.0.0:${port}`);
+    logger.info({ port }, `SiftLake Console & API v1 running on http://0.0.0.0:${port}`);
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!isProduction()) {
     // Initialize Vite asynchronously so Express binds port 3000 immediately on cold boot.
     // Attach HMR to the existing HTTP server so no separate port (24678) can collide on restart.
     const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
       createViteServer({
         server: {
           middlewareMode: true,
-          hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+          hmr: serverConfig.hmrDisabled() ? false : { server: httpServer },
         },
         appType: 'spa',
       }),
@@ -111,7 +113,7 @@ async function startServer() {
         viteServerRef = vite;
       })
       .catch((err) => {
-        console.error('Failed to initialize Vite dev middleware:', err);
+        logger.error({ err }, 'failed to initialize Vite dev middleware');
       })
       .finally(() => {
         // Warm up PGlite in the background once Vite is ready (or earlier if an /api request arrives first).
@@ -151,27 +153,44 @@ async function startServer() {
     }
     Promise.resolve()
       .then(() => viteServerRef?.close())
-      .catch(() => {})
+      .catch((err) => logger.warn({ err }, 'Vite server did not close cleanly'))
       .finally(() => {
         httpServer.close(() => {
           Promise.resolve()
             .then(() => closeDb())
-            .catch(() => {})
+            .catch((err) => logger.warn({ err }, 'database did not close cleanly'))
             .finally(() => {
               clearTimeout(forceTimer);
               process.exit(0);
             });
         });
       });
-    console.log(`Received ${signal}, shutting down server cleanly...`);
+    logger.info({ signal }, 'shutting down');
   };
 
   process.once('SIGTERM', () => shutdown('SIGTERM'));
   process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
+// Last-resort handlers: record the cause as a structured event, then exit as Node would.
+process.on('unhandledRejection', (reason) => {
+  logger.fatal({ err: reason }, 'unhandled promise rejection');
+  process.exit(1);
+});
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'uncaught exception');
+  process.exit(1);
+});
+
+try {
+  validateConfig();
+} catch (err) {
+  logger.fatal({ err }, 'invalid configuration');
+  process.exit(1);
+}
+
 startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+  logger.fatal({ err }, 'failed to start server');
   closeDb()
     .catch(() => {})
     .finally(() => process.exit(1));

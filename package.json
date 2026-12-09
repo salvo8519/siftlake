@@ -29,7 +29,7 @@
     "docs:diagrams": "node scripts/generate-diagrams.mjs",
     "docs:media": "node scripts/capture-showcase.mjs",
     "docs:build": "npm run docs:sync && zensical build",
-    "test": "tsx --test tests/backend.test.ts tests/db-rls.test.ts tests/eventBus.test.ts tests/metrics.test.ts tests/openapi.test.ts tests/webhooks.test.ts",
+    "test": "tsx --test tests/config.test.ts tests/backend.test.ts tests/db-rls.test.ts tests/eventBus.test.ts tests/metrics.test.ts tests/openapi.test.ts tests/webhooks.test.ts",
     "test:rls": "tsx --test tests/db-rls.test.ts",
     "test:characterization": "tsx --test tests/characterization/api-golden.test.ts",
     "test:channels": "tsx --test tests/e2e-channels.test.ts",
@@ -57,10 +57,12 @@
     "mysql2": "^3.24.6",
     "nats": "^2.29.3",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "ssh2-sftp-client": "^12.1.1",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

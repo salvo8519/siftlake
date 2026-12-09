@@ -55,6 +55,8 @@ SiftLake **5.0.0** unifies the entire platform—Operational Console, REST API G
 
 ### Fixed
 
+- **Configuration and logging**: every server setting is read through `server/config.ts` and validated at startup (an invalid `DATABASE_URL`, port or URL now stops the process with the full list, instead of silently falling back to embedded PGlite); server logs are structured JSON through pino with secret redaction; unhandled rejections and exceptions are logged before exit. Biome rules forbid `process.env` outside the config module and database libraries outside `server/db/`.
+
 - **Non-superuser database owners (managed PostgreSQL such as Cloud SQL)**: `FORCE ROW LEVEL SECURITY` denied every system transaction to the table owner, so the console could not start without a superuser. RLS is now enabled without FORCE (`0003_rls_owner_bypass.sql`) and the login role receives the `SET` option on `collector_app` (`0002_app_role_membership.sql`). Tenant traffic still runs as `collector_app` under the same fail-closed policies. CI now runs migrations and the RLS suite with a non-superuser owner.
 - **`npm run db:migrate` error output**: shows the PostgreSQL message and hint instead of the failed SQL text.
 - **Real-container CI job**: the integration step now targets the PostgreSQL service instead of falling back to an unmigrated embedded PGlite.

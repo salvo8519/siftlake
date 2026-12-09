@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { isProduction, securityConfig } from './config.js';
 import { onDbClose } from './db/client.js';
 import { type EncryptionKeyDbRow, kmsRepo } from './db/repositories/kmsRepo.js';
 import { toIso, toIsoOrNull } from './db/repositories/utils.js';
@@ -10,14 +11,11 @@ export const MASKED_SECRET_SENTINEL = '••••••••';
 let ephemeralDevRootSecret: string | null = null;
 
 export function getRootSecretMaterial(): string {
-  const configured =
-    process.env.COLLECTOR_ENCRYPTION_KEY?.trim() ||
-    process.env.COLLECTOR_MASTER_KEY?.trim() ||
-    process.env.COLLECTOR_SESSION_SECRET?.trim();
+  const configured = securityConfig.encryptionRootKey();
   if (configured) {
     return configured;
   }
-  if (process.env.NODE_ENV === 'production') {
+  if (isProduction()) {
     throw new Error(
       'Missing encryption root key in production. Set COLLECTOR_ENCRYPTION_KEY, COLLECTOR_MASTER_KEY, or COLLECTOR_SESSION_SECRET.',
     );

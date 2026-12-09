@@ -5,6 +5,7 @@ import { drizzle as drizzlePglite, type PgliteDatabase } from 'drizzle-orm/pglit
 import fs from 'fs';
 import path from 'path';
 import pg from 'pg';
+import { databaseConfig } from '../config.js';
 import * as schema from './schema/index.js';
 
 export type DbDriver = 'pglite' | 'postgresql';
@@ -28,15 +29,13 @@ export interface CreateDbHandleOptions {
 }
 
 export function resolveDatabaseUrl(explicitUrl?: string): string {
-  const candidate = (explicitUrl ?? process.env.DATABASE_URL ?? process.env.COLLECTOR_POSTGRES_DSN ?? '').trim();
-  if (candidate.startsWith('postgres://') || candidate.startsWith('postgresql://')) {
-    return candidate;
-  }
-  return '';
+  if (explicitUrl === undefined) return databaseConfig.url();
+  const candidate = explicitUrl.trim();
+  return candidate.startsWith('postgres://') || candidate.startsWith('postgresql://') ? candidate : '';
 }
 
 export function resolvePgliteDataDir(explicitDir?: string): string {
-  const raw = (explicitDir ?? process.env.PGLITE_DATA_DIR ?? './data/pglite').trim();
+  const raw = (explicitDir ?? databaseConfig.pgliteDataDir()).trim();
   if (raw === 'memory://' || raw === ':memory:') {
     return 'memory://';
   }
@@ -117,7 +116,7 @@ export async function createDbHandle(options: CreateDbHandleOptions = {}): Promi
     if (!databaseUrl) {
       throw new Error('PostgreSQL driver requested, but DATABASE_URL is not configured.');
     }
-    const maxConnections = Math.max(2, Math.min(100, Number(process.env.PG_POOL_MAX) || 20));
+    const maxConnections = databaseConfig.poolMax();
     const pgPool = new pg.Pool({
       connectionString: databaseUrl,
       max: maxConnections,

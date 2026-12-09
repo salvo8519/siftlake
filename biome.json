@@ -62,5 +62,42 @@
         "noExplicitAny": "warn"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["server.ts", "server/**/*.ts", "!server/config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": {
+              "level": "error",
+              "options": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["server.ts", "server/**/*.ts", "!server/db/**", "!server/adapters/sqlAdapter.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "pg": "Database access belongs in server/db/ (repositories, client, migrations). See AGENTS.md, Single Source of Truth.",
+                  "drizzle-orm": "Database access belongs in server/db/ (repositories, client, migrations). See AGENTS.md, Single Source of Truth.",
+                  "drizzle-orm/pg-core": "Database access belongs in server/db/ (repositories, client, migrations). See AGENTS.md, Single Source of Truth.",
+                  "drizzle-orm/node-postgres": "Database access belongs in server/db/ (repositories, client, migrations). See AGENTS.md, Single Source of Truth.",
+                  "drizzle-orm/pglite": "Database access belongs in server/db/ (repositories, client, migrations). See AGENTS.md, Single Source of Truth.",
+                  "@electric-sql/pglite": "Database access belongs in server/db/ (repositories, client, migrations). See AGENTS.md, Single Source of Truth."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

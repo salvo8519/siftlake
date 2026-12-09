@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { OidcConfig, OidcProviderPreset } from '../shared/types/security.js';
+import { oidcConfig } from './config.js';
 import { decryptSecret, maskSecretForUi, resolveSecretUpdate } from './crypto.js';
 import { oidcRepo } from './db/repositories/oidcRepo.js';
 
@@ -27,8 +28,8 @@ export function defaultOidcConfig(): OidcConfig {
     enabled: false,
     providerPreset: 'keycloak',
     displayName: 'SSO Aziendale (Keycloak / Entra ID)',
-    issuerUrl: process.env.OIDC_ISSUER_URL?.trim() || '',
-    clientId: process.env.OIDC_CLIENT_ID?.trim() || '',
+    issuerUrl: oidcConfig.issuerUrl(),
+    clientId: oidcConfig.clientId(),
     clientSecret: '',
     scopes: 'openid profile email groups',
     groupClaim: 'groups',

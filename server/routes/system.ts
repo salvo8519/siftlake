@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type express from 'express';
 import type { RequestHandler, Router } from 'express';
+import { securityConfig } from '../config.js';
 import { probeStorageRuntime } from '../db/health.js';
 import { DEFAULT_WORKSPACE_ID } from '../db/migrate.js';
 import { eventBus } from '../eventBus.js';
@@ -34,7 +35,7 @@ export function createSystemRouter(deps: RouteContext): Router {
   });
 
   router.get('/metrics', async (req, res) => {
-    const publicAllowed = process.env.COLLECTOR_METRICS_PUBLIC === 'true';
+    const publicAllowed = securityConfig.metricsPublic();
     const ctx = await authStore.resolveAuthContext(req, true);
     if (!publicAllowed && !ctx) {
       res.status(401).type('text/plain').send('Unauthorized: provide session cookie, Bearer token, or X-API-Key.\n');

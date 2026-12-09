@@ -52,6 +52,9 @@ This document is the authoritative operational reference for engineers and codin
 
 4. **Modularity & Maintainability Limits**
    - Keep `server.ts` as a thin composition root; domain routes live in `server/routes/*.ts` and DB access lives in `server/db/repositories/*.ts`.
+   - Environment variables are read only through `server/config.ts` (typed accessors, validated at startup by `validateConfig()`); document new variables in `.env.example` and run `npm run docs:sync`. Biome `noProcessEnv` enforces this in `server/`.
+   - Database libraries (`pg`, `drizzle-orm`, `@electric-sql/pglite`) are imported only under `server/db/` (and by the external SQL connector `server/adapters/sqlAdapter.ts`). Biome `noRestrictedImports` enforces this.
+   - Server logs go through `server/logger.ts` (pino, structured JSON, secret redaction); `console` is reserved for CLI scripts.
    - Keep React view modules and sub-components under **500 lines**. Preserve all `data-testid` attributes (`kms-rotate-btn`, `backups-create-btn`, `nav-item-*`, `sidebar-section-*`).
    - Never use floating `:latest` tags in `docker-compose.yml` or `docker-compose.prod.yml`.
 

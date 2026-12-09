@@ -6,6 +6,7 @@ import type {
   WorkerQueueConfig,
   WorkerQueueJobRecord,
 } from '../shared/types/security.js';
+import { natsConfig } from './config.js';
 import { queueRepo, type WorkerQueueJobDbRow } from './db/repositories/queueRepo.js';
 import { normalizeUuidOrNull, toIso } from './db/repositories/utils.js';
 import { eventBus } from './eventBus.js';
@@ -16,12 +17,12 @@ const textEncoder = new TextEncoder();
 
 export function defaultQueueConfig(): WorkerQueueConfig {
   return {
-    enabled: Boolean(process.env.NATS_URL?.trim()),
-    natsUrl: process.env.NATS_URL?.trim() || 'nats://nats:4222',
+    enabled: natsConfig.enabled(),
+    natsUrl: natsConfig.url(),
     streamJobs: 'UDC_JOBS',
     streamEvents: 'UDC_EVENTS',
     streamDlq: 'UDC_DLQ',
-    offloadThresholdMb: Number(process.env.UDC_OFFLOAD_THRESHOLD_MB || 50),
+    offloadThresholdMb: natsConfig.offloadThresholdMb(),
     maxRetries: 3,
   };
 }
