@@ -7,7 +7,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'collector_app') THEN
     CREATE ROLE collector_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
   ELSE
-    ALTER ROLE collector_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    -- The role is cluster-wide: another SiftLake database on the same server may have
+    -- created it under a different owner. Re-asserting its attributes needs ADMIN on it;
+    -- without that, keep the existing definition instead of failing the migration.
+    BEGIN
+      ALTER ROLE collector_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE NOTICE 'collector_app exists and is managed by another role; attributes left unchanged';
+    END;
   END IF;
 END
 $$;

@@ -29,7 +29,7 @@ help:
 	@echo "  make prod           Build and start full production-simulated stack + run /api/v1/health smoke check"
 	@echo "  make stop           Stop local and production-simulated Compose stacks without removing volumes"
 	@echo "  make test           Run TypeScript check, Biome check, Node test suite, and Go/Rust worker test suites"
-	@echo "  make migrate        Apply tracked PostgreSQL 18 Drizzle migrations (baseline + RLS)"
+	@echo "  make migrate        Apply all pending PostgreSQL 18 Drizzle migrations"
 	@echo "  make db-reset       Reset local database (PGlite directory or Compose PostgreSQL 18) and re-migrate"
 	@echo ""
 	@echo "Zero-Docker Local Preview (Embedded PGlite PostgreSQL 18.7):"

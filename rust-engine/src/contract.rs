@@ -120,11 +120,15 @@ pub fn apply_mapping(raw: &Map<String, Value>, mappings: &[ColumnMappingDef]) ->
     out
 }
 
+/// A row that passed contract validation: the declared fields with their
+/// coerced values, and the undeclared columns kept under the FLEX drift policy.
+pub type ValidatedRow = (Map<String, Value>, Map<String, Value>);
+
 /// Validate a single mapped row against the dynamic contract & drift policy.
 pub fn validate_row(
     row: &Map<String, Value>,
     spec: &DynamicContractSpec,
-) -> Result<(Map<String, Value>, Map<String, Value>), String> {
+) -> Result<ValidatedRow, String> {
     let declared: HashSet<&str> = spec.fields.iter().map(|f| f.name.as_str()).collect();
     let mut extra = Map::new();
     for (k, v) in row {
@@ -196,7 +200,7 @@ pub fn stream_validate_jsonl_file<F>(
     mut on_chunk: F,
 ) -> std::io::Result<StreamingChunkStats>
 where
-    F: FnMut(&[(Map<String, Value>, Map<String, Value>)]),
+    F: FnMut(&[ValidatedRow]),
 {
     let file = File::open(path)?;
     let reader = BufReader::with_capacity(256 * 1024, file);

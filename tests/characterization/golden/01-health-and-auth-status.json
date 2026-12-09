@@ -27,7 +27,7 @@
         "contract_version": "1.0.0",
         "docs_url": "/api/docs",
         "driver": "pglite",
-        "migrations_applied": 2,
+        "migrations_applied": 4,
         "openapi_url": "/api/v1/openapi.json",
         "persistence": "pglite-pg18-rls",
         "rls_enforced": true,
@@ -39,9 +39,11 @@
           "driver": "pglite",
           "migrationsApplied": [
             "0000_baseline",
-            "0001_rls_and_roles"
+            "0001_rls_and_roles",
+            "0002_app_role_membership",
+            "0003_rls_owner_bypass"
           ],
-          "migrationsAppliedCount": 2,
+          "migrationsAppliedCount": 4,
           "postgresConfigured": false,
           "rlsEnforced": true,
           "rlsProtectedTables": 29,

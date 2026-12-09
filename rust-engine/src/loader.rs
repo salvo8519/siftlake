@@ -255,12 +255,11 @@ mod tests {
         v2.insert("price_eur".to_string(), TypedValue::Integer(250));
 
         let records = vec![
-            ValidatedRecord { row_index: 1, values: v1 },
-            ValidatedRecord { row_index: 2, values: v2 },
+            ValidatedRecord { values: v1 },
+            ValidatedRecord { values: v2 },
         ];
         let deduped = deduplicate_batch(&records, &["asset_code".to_string()]);
         assert_eq!(deduped.len(), 1);
-        assert_eq!(deduped[0].row_index, 2);
         assert_eq!(deduped[0].values.get("price_eur"), Some(&TypedValue::Integer(250)));
     }
 }

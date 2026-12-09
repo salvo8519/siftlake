@@ -255,7 +255,7 @@ impl JobSpec {
                 self.input.batch_size
             ));
         }
-        if self.input.format == InputFormat::Csv && self.input.csv_options.delimiter.as_bytes().len() != 1 {
+        if self.input.format == InputFormat::Csv && self.input.csv_options.delimiter.len() != 1 {
             return Err("input.csv_options.delimiter must be a single ASCII byte".to_string());
         }
 

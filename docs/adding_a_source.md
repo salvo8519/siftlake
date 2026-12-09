@@ -7,11 +7,12 @@ When running the standalone **Go Collector + Rust Engine** workers (`config/sour
 ## Step 1: Ensure the Target Table Exists
 
 Every target table must include:
-- A primary key or unique constraint matching `target.conflict_columns`.
+- `tenant_id TEXT NOT NULL REFERENCES tenants(id)`: the workers write under the `collector_app` role with the job's tenant, so the table needs the tenant column, a `GRANT` to `collector_app` and a `tenant_isolation` policy (RLS enabled, not forced). Copy the pattern from `migrations/demo/0001_demo_domain_tables.sql`.
+- A primary key or unique constraint matching `target.conflict_columns`, starting with `tenant_id`.
 - `source_run_id UUID NOT NULL REFERENCES collector_runs(run_id)` for lineage back to `collector_runs` and RustFS.
 - `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`.
 
-Add a new numbered migration in `migrations/` (for example `migrations/002_my_table.sql`).
+Declare the table in a schema module under `server/db/schema/` and run `npm run db:generate`; for the grant and the policy add a custom migration with `npx drizzle-kit generate --custom --name=<name>`. Review the generated SQL, then apply it with `npm run db:migrate`. Never write or renumber files in `migrations/` by hand.
 
 ## Step 2: Declare the Source in `config/sources.yaml`
 

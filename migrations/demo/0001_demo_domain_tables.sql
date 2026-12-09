@@ -38,7 +38,8 @@ CREATE INDEX IF NOT EXISTS idx_infra_works_tenant_budget ON infrastructure_works
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE real_estate_assets, infrastructure_works TO collector_app;
 
 ALTER TABLE real_estate_assets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE real_estate_assets FORCE ROW LEVEL SECURITY;
+-- Enabled, not forced: see migrations/0003_rls_owner_bypass.sql. NO FORCE also converges older databases.
+ALTER TABLE real_estate_assets NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON real_estate_assets;
 CREATE POLICY tenant_isolation ON real_estate_assets
   FOR ALL
@@ -47,7 +48,7 @@ CREATE POLICY tenant_isolation ON real_estate_assets
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 
 ALTER TABLE infrastructure_works ENABLE ROW LEVEL SECURITY;
-ALTER TABLE infrastructure_works FORCE ROW LEVEL SECURITY;
+ALTER TABLE infrastructure_works NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON infrastructure_works;
 CREATE POLICY tenant_isolation ON infrastructure_works
   FOR ALL
