@@ -115,6 +115,23 @@ jobs:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
       - run: bun install
+      - name: Prepare a non-superuser database owner (managed PostgreSQL profile)
+        env:
+          PGPASSWORD: collector_dev_secret
+        run: |
+          psql -h 127.0.0.1 -U collector -d collector_db -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE siftlake_owner LOGIN NOSUPERUSER CREATEROLE PASSWORD 'owner_dev_secret'" \
+            -c "CREATE DATABASE siftlake_owner_db OWNER siftlake_owner"
+      - name: Migrations and RLS suite as a non-superuser owner
+        # Runs first, on a fresh server, like a managed service (Cloud SQL) where the owner
+        # creates collector_app itself. Managed services never hand out a superuser. This run proves that
+        # migrations, the collector_app role switch and the system transactions work there too.
+        env:
+          DATABASE_URL: "postgres://siftlake_owner:owner_dev_secret@127.0.0.1:5432/siftlake_owner_db"
+          SEED_DEMO_TABLES: "true"
+        run: |
+          npm run db:migrate
+          npm run test:rls
       - name: Apply Drizzle Migrations (PostgreSQL 18)
         env:
           DATABASE_URL: "postgres://collector:collector_dev_secret@127.0.0.1:5432/collector_db"
@@ -137,6 +154,9 @@ jobs:
           done
       - name: Run Real Container Integration Tests
         env:
+          # Without DATABASE_URL the console store would fall back to an embedded,
+          # unmigrated PGlite and the suite would not exercise PostgreSQL at all.
+          DATABASE_URL: "postgres://collector:collector_dev_secret@127.0.0.1:5432/collector_db"
           RUN_CONTAINER_TESTS: "1"
           POSTGRES_HOST: "127.0.0.1"
           POSTGRES_PORT: "5432"

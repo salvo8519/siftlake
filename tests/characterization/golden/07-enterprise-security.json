@@ -46,7 +46,7 @@
   },
   "oidc": {
     "body": {
-      "callbackUrl": "https://ais-dev-l5yrh4fpgwezl4xa4q777e-259091081569.europe-west1.run.app/api/auth/oidc/callback",
+      "callbackUrl": "http://127.0.0.1:<PORT>/api/auth/oidc/callback",
       "config": {
         "allowLocalFallback": true,
         "clientId": "",

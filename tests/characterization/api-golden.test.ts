@@ -205,6 +205,9 @@ describe('SiftLake API Characterization Golden Suite (Phase F1)', () => {
       env: {
         ...process.env,
         NODE_ENV: 'production',
+        // Hermetic run: a host-provided APP_URL (for example the AI Studio preview URL)
+        // would otherwise leak into OIDC callback URLs and the golden files.
+        APP_URL: '',
         CONSOLE_PORT: String(port),
         PGLITE_DATA_DIR: 'memory://',
         DATABASE_URL: '',
@@ -245,17 +248,18 @@ describe('SiftLake API Characterization Golden Suite (Phase F1)', () => {
   });
 
   after(async () => {
-    if (serverProc && !serverProc.killed) {
+    const proc = serverProc;
+    if (proc && !proc.killed) {
       await new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
-          serverProc?.kill('SIGKILL');
+          proc.kill('SIGKILL');
           resolve();
         }, 4000);
-        serverProc!.once('exit', () => {
+        proc.once('exit', () => {
           clearTimeout(timer);
           resolve();
         });
-        serverProc!.kill('SIGTERM');
+        proc.kill('SIGTERM');
       });
     }
     if (tmpDir) {
