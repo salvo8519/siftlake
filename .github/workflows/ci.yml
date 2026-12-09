@@ -64,6 +64,8 @@ jobs:
         run: |
           go version
           test -s go.sum || (echo "Missing or empty go-collector/go.sum; commit go.sum via 'go mod tidy'" && exit 1)
+          go mod tidy -diff
+          go mod verify
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.28.0 compile
           go vet ./...
           RUST_ENGINE_BIN="$(pwd)/../rust-engine/target/debug/rust-engine" go test -v -race ./...

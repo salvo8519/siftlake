@@ -42,7 +42,7 @@
 | **Measured Throughput** | **108,143 rows/sec** · 100k rows validated in **925 ms** · p50 chunk latency **14.3 ms** (p95 **31.5 ms**) · **43.9 MB** peak JS heap (`npm run benchmark`) |
 | **Data Reliability** | `SHA-256` payload deduplication · atomic source locks · immutable raw archive (**RustFS / S3**) · row-level **Quarantine** with inline repair & replay (valid sibling rows never abort) |
 | **Security & Governance** | Interactive **RBAC matrix** (DB-trigger guarded) · tiered API Keys · `scrypt` + `AES-256-GCM` + zero-downtime KMS rotation · mTLS · OIDC (PKCE/JWKS) · SHA-256 hash-chained audit logs · encrypted backups (`UDCBK2`) |
-| **Polyglot Scale-Out** | Unified **Node.js 22 / TypeScript** Console & API Gateway (Drizzle + **PostgreSQL 18.7 / PGlite**) + standalone **Go 1.25+ Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + **NATS JetStream** + **Docker / Helm** |
+| **Polyglot Scale-Out** | Unified **Node.js 22 / TypeScript** Console & API Gateway (Drizzle + **PostgreSQL 18.7 / PGlite**) + standalone **Go 1.27+ Collector** (`sqlc`) & **Rust Streaming Engine** (`sqlx`, `Contract v1.1`) + **NATS JetStream** + **Docker / Helm** |
 | **Automated Verification** | **Backend, security and RLS tests** + **9 API golden characterization suites** + **10 live full-channel E2E tests** + **real PostgreSQL 18 / NATS container suite** + **Playwright E2E** + **Biome** + **CI-enforced Docs-as-Code** (`Zensical`) |
 
 ---
@@ -370,7 +370,7 @@ siftlake/
 │   └── openapi.ts             # Live OpenAPI 3.1 specification builder
 ├── shared/types/              # Single-source domain types shared across server and React frontend
 ├── src/                       # React 19 + TypeScript operational console (IT/EN, Light/Dark, modular views)
-├── go-collector/              # Standalone Go 1.25+ collector (sqlc + pgx/v5 + RLS + Contract v1.1)
+├── go-collector/              # Standalone Go 1.27+ collector (sqlc + pgx/v5 + RLS + Contract v1.1)
 ├── rust-engine/               # Standalone Rust streaming validation engine (async sqlx + RLS + Contract v1.1)
 ├── migrations/                # Drizzle PostgreSQL 18.7 baseline DDL (0000) + fail-closed RLS & triggers (0001)
 ├── deploy/                    # Kubernetes Helm chart, Grafana dashboards, Loki & Alloy configs
