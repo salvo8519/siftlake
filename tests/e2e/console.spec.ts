@@ -6,16 +6,10 @@
  *
  * Execute in CI with: npx playwright test
  */
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-expect-error — @playwright/test is installed in CI job `playwright-e2e`
 import { expect, test } from '@playwright/test';
 
 test.describe('SiftLake v4 — End-to-End Console Flows', () => {
-  test('Admin login -> Dashboard -> Datasets -> Schemas -> Enterprise Security KMS & Backups', async ({
-    page,
-  }: {
-    page: any;
-  }) => {
+  test('Admin login -> Dashboard -> Datasets -> Schemas -> Enterprise Security KMS & Backups', async ({ page }) => {
     await page.goto('/');
 
     // 1. Login: credentials when provided, otherwise the demo admin button.
@@ -28,7 +22,10 @@ test.describe('SiftLake v4 — End-to-End Console Flows', () => {
       await page.getByTestId('login-submit').click();
     } else {
       const adminQuickBtn = page.getByTestId('login-demo-platform_admin');
-      await expect(adminQuickBtn, 'Demo login button missing: start the console with COLLECTOR_DEMO_LOGIN=true').toBeVisible({
+      await expect(
+        adminQuickBtn,
+        'Demo login button missing: start the console with COLLECTOR_DEMO_LOGIN=true',
+      ).toBeVisible({
         timeout: 15000,
       });
       await adminQuickBtn.click();
