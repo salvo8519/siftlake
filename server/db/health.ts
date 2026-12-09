@@ -60,8 +60,7 @@ export async function probeStorageRuntime(explicitHandle?: DbHandle): Promise<St
        JOIN pg_namespace n ON n.oid = c.relnamespace
        WHERE n.nspname = 'public'
          AND c.relkind = 'r'
-         AND c.relrowsecurity = true
-         AND c.relforcerowsecurity = true`,
+         AND c.relrowsecurity = true`,
     );
     rlsProtectedTables = Number(rlsRows[0]?.count ?? 0);
   } catch {

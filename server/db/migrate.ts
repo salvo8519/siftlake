@@ -305,9 +305,20 @@ async function runCli(): Promise<void> {
 const isDirectExecution =
   typeof process.argv[1] === 'string' && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
+/**
+ * Drizzle wraps database errors as "Failed query: <sql>", which hides the reason.
+ * Surface the PostgreSQL message and hint so an operator can act on them.
+ */
+function describeMigrationError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause as { message?: string; hint?: string } | undefined;
+  if (!cause?.message) return err.message;
+  return cause.hint ? `${cause.message}\nHint: ${cause.hint}` : cause.message;
+}
+
 if (isDirectExecution) {
   runCli().catch((err) => {
-    console.error('[db:migrate] Failed:', err instanceof Error ? err.message : err);
+    console.error('[db:migrate] Failed:', describeMigrationError(err));
     process.exit(1);
   });
 }
