@@ -18,14 +18,20 @@ test.describe('SiftLake v4 — End-to-End Console Flows', () => {
   }) => {
     await page.goto('/');
 
-    // 1. Login via demo admin button or credential form
-    const adminQuickBtn = page.getByTestId('login-demo-platform_admin');
-    if (await adminQuickBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await adminQuickBtn.click();
-    } else {
-      await page.getByTestId('login-username').fill(process.env.E2E_ADMIN_USER || 'platform_admin');
-      await page.getByTestId('login-password').fill(process.env.E2E_ADMIN_PASS || 'Admin1234!');
+    // 1. Login: credentials when provided, otherwise the demo admin button.
+    // isVisible() does not wait, so the old "button or form" check fell through to the
+    // form before the page had rendered and then failed on demo credentials that do not
+    // exist. Each path now waits for its own element and fails with a clear reason.
+    if (process.env.E2E_ADMIN_USER && process.env.E2E_ADMIN_PASS) {
+      await page.getByTestId('login-username').fill(process.env.E2E_ADMIN_USER);
+      await page.getByTestId('login-password').fill(process.env.E2E_ADMIN_PASS);
       await page.getByTestId('login-submit').click();
+    } else {
+      const adminQuickBtn = page.getByTestId('login-demo-platform_admin');
+      await expect(adminQuickBtn, 'Demo login button missing: start the console with COLLECTOR_DEMO_LOGIN=true').toBeVisible({
+        timeout: 15000,
+      });
+      await adminQuickBtn.click();
     }
 
     // 2. Verify Dashboard loaded

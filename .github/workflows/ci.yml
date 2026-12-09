@@ -82,10 +82,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}
-      - name: Install Playwright & Chromium
-        run: |
-          npm install --no-save @playwright/test
-          npx playwright install --with-deps chromium
+      - name: Install Chromium for Playwright
+        # @playwright/test is a pinned devDependency installed by bun; a separate
+        # npm install re-resolved the whole tree and failed on peer dependencies.
+        run: npx playwright install --with-deps chromium
       - name: Run Playwright Smoke Suite
         env:
           COLLECTOR_DEMO_LOGIN: "true"
