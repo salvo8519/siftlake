@@ -1,6 +1,12 @@
 import https from 'https';
 import path from 'path';
-import { validateOutboundHttpUrl } from '../connectors.js';
+import {
+  PayloadTooLargeError,
+  readResponseBodyWithLimit,
+  SsrfRedirectBlockedError,
+  safeFollowFetch,
+  validateOutboundHttpUrl,
+} from '../connectors.js';
 import type { MtlsRuntimeTlsOptions } from '../mtls.js';
 import { inferFormatFromFilename } from '../parsers.js';
 import type { ConnectionsConfigState, SourceFormat } from '../tenantStore.js';
@@ -118,7 +124,11 @@ export async function testHttpConnector(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(checked.url.toString(), { method: 'HEAD', headers, signal: controller.signal });
+    const { response: res } = await safeFollowFetch(checked.url.toString(), {
+      method: 'HEAD',
+      headers,
+      signal: controller.signal,
+    });
     clearTimeout(timer);
     const ok = res.status >= 200 && res.status < 405;
     return {
@@ -171,6 +181,7 @@ export async function fetchHttpLivePayload(options: {
   const maxAttempts = Math.max(1, Math.min(3, options.maxRetries ?? 2));
   const timeoutMs = Math.max(1500, Math.min(15000, (options.timeoutSeconds ?? 10) * 1000));
   let lastError = 'Network request failed';
+  let lastHttpErrorStatus: number | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const headers: Record<string, string> = {
@@ -199,7 +210,7 @@ export async function fetchHttpLivePayload(options: {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const res = await fetch(checked.url.toString(), {
+          const { response: res } = await safeFollowFetch(checked.url.toString(), {
             method: 'GET',
             headers,
             signal: controller.signal,
@@ -210,7 +221,10 @@ export async function fetchHttpLivePayload(options: {
           res.headers.forEach((v, k) => {
             resHeaders[k.toLowerCase()] = v;
           });
-          buffer = status === 304 ? Buffer.alloc(0) : Buffer.from(await res.arrayBuffer());
+          buffer =
+            status === 304 || status < 200 || status >= 300
+              ? Buffer.alloc(0)
+              : await readResponseBodyWithLimit(res, MAX_PAYLOAD_BYTES);
         } finally {
           clearTimeout(timer);
         }
@@ -228,6 +242,7 @@ export async function fetchHttpLivePayload(options: {
       }
 
       if (status < 200 || status >= 300) {
+        lastHttpErrorStatus = status;
         lastError = `HTTP ${status} ${statusText}`;
         if (status >= 400 && status < 500 && status !== 429) break;
         continue;
@@ -265,11 +280,37 @@ export async function fetchHttpLivePayload(options: {
         detail: `HTTP ${status}${options.mtls && checked.url.protocol === 'https:' ? ' (mTLS)' : ''} live fetch (${filename}, ${buffer.byteLength} B, tentativo ${attempt}/${maxAttempts}).`,
       };
     } catch (err) {
+      if (err instanceof SsrfRedirectBlockedError) {
+        return {
+          ok: false,
+          mode: 'error',
+          durationMs: Math.max(1, Date.now() - started),
+          detail: `URL bloccato da SSRF guard: ${err.message}`,
+        };
+      }
+      if (err instanceof PayloadTooLargeError) {
+        return {
+          ok: false,
+          mode: 'error',
+          durationMs: Math.max(1, Date.now() - started),
+          detail: err.message,
+        };
+      }
       lastError = err instanceof Error ? err.message : 'Network error';
       if (attempt < maxAttempts) {
         await new Promise((r) => setTimeout(r, attempt * 200));
       }
     }
+  }
+
+  // Explicit HTTP 4xx/5xx from a live endpoint MUST fail loudly (never silently fall back to stale staged data!)
+  if (lastHttpErrorStatus !== null) {
+    return {
+      ok: false,
+      mode: 'error',
+      durationMs: Math.max(1, Date.now() - started),
+      detail: `Endpoint ${checked.url.toString()} ha restituito errore (${lastError}).`,
+    };
   }
 
   return {

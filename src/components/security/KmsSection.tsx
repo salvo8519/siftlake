@@ -13,10 +13,9 @@ import type { SecuritySectionProps } from './OidcSection';
 
 export function KmsSection({ refreshSignal, onLoadingChange }: SecuritySectionProps) {
   const { authFetch, hasPermission } = useAuth();
-  const { locale } = useI18n();
+  const { locale, formatDateTime } = useI18n();
   const { pushToast } = useToast();
   const isIt = locale === 'it';
-  const dateFmt = isIt ? 'it-IT' : 'en-US';
   const canManageRoles = hasPermission('roles:manage');
 
   const [kms, setKms] = useState<EnterpriseKmsPublicConfig | null>(null);
@@ -338,7 +337,7 @@ export function KmsSection({ refreshSignal, onLoadingChange }: SecuritySectionPr
                 </td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{k.createdBy}</td>
                 <td className="px-3 py-2 font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                  {new Date(k.createdAt).toLocaleString(dateFmt)}
+                  {formatDateTime(k.createdAt)}
                 </td>
               </tr>
             ))}

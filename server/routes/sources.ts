@@ -366,7 +366,7 @@ export function createSourcesRouter(deps: RouteContext): Router {
       return;
     }
     if (content.length === 0 || Buffer.byteLength(content, 'utf8') > 5 * 1024 * 1024) {
-      res.status(400).json({ error: 'Il payload deve avere dimensione tra 1 byte e 512 KB.' });
+      res.status(400).json({ error: 'Il payload deve avere dimensione tra 1 byte e 5 MB.' });
       return;
     }
     await tenantStore.upsertVirtualFile(

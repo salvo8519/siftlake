@@ -667,8 +667,8 @@ export function evaluateSchedule(
   const targetCount = Math.max(1, Math.min(20, options?.count ?? 5));
   const maxMinutes = Math.max(1440, (options?.maxDaysAhead ?? 62) * 1440);
   const startBase = options?.fromDate ? new Date(options.fromDate.getTime()) : new Date();
-  startBase.setSeconds(0, 0);
-  startBase.setMinutes(startBase.getMinutes() + 1);
+  startBase.setUTCSeconds(0, 0);
+  startBase.setTime(startBase.getTime() + 60_000);
 
   const includeIndex = new Map<string, { reason?: string }>();
   for (const exc of cfg.exceptions) {
@@ -703,7 +703,7 @@ export function evaluateSchedule(
         source: 'extra_exception',
         note: extraHit.reason,
       });
-      cursor.setMinutes(cursor.getMinutes() + 1);
+      cursor.setTime(cursor.getTime() + 60_000);
       steps += 1;
       continue;
     }
@@ -716,7 +716,7 @@ export function evaluateSchedule(
       // Jump to next midnight (minus a safe buffer for DST transitions)
       const minsLeftInDay = Math.max(1, (23 - parts.hour) * 60 + (60 - parts.minute));
       const jump = Math.min(minsLeftInDay, maxMinutes - steps);
-      cursor.setMinutes(cursor.getMinutes() + jump);
+      cursor.setTime(cursor.getTime() + jump * 60_000);
       steps += jump;
       continue;
     }
@@ -724,7 +724,7 @@ export function evaluateSchedule(
     if (dayMatchesCron && !parsed.hours.has(parts.hour) && !dayHasExtra) {
       const minsLeftInHour = Math.max(1, 60 - parts.minute);
       const jump = Math.min(minsLeftInHour, maxMinutes - steps);
-      cursor.setMinutes(cursor.getMinutes() + jump);
+      cursor.setTime(cursor.getTime() + jump * 60_000);
       steps += jump;
       continue;
     }
@@ -749,7 +749,7 @@ export function evaluateSchedule(
       }
     }
 
-    cursor.setMinutes(cursor.getMinutes() + 1);
+    cursor.setTime(cursor.getTime() + 60_000);
     steps += 1;
   }
 

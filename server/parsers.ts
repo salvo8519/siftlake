@@ -88,28 +88,58 @@ export function decodePayloadToBuffer(content: string, encoding?: string): Buffe
   return Buffer.from(content, 'utf8');
 }
 
-function detectCsvDelimiter(headerLine: string, preferred?: string): string {
+function countUnquotedChar(line: string, target: string): number {
+  let count = 0;
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (!inQuotes && ch === target) {
+      count++;
+    }
+  }
+  return count;
+}
+
+function detectCsvDelimiter(headerLine: string, preferred?: string, sampleLines: string[] = []): string {
   if (preferred && preferred !== 'auto') {
     if (preferred === '\\t' || preferred === 'tab') return '\t';
+    if (preferred === 'space' || preferred === 'whitespace' || preferred === ' ') return ' ';
     return preferred;
   }
   const candidates = [',', ';', '\t', '|'];
   let best = ',';
   let bestCount = -1;
   for (const delim of candidates) {
-    const count = headerLine.split(delim).length - 1;
+    const count = countUnquotedChar(headerLine, delim);
     if (count > bestCount) {
       bestCount = count;
       best = delim;
     }
   }
-  return bestCount > 0 ? best : ',';
+  if (bestCount > 0) return best;
+
+  // Safe fallback for space/whitespace-delimited tabular files when ALL sample rows match column count >= 2
+  const headerCols = splitDelimitedLine(headerLine, ' ');
+  if (headerCols.length >= 2 && sampleLines.length > 0) {
+    const toCheck = sampleLines.slice(0, 5);
+    const allMatch = toCheck.every((l) => splitDelimitedLine(l, ' ').length === headerCols.length);
+    if (allMatch) return ' ';
+  }
+
+  return ',';
 }
 
 function splitDelimitedLine(line: string, delimiter: string): string[] {
   const result: string[] = [];
   let current = '';
   let inQuotes = false;
+  const collapseWhitespace = delimiter === ' ';
 
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
@@ -120,14 +150,24 @@ function splitDelimitedLine(line: string, delimiter: string): string[] {
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (ch === delimiter && !inQuotes) {
+    } else if (collapseWhitespace && !inQuotes && (ch === ' ' || ch === '\t')) {
+      if (current.length > 0) {
+        result.push(current.trim());
+        current = '';
+      }
+      while (i + 1 < line.length && (line[i + 1] === ' ' || line[i + 1] === '\t')) {
+        i++;
+      }
+    } else if (!collapseWhitespace && ch === delimiter && !inQuotes) {
       result.push(current.trim());
       current = '';
     } else {
       current += ch;
     }
   }
-  result.push(current.trim());
+  if (!collapseWhitespace || current.length > 0 || result.length === 0) {
+    result.push(current.trim());
+  }
   return result;
 }
 
@@ -142,16 +182,60 @@ function normalizeHeaderKey(rawKey: string): string {
   return FORBIDDEN_KEYS.has(normalized) ? `col_${normalized}` : normalized;
 }
 
+export function decodeTextBuffer(buffer: Buffer): string {
+  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(buffer);
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(buffer);
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('windows-1252').decode(buffer);
+  }
+}
+
+function splitCsvLogicalRecords(cleaned: string): string[] {
+  const records: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (ch === '"') {
+      if (inQuotes && cleaned[i + 1] === '"') {
+        current += '""';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+        current += ch;
+      }
+    } else if (!inQuotes && (ch === '\n' || ch === '\r')) {
+      if (ch === '\r' && cleaned[i + 1] === '\n') i++;
+      const trimmed = current.trim();
+      if (trimmed.length > 0 && !trimmed.startsWith('#')) {
+        records.push(trimmed);
+      }
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  const trailing = current.trim();
+  if (trailing.length > 0 && !trailing.startsWith('#')) {
+    records.push(trailing);
+  }
+  return records;
+}
+
 export function parseCsvText(
   rawText: string,
   sourceFile: string,
   options: ParserOptions = {},
 ): { records: ParsedRecordItem[]; errors: ParseErrorItem[] } {
   const cleaned = rawText.replace(/^\uFEFF/, '');
-  const allLines = cleaned
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !l.startsWith('#'));
+  const allLines = splitCsvLogicalRecords(cleaned);
 
   const skip = Math.max(0, options.skipRows ?? 0);
   const lines = allLines.slice(skip);
@@ -159,7 +243,7 @@ export function parseCsvText(
     return { records: [], errors: [] };
   }
 
-  const delimiter = detectCsvDelimiter(lines[0], options.delimiter);
+  const delimiter = detectCsvDelimiter(lines[0], options.delimiter, lines.slice(1));
   const headers = splitDelimitedLine(lines[0], delimiter).map(normalizeHeaderKey);
   const records: ParsedRecordItem[] = [];
   const errors: ParseErrorItem[] = [];
@@ -548,10 +632,23 @@ export function parseXlsxBuffer(
 
   try {
     const zip = new AdmZip(buffer);
+    const MAX_XLSX_ENTRY_BYTES = 10 * 1024 * 1024;
     const getEntryText = (entryName: string): string | null => {
       const normalized = entryName.replace(/^\/+/, '');
       const entry = zip.getEntry(normalized);
-      return entry ? entry.getData().toString('utf8') : null;
+      if (!entry) return null;
+      if (entry.header.size > MAX_XLSX_ENTRY_BYTES) {
+        throw new Error(
+          `XLSX entry '${normalized}' exceeds ${Math.round(MAX_XLSX_ENTRY_BYTES / (1024 * 1024))} MB limit.`,
+        );
+      }
+      const data = entry.getData();
+      if (data.byteLength > MAX_XLSX_ENTRY_BYTES) {
+        throw new Error(
+          `XLSX entry '${normalized}' exceeds ${Math.round(MAX_XLSX_ENTRY_BYTES / (1024 * 1024))} MB limit.`,
+        );
+      }
+      return data.toString('utf8');
     };
 
     const workbookXml = getEntryText('xl/workbook.xml');
@@ -935,6 +1032,11 @@ export function listZipArchiveEntries(buffer: Buffer): Array<{
   return items;
 }
 
+export const MAX_ZIP_ENTRIES = 200;
+export const MAX_ZIP_ENTRY_BYTES = 10 * 1024 * 1024; // 10 MB per inner file
+export const MAX_ZIP_TOTAL_BYTES = 25 * 1024 * 1024; // 25 MB total uncompressed
+export const MAX_ZIP_COMPRESSION_RATIO = 100;
+
 export function parseZipBuffer(buffer: Buffer, sourceFile: string, options: ParserOptions = {}): UniversalParseResult {
   const records: ParsedRecordItem[] = [];
   const errors: ParseErrorItem[] = [];
@@ -950,6 +1052,19 @@ export function parseZipBuffer(buffer: Buffer, sourceFile: string, options: Pars
   try {
     const zip = new AdmZip(buffer);
     const entries = zip.getEntries();
+
+    if (entries.length > MAX_ZIP_ENTRIES) {
+      errors.push({
+        rowIndex: 0,
+        errorCode: 'ZIP_BOMB_BLOCKED',
+        errorDetail: `Archive exceeds maximum file count (${entries.length} > ${MAX_ZIP_ENTRIES}).`,
+        rawRecord: sourceFile,
+        sourceFile,
+      });
+      return { records, errors, innerFilesProcessed, detectedFormat: 'zip' };
+    }
+
+    let totalUncompressedBytes = 0;
 
     for (const entry of entries) {
       if (entry.isDirectory) continue;
@@ -976,7 +1091,40 @@ export function parseZipBuffer(buffer: Buffer, sourceFile: string, options: Pars
       if (inc.regex && !inc.regex.test(normalized) && !inc.regex.test(innerFilename)) continue;
       if (exc.regex && (exc.regex.test(normalized) || exc.regex.test(innerFilename))) continue;
 
+      // Pre-decompression Zip-Bomb checks using ZIP central directory header
+      const declaredSize = Math.max(0, entry.header.size || 0);
+      const compressedSize = Math.max(0, entry.header.compressedSize || 0);
+      if (
+        declaredSize > MAX_ZIP_ENTRY_BYTES ||
+        totalUncompressedBytes + declaredSize > MAX_ZIP_TOTAL_BYTES ||
+        (declaredSize > 1024 * 1024 && compressedSize > 0 && declaredSize / compressedSize > MAX_ZIP_COMPRESSION_RATIO)
+      ) {
+        errors.push({
+          rowIndex: 0,
+          errorCode: 'ZIP_BOMB_BLOCKED',
+          errorDetail: `Archive entry '${normalized}' blocked by decompression guard (${declaredSize} B uncompressed, ratio ${compressedSize > 0 ? Math.round(declaredSize / compressedSize) : '∞'}x).`,
+          rawRecord: entry.entryName,
+          sourceFile,
+        });
+        continue;
+      }
+
       const innerBuffer = entry.getData();
+      if (
+        innerBuffer.byteLength > MAX_ZIP_ENTRY_BYTES ||
+        totalUncompressedBytes + innerBuffer.byteLength > MAX_ZIP_TOTAL_BYTES
+      ) {
+        errors.push({
+          rowIndex: 0,
+          errorCode: 'ZIP_BOMB_BLOCKED',
+          errorDetail: `Archive entry '${normalized}' exceeded actual decompressed size limit (${innerBuffer.byteLength} B).`,
+          rawRecord: entry.entryName,
+          sourceFile,
+        });
+        continue;
+      }
+      totalUncompressedBytes += innerBuffer.byteLength;
+
       const memberLabel = `${sourceFile}::${normalized}`;
       const sub = parseUniversalPayload(innerBuffer, innerFormat, memberLabel, {
         ...options,
@@ -1025,7 +1173,7 @@ export function parseUniversalPayload(
     return { ...res, innerFilesProcessed: [sourceFile], detectedFormat: 'pdf' };
   }
 
-  const text = buffer.toString('utf8');
+  const text = decodeTextBuffer(buffer);
   if (format === 'json') {
     const res = parseJsonText(text, sourceFile);
     return { ...res, innerFilesProcessed: [sourceFile], detectedFormat: 'json' };

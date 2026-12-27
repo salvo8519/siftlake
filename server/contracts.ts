@@ -122,6 +122,82 @@ export function isRegexSafe(pattern: string): boolean {
   }
 }
 
+export function normalizeNumericString(raw: string, fieldType: 'integer' | 'decimal' = 'decimal'): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+
+  const hasEur = /€|\bEUR\b/i.test(trimmed);
+  const hasUsdOrGbp = /[$£]|\b(?:USD|GBP)\b/i.test(trimmed);
+
+  // Remove currency symbols/ISO codes and normalize spaces/non-breaking spaces inside numbers
+  let s = trimmed
+    .replace(/\b(?:EUR|USD|GBP|CHF)\b/gi, '')
+    .replace(/[€$£]/g, '')
+    .replace(/[\u00A0\u202F]/g, ' ')
+    .trim();
+
+  // Extract optional leading or trailing sign
+  let sign = '';
+  if (s.startsWith('+') || s.startsWith('-')) {
+    sign = s[0] === '-' ? '-' : '';
+    s = s.slice(1).trim();
+  } else if (s.endsWith('+') || s.endsWith('-')) {
+    sign = s[s.length - 1] === '-' ? '-' : '';
+    s = s.slice(0, -1).trim();
+  }
+
+  // Strip Swiss/Italian apostrophe thousands separators (e.g. 1'250.50, 1'250,50, 1'250'000)
+  if (/^\d{1,3}(?:['’]\d{3})+(?:[.,]\d+)?$/.test(s)) {
+    s = s.replace(/['’]/g, '');
+  }
+
+  // Strip space thousands separators (e.g. "1 250,50", "1 250 000.75")
+  if (/^\d{1,3}(?:\s+\d{3})+(?:[.,]\d+)?$/.test(s)) {
+    s = s.replace(/\s+/g, '');
+  } else {
+    s = s.replace(/\s+/g, '');
+  }
+
+  const hasComma = s.includes(',');
+  const hasDot = s.includes('.');
+
+  if (hasComma && hasDot) {
+    // Unambiguous: the LAST separator is the decimal mark (1.250,50 -> EU, 1,250.50 -> US)
+    const lastComma = s.lastIndexOf(',');
+    const lastDot = s.lastIndexOf('.');
+    if (lastComma > lastDot) {
+      // EU/IT: dots are thousands, comma is decimal
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      // US/UK: commas are thousands, dot is decimal
+      s = s.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    const commaCount = (s.match(/,/g) || []).length;
+    if (commaCount > 1 && /^\d{1,3}(?:,\d{3})+$/.test(s)) {
+      // Unambiguous US thousands integer: 1,250,000
+      s = s.replace(/,/g, '');
+    } else if (commaCount === 1 && /^\d{1,3},\d{3}$/.test(s) && (fieldType === 'integer' || hasUsdOrGbp)) {
+      // Integer or explicit USD/GBP currency with single comma thousands group: 1,250 / $1,250
+      s = s.replace(/,/g, '');
+    } else if (commaCount === 1) {
+      // Single comma decimal: 89,90 -> 89.90
+      s = s.replace(',', '.');
+    }
+  } else if (hasDot) {
+    const dotCount = (s.match(/\./g) || []).length;
+    if (dotCount > 1 && /^\d{1,3}(?:\.\d{3})+$/.test(s)) {
+      // Unambiguous EU thousands integer: 1.250.000
+      s = s.replace(/\./g, '');
+    } else if (dotCount === 1 && /^\d{1,3}\.\d{3}$/.test(s) && (fieldType === 'integer' || hasEur)) {
+      // Integer or explicit EUR currency with single dot thousands group: 1.250 / € 1.250
+      s = s.replace(/\./g, '');
+    }
+  }
+
+  return `${sign}${s}`;
+}
+
 export function applyTransform(rawValue: unknown, transform: TransformOp, defaultValue?: string): unknown {
   const isEmpty = rawValue === undefined || rawValue === null || String(rawValue).trim() === '';
   if (transform === 'default') {
@@ -147,11 +223,7 @@ export function applyTransform(rawValue: unknown, transform: TransformOp, defaul
       return `${yyyy}-${mm}-${dd}`;
     }
     case 'eu_decimal': {
-      const stripped = str.trim().replace(/[€$£\s]/g, '');
-      if (stripped.includes(',')) {
-        return stripped.replace(/\./g, '').replace(',', '.');
-      }
-      return stripped;
+      return normalizeNumericString(str, 'decimal');
     }
     case 'none':
     default:
@@ -261,15 +333,13 @@ function coerceAndValidateField(
   const strVal = String(rawVal).trim();
 
   if (field.type === 'integer' || field.type === 'decimal') {
-    const normalizedNum =
-      typeof rawVal === 'number'
-        ? rawVal
-        : Number(
-            strVal
-              .replace(/[€$£\s]/g, '')
-              .replace(EU_DECIMAL_RE.test(strVal) ? /\./g : /(?!)/, '')
-              .replace(',', '.'),
-          );
+    let normalizedNum: number;
+    if (typeof rawVal === 'number') {
+      normalizedNum = rawVal;
+    } else {
+      const cleanedNumStr = normalizeNumericString(strVal, field.type);
+      normalizedNum = cleanedNumStr.length > 0 ? Number(cleanedNumStr) : Number.NaN;
+    }
     if (!Number.isFinite(normalizedNum)) {
       return {
         ok: false,
@@ -314,25 +384,92 @@ function coerceAndValidateField(
   }
 
   if (field.type === 'date') {
+    // Support Excel 1900 numeric serial dates (e.g. 46374 -> 2026-12-18)
+    if (typeof rawVal === 'number' && Number.isFinite(rawVal) && rawVal >= 1 && rawVal <= 2958465) {
+      const excelEpochMs = Date.UTC(1899, 11, 30);
+      const dt = new Date(excelEpochMs + Math.floor(rawVal) * 86_400_000);
+      if (!Number.isNaN(dt.getTime())) {
+        return { ok: true, value: dt.toISOString().slice(0, 10) };
+      }
+    }
     let isoDate = strVal;
     const euMatch = strVal.match(EU_DATE_RE);
     if (euMatch) {
       isoDate = `${euMatch[3]}-${euMatch[2].padStart(2, '0')}-${euMatch[1].padStart(2, '0')}`;
-    } else if (isoDate.length > 10 && /^\d{4}-\d{2}-\d{2}T/.test(isoDate)) {
+    } else if (isoDate.length > 10 && /^\d{4}-\d{2}-\d{2}[ T]/.test(isoDate)) {
       isoDate = isoDate.slice(0, 10);
     }
-    if (!ISO_DATE_RE.test(isoDate) || Number.isNaN(Date.parse(`${isoDate}T00:00:00Z`))) {
+    if (!ISO_DATE_RE.test(isoDate)) {
       return {
         ok: false,
         code: `INVALID_${field.name.toUpperCase()}`,
-        detail: `Campo data '${field.name}' non valido ('${strVal}', atteso YYYY-MM-DD).`,
+        detail: `Campo data '${field.name}' non valido ('${strVal}', atteso YYYY-MM-DD o GG/MM/AAAA).`,
+      };
+    }
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const utcCheck = new Date(Date.UTC(y, m - 1, d));
+    if (
+      Number.isNaN(utcCheck.getTime()) ||
+      utcCheck.getUTCFullYear() !== y ||
+      utcCheck.getUTCMonth() + 1 !== m ||
+      utcCheck.getUTCDate() !== d
+    ) {
+      return {
+        ok: false,
+        code: `INVALID_${field.name.toUpperCase()}`,
+        detail: `Campo data '${field.name}' non rappresenta una data di calendario valida ('${strVal}').`,
       };
     }
     return { ok: true, value: isoDate };
   }
 
   if (field.type === 'timestamp') {
-    const parsed = Date.parse(strVal);
+    // Support Excel 1900 numeric serial timestamps (e.g. 46374.6041666667 -> 2026-12-18T14:30:00.000Z)
+    if (typeof rawVal === 'number' && Number.isFinite(rawVal) && rawVal >= 1 && rawVal <= 2958465) {
+      const excelEpochMs = Date.UTC(1899, 11, 30);
+      const dt = new Date(excelEpochMs + Math.round(rawVal * 86_400_000));
+      if (!Number.isNaN(dt.getTime())) {
+        return { ok: true, value: dt.toISOString() };
+      }
+    }
+    let normalizedTs = strVal;
+    // Accept Italian/EU datetime format DD/MM/YYYY HH:mm[:ss] (treated deterministically as UTC)
+    const euTsMatch = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(
+      strVal,
+    );
+    if (euTsMatch) {
+      const dd = Number(euTsMatch[1]);
+      const mm = Number(euTsMatch[2]);
+      const yyyy = Number(euTsMatch[3]);
+      const hh = Number(euTsMatch[4]);
+      const mi = Number(euTsMatch[5]);
+      const ss = euTsMatch[6] ? Number(euTsMatch[6]) : 0;
+      const ms = euTsMatch[7] ? Number(euTsMatch[7].padEnd(3, '0')) : 0;
+      const dt = new Date(Date.UTC(yyyy, mm - 1, dd, hh, mi, ss, ms));
+      if (
+        Number.isNaN(dt.getTime()) ||
+        dt.getUTCFullYear() !== yyyy ||
+        dt.getUTCMonth() + 1 !== mm ||
+        dt.getUTCDate() !== dd ||
+        dt.getUTCHours() !== hh ||
+        dt.getUTCMinutes() !== mi ||
+        dt.getUTCSeconds() !== ss
+      ) {
+        return {
+          ok: false,
+          code: `INVALID_${field.name.toUpperCase()}`,
+          detail: `Campo timestamp '${field.name}' non valido ('${strVal}').`,
+        };
+      }
+      return { ok: true, value: dt.toISOString() };
+    }
+    // Interpret naive ISO datetimes without offset deterministically as UTC (never host local timezone)
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(normalizedTs)) {
+      normalizedTs = `${normalizedTs.replace(' ', 'T')}Z`;
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(normalizedTs)) {
+      normalizedTs = `${normalizedTs}T00:00:00.000Z`;
+    }
+    const parsed = Date.parse(normalizedTs);
     if (Number.isNaN(parsed)) {
       return {
         ok: false,
@@ -378,7 +515,16 @@ function coerceAndValidateField(
         detail: `Pattern regex non sicuro su '${field.name}'.`,
       };
     }
-    const re = new RegExp(field.regex.trim());
+    let re: RegExp;
+    try {
+      re = new RegExp(field.regex.trim());
+    } catch {
+      return {
+        ok: false,
+        code: `REGEX_INVALID_${field.name.toUpperCase()}`,
+        detail: `Pattern regex non valido su '${field.name}'.`,
+      };
+    }
     if (!re.test(strVal)) {
       return {
         ok: false,
@@ -390,6 +536,37 @@ function coerceAndValidateField(
   return { ok: true, value: strVal };
 }
 
+const CROSS_FIELD_OP_ALIASES: Record<string, CrossFieldRule['operator']> = {
+  gte: 'gte',
+  '>=': 'gte',
+  gt: 'gt',
+  '>': 'gt',
+  lte: 'lte',
+  '<=': 'lte',
+  lt: 'lt',
+  '<': 'lt',
+  eq: 'eq',
+  '=': 'eq',
+  '==': 'eq',
+  neq: 'neq',
+  '!=': 'neq',
+  '<>': 'neq',
+};
+
+function normalizeCrossFieldOperator(op: unknown): CrossFieldRule['operator'] | null {
+  const key = String(op ?? '')
+    .trim()
+    .toLowerCase();
+  return CROSS_FIELD_OP_ALIASES[key] ?? null;
+}
+
+function normalizeCrossFieldRules(rules: CrossFieldRule[] | undefined): CrossFieldRule[] {
+  return (rules ?? []).map((r) => ({
+    ...r,
+    operator: normalizeCrossFieldOperator(r.operator) ?? r.operator,
+  }));
+}
+
 function evaluateCrossFieldRule(rule: CrossFieldRule, data: Record<string, unknown>): boolean {
   const left = data[rule.leftField];
   const right = data[rule.rightField];
@@ -398,8 +575,9 @@ function evaluateCrossFieldRule(rule: CrossFieldRule, data: Record<string, unkno
   const bothNum = typeof left === 'number' && typeof right === 'number';
   const a = bothNum ? left : String(left);
   const b = bothNum ? right : String(right);
+  const op = normalizeCrossFieldOperator(rule.operator);
 
-  switch (rule.operator) {
+  switch (op) {
     case 'gte':
       return a >= b;
     case 'gt':
@@ -412,6 +590,8 @@ function evaluateCrossFieldRule(rule: CrossFieldRule, data: Record<string, unkno
       return a === b;
     case 'neq':
       return a !== b;
+    default:
+      return false;
   }
 }
 
@@ -570,6 +750,9 @@ export class ContractSchemaManager {
       if (!fieldNames.has(r.leftField) || !fieldNames.has(r.rightField)) {
         return `Regola cross-field non valida: '${r.leftField}' o '${r.rightField}' non esiste nello schema.`;
       }
+      if (!normalizeCrossFieldOperator(r.operator)) {
+        return `Operatore cross-field non valido '${String(r.operator)}' (consentiti: gte, gt, lte, lt, eq, neq).`;
+      }
     }
     return null;
   }
@@ -617,7 +800,7 @@ export class ContractSchemaManager {
       description: (input.description ?? '').trim(),
       primaryKey: input.primaryKey,
       fields: input.fields,
-      crossFieldRules: input.crossFieldRules ?? [],
+      crossFieldRules: normalizeCrossFieldRules(input.crossFieldRules),
       driftPolicy,
       qualityGate: qualityGate as unknown as Record<string, unknown>,
       now,
@@ -648,7 +831,9 @@ export class ContractSchemaManager {
     const nextDescription = updates.description !== undefined ? updates.description.trim() : existing.description;
     const nextFields = updates.fields ?? existing.fields;
     const nextPk = updates.primaryKey ?? existing.primaryKey;
-    const nextCross = updates.crossFieldRules ?? existing.crossFieldRules;
+    const nextCross = updates.crossFieldRules
+      ? normalizeCrossFieldRules(updates.crossFieldRules)
+      : existing.crossFieldRules;
     const nextDrift: DriftPolicy =
       updates.driftPolicy === 'STRICT' || updates.driftPolicy === 'FLEX' || updates.driftPolicy === 'IGNORE_EXTRA'
         ? updates.driftPolicy
@@ -805,7 +990,7 @@ export class ContractSchemaManager {
           const s = String(val).trim();
           nonEmptyValues.push(s);
           if (EU_DATE_RE.test(s)) sawEuDate = true;
-          if (EU_DECIMAL_RE.test(s)) sawEuDecimal = true;
+          if (EU_DECIMAL_RE.test(s) || /^[-+]?\d{1,3}(?:[.,'’\s]\d{3})+[.,]\d{1,6}/.test(s)) sawEuDecimal = true;
         }
       }
 
@@ -820,9 +1005,8 @@ export class ContractSchemaManager {
           nonEmptyValues.every((v) => /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v)));
         const allInt = nonEmptyValues.every((v) => /^[+-]?\d+$/.test(v));
         const allDec = nonEmptyValues.every((v) => {
-          const clean = v.replace(/[€$£\s]/g, '');
-          if (EU_DECIMAL_RE.test(v)) return true;
-          return /^[+-]?\d+(?:\.\d+)?$/.test(clean);
+          const normalized = normalizeNumericString(v, 'decimal');
+          return /^[+-]?\d+(?:\.\d+)?$/.test(normalized);
         });
 
         if (allIsoOrEuDate) inferredType = 'date';

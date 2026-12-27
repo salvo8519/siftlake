@@ -496,6 +496,8 @@ export async function executeTenantPipelineRun(
       ? ` · Drift (${schema.driftPolicy}): [${contractRes.driftColumns.join(', ')}]`
       : '';
 
+  const totalQualityScorePct = rowsRead > 0 ? Math.round((rowsValid / rowsRead) * 1000) / 10 : 100;
+
   stages.push({
     stage: 'RUST_ENGINE_STREAM',
     label: `5. Contratto '${schema.id}' v${schema.version}`,
@@ -503,7 +505,7 @@ export async function executeTenantPipelineRun(
     durationMs: Math.max(2, Date.now() - parseStarted),
     detail: !gatePassed
       ? `${gateFailureReason}${driftSuffix}`
-      : `Processati ${processedFilesList.length || payloadItems.length} file (${rowsRead} righe): ${rowsValid} valide, ${totalQuarantined} in quarantena (score ${contractRes.qualityScorePct}%)${driftSuffix}.`,
+      : `Processati ${processedFilesList.length || payloadItems.length} file (${rowsRead} righe): ${rowsValid} valide, ${totalQuarantined} in quarantena (score ${totalQualityScorePct}%)${driftSuffix}.`,
   });
 
   // Stage 6: Persist to Universal dataset_records ONLY if Quality Gate passed

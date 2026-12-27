@@ -22,9 +22,8 @@ import {
 
 export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const { authFetch, hasPermission } = useAuth();
-  const { locale, t } = useI18n();
+  const { locale, t, formatDateTime } = useI18n();
   const { pushToast } = useToast();
-  const dateFmt = locale === 'it' ? 'it-IT' : 'en-US';
 
   const canRead = hasPermission('roles:manage') || hasPermission('users:manage');
   const [logs, setLogs] = useState<AuditLogRecord[]>([]);
@@ -258,7 +257,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
                     className="cursor-pointer hover:bg-[#f5f7fa] dark:hover:bg-[#1c2532] transition-colors"
                   >
                     <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                      {new Date(row.createdAt).toLocaleString(dateFmt)}
+                      {formatDateTime(row.createdAt)}
                     </td>
                     <td className="px-4 py-2.5">
                       <span className="font-medium text-slate-900 dark:text-slate-100">{row.actorUsername}</span>
@@ -334,11 +333,7 @@ export function AuditLogsView({ refreshSignal = 0 }: { refreshSignal?: number })
           <div className="space-y-5">
             <DetailSection title={locale === 'it' ? 'Evento & Operatore' : 'Event & Actor'}>
               <DetailGrid>
-                <DetailField
-                  label={t.audit.colTime}
-                  value={new Date(inspecting.createdAt).toLocaleString(dateFmt)}
-                  mono
-                />
+                <DetailField label={t.audit.colTime} value={formatDateTime(inspecting.createdAt)} mono />
                 <DetailField label={t.audit.colActor} value={`${inspecting.actorUsername} (${inspecting.actorRole})`} />
                 <DetailField label={t.audit.colAction} value={formatAuditAction(inspecting.action, locale)} />
                 <DetailField

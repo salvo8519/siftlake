@@ -9,10 +9,9 @@ import type { SecuritySectionProps } from './OidcSection';
 
 export function BackupsSection({ refreshSignal, onLoadingChange }: SecuritySectionProps) {
   const { authFetch, hasPermission } = useAuth();
-  const { locale } = useI18n();
+  const { locale, formatDateTime } = useI18n();
   const { pushToast } = useToast();
   const isIt = locale === 'it';
-  const dateFmt = isIt ? 'it-IT' : 'en-US';
   const canManageRoles = hasPermission('roles:manage');
 
   const [backups, setBackups] = useState<BackupSnapshotRecord[]>([]);
@@ -159,7 +158,7 @@ export function BackupsSection({ refreshSignal, onLoadingChange }: SecuritySecti
                 <td className="px-3 py-2">
                   <p className="font-mono font-semibold text-slate-900 dark:text-slate-100">{b.id}</p>
                   <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                    {formatBackupTarget(b.target)} · {new Date(b.createdAt).toLocaleString(dateFmt)}
+                    {formatBackupTarget(b.target)} · {formatDateTime(b.createdAt)}
                   </p>
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">

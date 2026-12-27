@@ -8,10 +8,9 @@ import type { SecuritySectionProps } from './OidcSection';
 
 export function MtlsSection({ refreshSignal, onLoadingChange }: SecuritySectionProps) {
   const { authFetch, hasPermission } = useAuth();
-  const { locale } = useI18n();
+  const { locale, formatDateOnly } = useI18n();
   const { pushToast } = useToast();
   const isIt = locale === 'it';
-  const dateFmt = isIt ? 'it-IT' : 'en-US';
   const canManageConnections = hasPermission('connections:manage');
 
   const [mtlsCerts, setMtlsCerts] = useState<MtlsCertSummary[]>([]);
@@ -216,7 +215,7 @@ export function MtlsSection({ refreshSignal, onLoadingChange }: SecuritySectionP
                   </span>
                   {c.validTo && (
                     <span className="ml-1.5 text-[10px] text-slate-400 dark:text-slate-500">
-                      ({new Date(c.validTo).toLocaleDateString(dateFmt)})
+                      ({formatDateOnly(c.validTo)})
                     </span>
                   )}
                 </td>

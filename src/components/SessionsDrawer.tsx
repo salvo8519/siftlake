@@ -13,10 +13,9 @@ interface SessionsDrawerProps {
 
 export function SessionsDrawer({ open, onClose }: SessionsDrawerProps) {
   const { authFetch, hasPermission } = useAuth();
-  const { locale, t } = useI18n();
+  const { locale, t, formatDateTime } = useI18n();
   const { pushToast } = useToast();
   const canViewAll = hasPermission('users:manage');
-  const dateFmt = locale === 'it' ? 'it-IT' : 'en-US';
 
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
   const [sessions, setSessions] = useState<UserSessionRecord[]>([]);
@@ -203,7 +202,7 @@ export function SessionsDrawer({ open, onClose }: SessionsDrawerProps) {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
-                        {new Date(s.lastSeenAt).toLocaleString(dateFmt)}
+                        {formatDateTime(s.lastSeenAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] font-semibold">
                         {s.isCurrent ? (

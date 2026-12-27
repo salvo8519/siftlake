@@ -24,9 +24,8 @@ export function ScheduleDetailDrawer({
   onClose,
   onEdit,
 }: ScheduleDetailDrawerProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, formatDateTime } = useI18n();
   const isIt = locale === 'it';
-  const dateFmt = isIt ? 'it-IT' : 'en-US';
 
   return (
     <RightDrawer
@@ -85,7 +84,7 @@ export function ScheduleDetailDrawer({
                     label={t.scheduler.colNextRun}
                     value={
                       engineEnabled && job.enabled && job.nextRunAt
-                        ? `${new Date(job.nextRunAt).toLocaleString(dateFmt)} (${formatRelativeTime(job.nextRunAt, isIt)})`
+                        ? `${formatDateTime(job.nextRunAt)} (${formatRelativeTime(job.nextRunAt, isIt)})`
                         : !engineEnabled
                           ? isIt
                             ? 'Motore globale in pausa'
@@ -158,7 +157,7 @@ export function ScheduleDetailDrawer({
                     label={t.jobsView.colLastRun}
                     value={
                       job.lastRunAt
-                        ? `${formatRunStatus(job.lastStatus, locale)} · ${new Date(job.lastRunAt).toLocaleString(dateFmt)}`
+                        ? `${formatRunStatus(job.lastStatus, locale)} · ${formatDateTime(job.lastRunAt)}`
                         : undefined
                     }
                     fullWidth

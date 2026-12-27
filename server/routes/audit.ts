@@ -1,4 +1,5 @@
 import type { Router } from 'express';
+import { escapeCsvCell } from '../http/envelope.js';
 import { createAsyncRouter } from '../middleware/errorHandler.js';
 import type { RouteContext } from './context.js';
 
@@ -62,7 +63,6 @@ export function createAuditRouter(deps: RouteContext): Router {
       return;
     }
 
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = [
       'id',
       'created_at',
@@ -76,7 +76,7 @@ export function createAuditRouter(deps: RouteContext): Router {
       'detail_json',
     ];
     const csvLines = [
-      headers.join(','),
+      headers.map(escapeCsvCell).join(','),
       ...rows.map((r) =>
         [
           r.id,
@@ -90,7 +90,7 @@ export function createAuditRouter(deps: RouteContext): Router {
           r.prevHash ?? '',
           JSON.stringify(r.detail),
         ]
-          .map(esc)
+          .map(escapeCsvCell)
           .join(','),
       ),
     ];

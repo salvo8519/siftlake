@@ -17,12 +17,11 @@ type SchedulerSubView = 'schedules' | 'calendars';
 
 export function SchedulerView({ refreshSignal }: { refreshSignal: number }) {
   const { authFetch, hasPermission } = useAuth();
-  const { locale, t } = useI18n();
+  const { locale, t, formatTimeOnly } = useI18n();
   const { pushToast } = useToast();
   const { schedulerStatus, toggleScheduler, refreshSchedulerStatus } = useEventStream();
 
   const isIt = locale === 'it';
-  const dateFmt = isIt ? 'it-IT' : 'en-US';
   const canManage = hasPermission('connections:manage');
   const canRun = hasPermission('pipeline:run');
 
@@ -240,10 +239,7 @@ export function SchedulerView({ refreshSignal }: { refreshSignal: number }) {
           value={
             <span className="font-mono">
               {engineEnabled && nextUpcomingJob?.nextRunAt
-                ? new Date(nextUpcomingJob.nextRunAt).toLocaleTimeString(dateFmt, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
+                ? formatTimeOnly(nextUpcomingJob.nextRunAt, { includeSeconds: false })
                 : '—'}
             </span>
           }

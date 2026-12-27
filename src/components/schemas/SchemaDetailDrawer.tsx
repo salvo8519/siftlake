@@ -13,7 +13,7 @@ interface SchemaDetailDrawerProps {
 }
 
 export function SchemaDetailDrawer({ schema, canManage, onClose, onOpenEvolution, onEdit }: SchemaDetailDrawerProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, formatDateTime } = useI18n();
   const numFmt = locale === 'it' ? 'it-IT' : 'en-US';
 
   return (
@@ -100,7 +100,7 @@ export function SchemaDetailDrawer({ schema, canManage, onClose, onOpenEvolution
               />
               <DetailField
                 label={locale === 'it' ? 'Aggiornato il' : 'Updated At'}
-                value={new Date(schema.updatedAt).toLocaleString(numFmt)}
+                value={formatDateTime(schema.updatedAt)}
                 mono
               />
               {schema.description && (

@@ -6,7 +6,7 @@ controlPlane:
   replicaCount: 2
   image:
     repository: ghcr.io/universal-data-collector/console
-    tag: "3.0.0"
+    tag: "5.0.0"
   port: 3000
   resources:
     requests:
@@ -25,7 +25,7 @@ workers:
   replicaCount: 2
   image:
     repository: ghcr.io/universal-data-collector/go-rust-worker
-    tag: "3.0.0"
+    tag: "5.0.0"
   resources:
     requests:
       cpu: "500m"

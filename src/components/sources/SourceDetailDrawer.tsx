@@ -23,7 +23,7 @@ export function SourceDetailDrawer({
   onOpenMapping,
   onEdit,
 }: SourceDetailDrawerProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, formatDateTime } = useI18n();
   const fmt = locale === 'it' ? 'it-IT' : 'en-US';
 
   return (
@@ -162,17 +162,17 @@ export function SourceDetailDrawer({
                   />
                   <DetailField
                     label={locale === 'it' ? 'Completato il' : 'Finished At'}
-                    value={lastRun?.finished_at ? new Date(lastRun.finished_at).toLocaleString(fmt) : undefined}
+                    value={lastRun?.finished_at ? formatDateTime(lastRun.finished_at) : undefined}
                     mono
                   />
                   <DetailField
                     label={locale === 'it' ? 'Creato il' : 'Created At'}
-                    value={source.createdAt ? new Date(source.createdAt).toLocaleString(fmt) : undefined}
+                    value={source.createdAt ? formatDateTime(source.createdAt) : undefined}
                     mono
                   />
                   <DetailField
                     label={locale === 'it' ? 'Aggiornato il' : 'Updated At'}
-                    value={source.updatedAt ? new Date(source.updatedAt).toLocaleString(fmt) : undefined}
+                    value={source.updatedAt ? formatDateTime(source.updatedAt) : undefined}
                     mono
                   />
                 </DetailGrid>

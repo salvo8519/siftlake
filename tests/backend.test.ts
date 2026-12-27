@@ -971,4 +971,275 @@ describe('Piano V3 Enterprise Suite (M1-M5: Mapping Preview, Schema Evolution, L
       assert.deepEqual(reloadedJob.scheduleConfig.calendarIds, []);
     });
   });
+
+  it('UTC cron determinism, EU date/timestamp validation (no Feb-31 rollover), CSV escaping, and Italian UTC UI formatting', async () => {
+    const { matchesCron, computeNextRunAt } = await import('../server/cron.js');
+    const { contractManager } = await import('../server/contracts.js');
+    const { escapeCsvCell } = await import('../server/http/envelope.js');
+    const { formatDateOnly, formatDateTime } = await import('../src/utils/dateFormat.js');
+
+    // 1. Cron strictly evaluated in UTC regardless of host OS timezone
+    const utcMoment = new Date('2026-12-18T09:30:00.000Z');
+    assert.equal(matchesCron('30 9 * * *', utcMoment), true);
+    assert.equal(matchesCron('30 1 * * *', utcMoment), false);
+    const nextRun = computeNextRunAt('0 12 * * *', new Date('2026-12-18T11:15:00.000Z'));
+    assert.equal(nextRun, '2026-12-18T12:00:00.000Z');
+
+    // 2. Dynamic schema validation: EU dates, EU timestamps, cross-field rule & Feb-31 rejection
+    const schema = {
+      id: 'utc_audit_test',
+      tenantId: 'default',
+      name: 'UTC Audit Test',
+      description: '',
+      version: 1,
+      isSystem: false,
+      primaryKey: ['code'],
+      driftPolicy: 'STRICT' as const,
+      fields: [
+        { name: 'code', label: 'Code', type: 'string' as const, required: true },
+        { name: 'order_date', label: 'Order Date', type: 'date' as const, required: true },
+        { name: 'event_ts', label: 'Event TS', type: 'timestamp' as const, required: true },
+        { name: 'amount', label: 'Amount', type: 'decimal' as const, required: true },
+        { name: 'tax', label: 'Tax', type: 'decimal' as const, required: true },
+      ],
+      crossFieldRules: [
+        {
+          id: 'r1',
+          leftField: 'amount',
+          operator: 'gte' as const,
+          rightField: 'tax',
+          message: 'amount must be >= tax',
+        },
+      ],
+      qualityGate: { maxQuarantinePct: 100, minRows: 0, duplicateStrategy: 'last_wins' as const },
+      createdAt: '2026-12-18T00:00:00.000Z',
+      updatedAt: '2026-12-18T00:00:00.000Z',
+    };
+
+    const batch = contractManager.validateBatchAgainstContract(
+      schema,
+      [
+        {
+          rowIndex: 1,
+          fields: {
+            code: 'ORD-1',
+            order_date: '18/12/2026',
+            event_ts: '18/12/2026 14:30:00',
+            amount: '-42,50',
+            tax: '-50,00',
+          },
+        },
+        {
+          rowIndex: 2,
+          fields: {
+            code: 'ORD-2',
+            order_date: '2026-12-18',
+            event_ts: '2026-12-18 09:15:00',
+            amount: '1.250,75',
+            tax: '250,00',
+          },
+        },
+        // Impossible calendar dates MUST NOT silently roll over to March
+        {
+          rowIndex: 3,
+          fields: {
+            code: 'ORD-BAD-1',
+            order_date: '31/02/2026',
+            event_ts: '2026-12-18T00:00:00Z',
+            amount: '10',
+            tax: '0',
+          },
+        },
+        {
+          rowIndex: 4,
+          fields: {
+            code: 'ORD-BAD-2',
+            order_date: '2026-02-31',
+            event_ts: '2026-12-18T00:00:00Z',
+            amount: '10',
+            tax: '0',
+          },
+        },
+      ],
+      [],
+    );
+
+    assert.equal(batch.validRecords.length, 2);
+    assert.equal(batch.quarantineErrors.length, 2);
+    assert.equal(batch.validRecords[0].data.order_date, '2026-12-18');
+    assert.equal(batch.validRecords[0].data.event_ts, '2026-12-18T14:30:00.000Z');
+    assert.equal(batch.validRecords[0].data.amount, -42.5);
+    assert.equal(batch.validRecords[1].data.event_ts, '2026-12-18T09:15:00.000Z');
+    assert.equal(batch.validRecords[1].data.amount, 1250.75);
+    assert.deepEqual(
+      batch.quarantineErrors.map((e) => e.rowIndex),
+      [3, 4],
+    );
+
+    // 3. CSV escaping preserves negative numbers and neutralizes formula payloads (RFC-4180 quoted)
+    assert.equal(escapeCsvCell(-42.5), '"-42.5"');
+    assert.equal(escapeCsvCell('-1200.75'), '"-1200.75"');
+    assert.equal(escapeCsvCell('=HYPERLINK("http://evil")'), '"\'=HYPERLINK(""http://evil"")"');
+    assert.equal(escapeCsvCell('-SUM(A1:A2)'), '"\'-SUM(A1:A2)"');
+    assert.equal(escapeCsvCell('+1+1'), '"\'+1+1"');
+    assert.equal(escapeCsvCell('@SUM(1)'), '"\'@SUM(1)"');
+
+    // 4. Italian UTC display + display-only timezone conversion + midnight-safe calendar dates
+    assert.equal(formatDateTime('2026-12-18T14:30:00.000Z', 'it', 'UTC'), '18/12/2026, 14:30:00 UTC');
+    const romeFormatted = formatDateTime('2026-12-18T14:30:00.000Z', 'it', 'Europe/Rome');
+    assert.match(romeFormatted, /^18\/12\/2026, 15:30:00 /);
+    // Pure calendar date stays 18/12/2026 even if display timezone is America/New_York
+    assert.equal(formatDateOnly('2026-12-18', 'it', 'America/New_York'), '18/12/2026');
+
+    // 5. RFC-4180 multiline quoted CSV records & legacy Windows-1252 Italian ERP encoding fallback
+    const { parseCsvText, parseUniversalPayload } = await import('../server/parsers.js');
+    const multilineCsv = [
+      'codice;citta;note;importo',
+      '"DIR-01";"Forlì";"Via Roma 10\n20121 Milano\nScala ""B""";"1.250,50"',
+      '"DIR-02";"Città di Castello";"Consegna lunedì; ore 9-12";"89,90"',
+    ].join('\r\n');
+    const multiParsed = parseCsvText(multilineCsv, 'multiline.csv');
+    assert.equal(multiParsed.errors.length, 0);
+    assert.equal(multiParsed.records.length, 2);
+    assert.equal(multiParsed.records[0].fields.citta, 'Forlì');
+    assert.equal(multiParsed.records[0].fields.note, 'Via Roma 10\n20121 Milano\nScala "B"');
+
+    const win1252Bytes = Buffer.from([
+      ...Buffer.from('codice;citta;note\r\n', 'ascii'),
+      ...Buffer.from('WIN-01;Forl', 'ascii'),
+      0xec,
+      ...Buffer.from(';Citt', 'ascii'),
+      0xe0,
+      ...Buffer.from(' perch', 'ascii'),
+      0xe9,
+      ...Buffer.from(' ', 'ascii'),
+      0x80,
+      ...Buffer.from(' ok\r\n', 'ascii'),
+    ]);
+    const winParsed = parseUniversalPayload(win1252Bytes, 'csv', 'legacy_win1252.csv');
+    assert.equal(winParsed.errors.length, 0);
+    assert.equal(winParsed.records.length, 1);
+    assert.equal(winParsed.records[0].fields.citta, 'Forlì');
+    assert.equal(winParsed.records[0].fields.note, 'Città perché € ok');
+
+    // 6. Severe security & data-integrity hardening: IPv6-mapped SSRF, Zip-Bomb, Excel serials, EU thousands, SQL guard
+    const { validateOutboundHttpUrl } = await import('../server/connectors.js');
+    assert.equal(validateOutboundHttpUrl('http://[::ffff:169.254.169.254]/latest/meta-data/').ok, false);
+    assert.equal(validateOutboundHttpUrl('http://[fe80::1]/').ok, false);
+    assert.equal(validateOutboundHttpUrl('http://[fd00::1]/').ok, false);
+
+    const { buildZipBuffer } = await import('../server/parsers.js');
+    const bombBuf = buildZipBuffer([{ name: 'bomb.csv', content: Buffer.alloc(12 * 1024 * 1024, 'A') }]);
+    const bombParsed = parseUniversalPayload(bombBuf, 'zip', 'bomb.zip');
+    assert.equal(bombParsed.records.length, 0);
+    assert.ok(bombParsed.errors.some((e) => e.errorCode === 'ZIP_BOMB_BLOCKED'));
+
+    const excelBatch = contractManager.validateBatchAgainstContract(
+      schema,
+      [
+        {
+          rowIndex: 1,
+          fields: {
+            code: 'XLS-1',
+            order_date: 46374,
+            event_ts: 46374 + 14.5 / 24,
+            amount: '€ 1.250',
+            tax: '250',
+          },
+        },
+        {
+          rowIndex: 2,
+          fields: {
+            code: 'XLS-2',
+            order_date: '18/12/2026',
+            event_ts: '2026-12-18T14:30:00Z',
+            amount: '1.250.000',
+            tax: '100',
+          },
+        },
+      ],
+      [],
+    );
+    assert.equal(excelBatch.validRecords.length, 2);
+    assert.equal(excelBatch.validRecords[0].data.order_date, '2026-12-18');
+    assert.equal(excelBatch.validRecords[0].data.event_ts, '2026-12-18T14:30:00.000Z');
+    assert.equal(excelBatch.validRecords[0].data.amount, 1250);
+    assert.equal(excelBatch.validRecords[1].data.amount, 1250000);
+
+    const { validateReadOnlySqlQuery } = await import('../server/adapters/sqlAdapter.js');
+    assert.equal(validateReadOnlySqlQuery('SELECT * INTO stolen FROM users').ok, false);
+    assert.equal(validateReadOnlySqlQuery('SELECT pg_sleep(10)').ok, false);
+    assert.equal(validateReadOnlySqlQuery("SELECT pg_read_file('/etc/passwd')").ok, false);
+
+    // 7. Mixed IT/EU vs US/UK vs Swiss numeric formats + trailing currency + quoted/space CSV delimiters
+    const { applyTransform } = await import('../server/contracts.js');
+    assert.equal(applyTransform('1,250.50', 'eu_decimal'), '1250.50');
+    assert.equal(applyTransform('1.250,50 €', 'eu_decimal'), '1250.50');
+    assert.equal(applyTransform('1.250,50 EUR', 'eu_decimal'), '1250.50');
+    assert.equal(applyTransform('$1,250,000.75', 'eu_decimal'), '1250000.75');
+    assert.equal(applyTransform("CHF 1'250'000.50", 'eu_decimal'), '1250000.50');
+    assert.equal(applyTransform('1\u00a0250,50', 'eu_decimal'), '1250.50');
+
+    const mixedNumSchema = {
+      ...schema,
+      fields: [
+        { name: 'code', label: 'Code', type: 'string' as const, required: true },
+        { name: 'amount', label: 'Amount', type: 'decimal' as const, required: true },
+        { name: 'qty', label: 'Qty', type: 'integer' as const, required: true },
+      ],
+      crossFieldRules: [],
+    };
+    const mixedBatch = contractManager.validateBatchAgainstContract(
+      mixedNumSchema,
+      [
+        { rowIndex: 1, fields: { code: 'IT1', amount: '1.250.000,75', qty: '1.250' } },
+        { rowIndex: 2, fields: { code: 'IT2', amount: '1.250,50 €', qty: '1.250.000' } },
+        { rowIndex: 3, fields: { code: 'IT3', amount: '1.250,50 EUR', qty: '10' } },
+        { rowIndex: 4, fields: { code: 'US1', amount: '1,250,000.75', qty: '1,250' } },
+        { rowIndex: 5, fields: { code: 'US2', amount: '$1,250.50', qty: '1,250,000' } },
+        { rowIndex: 6, fields: { code: 'US3', amount: '1,250.50 USD', qty: '10' } },
+        { rowIndex: 7, fields: { code: 'US4', amount: '-1,250.50', qty: '10' } },
+        { rowIndex: 8, fields: { code: 'CH1', amount: "1'250.50", qty: '5' } },
+        { rowIndex: 9, fields: { code: 'FR1', amount: '1 250,50', qty: '5' } },
+      ],
+      [],
+    );
+    assert.equal(mixedBatch.quarantineErrors.length, 0);
+    assert.equal(mixedBatch.validRecords.length, 9);
+    assert.equal(mixedBatch.validRecords[0].data.amount, 1250000.75);
+    assert.equal(mixedBatch.validRecords[0].data.qty, 1250);
+    assert.equal(mixedBatch.validRecords[1].data.amount, 1250.5);
+    assert.equal(mixedBatch.validRecords[1].data.qty, 1250000);
+    assert.equal(mixedBatch.validRecords[3].data.amount, 1250000.75);
+    assert.equal(mixedBatch.validRecords[3].data.qty, 1250);
+    assert.equal(mixedBatch.validRecords[4].data.amount, 1250.5);
+    assert.equal(mixedBatch.validRecords[4].data.qty, 1250000);
+    assert.equal(mixedBatch.validRecords[6].data.amount, -1250.5);
+    assert.equal(mixedBatch.validRecords[7].data.amount, 1250.5);
+    assert.equal(mixedBatch.validRecords[8].data.amount, 1250.5);
+
+    // Space-delimited & quoted-header CSV auto-detection
+    const spaceParsed = parseCsvText('id   amount     qty\nA1   1250.50    10\nA2   89.90      5\n', 'space.csv');
+    assert.equal(spaceParsed.errors.length, 0);
+    assert.equal(spaceParsed.records.length, 2);
+    assert.equal(spaceParsed.records[0].fields.id, 'A1');
+    assert.equal(spaceParsed.records[0].fields.amount, '1250.50');
+    assert.equal(spaceParsed.records[0].fields.qty, '10');
+
+    const quotedSemiParsed = parseCsvText(
+      '"Nome, Cognome, Titolo";Importo;Data\n"Rossi, Mario";1.250,50;18/12/2026\n',
+      'quoted.csv',
+    );
+    assert.equal(quotedSemiParsed.errors.length, 0);
+    assert.equal(quotedSemiParsed.records.length, 1);
+    assert.equal(quotedSemiParsed.records[0].fields.importo, '1.250,50');
+    // Unstructured 1-column text with inconsistent word counts MUST NOT falsely split on space
+    const singleColParsed = parseCsvText(
+      'note\nciao mondo come va\nquesto e un testo molto lungo di prova\n',
+      'one.csv',
+    );
+    assert.equal(singleColParsed.errors.length, 0);
+    assert.equal(singleColParsed.records.length, 2);
+    assert.equal(singleColParsed.records[0].fields.note, 'ciao mondo come va');
+  });
 });

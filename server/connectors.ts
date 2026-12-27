@@ -18,10 +18,26 @@ const BLOCKED_HOSTS = new Set([
   '169.254.169.254',
   'metadata.google.internal',
   'metadata.goog',
+  'metadata.azure.internal',
+  'instance-data',
   '100.100.100.200',
   '0.0.0.0',
   '::',
 ]);
+
+function extractMappedIpv4FromIpv6(lower: string): string | null {
+  // Handle dotted IPv4-mapped IPv6 (e.g. ::ffff:169.254.169.254)
+  const dottedMatch = /(?:^|:)ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(lower);
+  if (dottedMatch) return dottedMatch[1];
+  // Handle hex-normalized IPv4-mapped IPv6 (Node URL normalizes [::ffff:169.254.169.254] -> [::ffff:a9fe:a9fe])
+  const hexMatch = /(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
+  if (hexMatch) {
+    const hi = Number.parseInt(hexMatch[1], 16);
+    const lo = Number.parseInt(hexMatch[2], 16);
+    return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+  }
+  return null;
+}
 
 function isPrivateOrBlockedMetadataHost(hostname: string): boolean {
   const lower = hostname
@@ -31,7 +47,22 @@ function isPrivateOrBlockedMetadataHost(hostname: string): boolean {
   if (!lower) return true;
   if (BLOCKED_HOSTS.has(lower)) return true;
   if (lower.startsWith('169.254.')) return true;
-  if (lower.startsWith('fe80:')) return true;
+  if (lower.startsWith('0.')) return true;
+  if (lower.startsWith('fe80:') || lower.startsWith('fe9') || lower.startsWith('fea') || lower.startsWith('feb')) {
+    return true;
+  }
+  if (lower.startsWith('fc') || lower.startsWith('fd')) {
+    // Only treat as IPv6 ULA when colon is present (avoid blocking normal hostnames like 'fd.example.com')
+    if (lower.includes(':')) return true;
+  }
+  if (lower.includes(':')) {
+    const mappedV4 = extractMappedIpv4FromIpv6(lower);
+    if (mappedV4) {
+      if (BLOCKED_HOSTS.has(mappedV4) || mappedV4.startsWith('169.254.') || mappedV4.startsWith('0.')) {
+        return true;
+      }
+    }
+  }
   return false;
 }
 
@@ -48,6 +79,103 @@ export function validateOutboundHttpUrl(rawUrl: string): { ok: true; url: URL } 
   } catch {
     return { ok: false, reason: 'Invalid URL syntax' };
   }
+}
+
+export class SsrfRedirectBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SsrfRedirectBlockedError';
+  }
+}
+
+export class PayloadTooLargeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+export async function safeFollowFetch(
+  initialUrl: string,
+  init: RequestInit,
+  maxRedirects = 3,
+): Promise<{ response: Response; finalUrl: URL }> {
+  let current = validateOutboundHttpUrl(initialUrl);
+  if (!current.ok) {
+    throw new SsrfRedirectBlockedError(current.reason);
+  }
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const res = await fetch(current.url.toString(), { ...init, redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) {
+        return { response: res, finalUrl: current.url };
+      }
+      if (hop === maxRedirects) {
+        throw new SsrfRedirectBlockedError(`Too many HTTP redirects (max ${maxRedirects}).`);
+      }
+      let nextUrlStr: string;
+      try {
+        nextUrlStr = new URL(loc, current.url).toString();
+      } catch {
+        throw new SsrfRedirectBlockedError(`Invalid redirect Location '${loc}'.`);
+      }
+      const nextChecked = validateOutboundHttpUrl(nextUrlStr);
+      if (!nextChecked.ok) {
+        throw new SsrfRedirectBlockedError(`Redirect blocked by SSRF guard: ${nextChecked.reason}`);
+      }
+      current = nextChecked;
+      continue;
+    }
+    return { response: res, finalUrl: current.url };
+  }
+
+  throw new SsrfRedirectBlockedError(`Too many HTTP redirects (max ${maxRedirects}).`);
+}
+
+export async function readResponseBodyWithLimit(res: Response, maxBytes: number): Promise<Buffer> {
+  const clHeader = res.headers.get('content-length');
+  if (clHeader) {
+    const declared = Number(clHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await res.body?.cancel().catch(() => {});
+      throw new PayloadTooLargeError(
+        `Response payload exceeds ${Math.round(maxBytes / (1024 * 1024))} MB safety limit.`,
+      );
+    }
+  }
+  if (!res.body) {
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > maxBytes) {
+      throw new PayloadTooLargeError(
+        `Response payload exceeds ${Math.round(maxBytes / (1024 * 1024))} MB safety limit.`,
+      );
+    }
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new PayloadTooLargeError(
+            `Response payload exceeds ${Math.round(maxBytes / (1024 * 1024))} MB safety limit.`,
+          );
+        }
+        chunks.push(Buffer.from(value));
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, total);
 }
 
 export async function fetchLiveHttpSource(options: {
@@ -90,7 +218,7 @@ export async function fetchLiveHttpSource(options: {
         if (options.lastModified) headers['If-Modified-Since'] = options.lastModified;
       }
 
-      const res = await fetch(checked.url.toString(), {
+      const { response: res } = await safeFollowFetch(checked.url.toString(), {
         method: 'GET',
         headers,
         signal: controller.signal,
@@ -116,15 +244,8 @@ export async function fetchLiveHttpSource(options: {
         continue;
       }
 
-      const content = await res.text();
-      if (Buffer.byteLength(content, 'utf8') > 2 * 1024 * 1024) {
-        return {
-          ok: false,
-          mode: 'error',
-          durationMs: Math.max(1, Date.now() - started),
-          detail: 'Response payload exceeds 2 MB safety limit.',
-        };
-      }
+      const contentBuf = await readResponseBodyWithLimit(res, 2 * 1024 * 1024);
+      const content = contentBuf.toString('utf8');
 
       const pathnameBase = path.posix.basename(checked.url.pathname) || 'payload.json';
       return {
@@ -238,7 +359,10 @@ export async function probeHttpEndpoint(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(checked.url.toString(), { method: 'HEAD', signal: controller.signal });
+    const { response: res } = await safeFollowFetch(checked.url.toString(), {
+      method: 'HEAD',
+      signal: controller.signal,
+    });
     clearTimeout(timer);
     return { reachable: true, status: res.status, latencyMs: Math.max(1, Date.now() - started) };
   } catch (err) {

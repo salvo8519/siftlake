@@ -13,9 +13,14 @@ export function sanitizeDownloadSlug(raw: string): string {
   return cleaned || 'dataset';
 }
 
+const SAFE_NUMERIC_CELL_RE = /^-?\d+(?:\.\d+)?$/;
+
 export function escapeCsvCell(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return `"${String(value)}"`;
+  }
   let str = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(str)) {
+  if (/^[=+\-@\t\r]/.test(str) && !SAFE_NUMERIC_CELL_RE.test(str)) {
     str = `'${str}`;
   }
   return `"${str.replace(/"/g, '""')}"`;

@@ -75,11 +75,11 @@ export function matchesCron(expr: string, date: Date): boolean {
   const parsed = parseCronExpression(expr);
   if (!parsed) return false;
   return (
-    parsed.minutes.has(date.getMinutes()) &&
-    parsed.hours.has(date.getHours()) &&
-    parsed.daysOfMonth.has(date.getDate()) &&
-    parsed.months.has(date.getMonth() + 1) &&
-    parsed.daysOfWeek.has(date.getDay())
+    parsed.minutes.has(date.getUTCMinutes()) &&
+    parsed.hours.has(date.getUTCHours()) &&
+    parsed.daysOfMonth.has(date.getUTCDate()) &&
+    parsed.months.has(date.getUTCMonth() + 1) &&
+    parsed.daysOfWeek.has(date.getUTCDay())
   );
 }
 
@@ -87,21 +87,21 @@ export function computeNextRunAt(expr: string, fromDate = new Date()): string | 
   const parsed = parseCronExpression(expr);
   if (!parsed) return null;
   const cursor = new Date(fromDate.getTime());
-  cursor.setSeconds(0, 0);
-  cursor.setMinutes(cursor.getMinutes() + 1);
+  cursor.setUTCSeconds(0, 0);
+  cursor.setUTCMinutes(cursor.getUTCMinutes() + 1);
 
-  // Search up to 31 days ahead (44,640 minutes)
+  // Search up to 31 days ahead (44,640 minutes) in UTC
   for (let i = 0; i < 44640; i++) {
     if (
-      parsed.months.has(cursor.getMonth() + 1) &&
-      parsed.daysOfMonth.has(cursor.getDate()) &&
-      parsed.daysOfWeek.has(cursor.getDay()) &&
-      parsed.hours.has(cursor.getHours()) &&
-      parsed.minutes.has(cursor.getMinutes())
+      parsed.months.has(cursor.getUTCMonth() + 1) &&
+      parsed.daysOfMonth.has(cursor.getUTCDate()) &&
+      parsed.daysOfWeek.has(cursor.getUTCDay()) &&
+      parsed.hours.has(cursor.getUTCHours()) &&
+      parsed.minutes.has(cursor.getUTCMinutes())
     ) {
       return cursor.toISOString();
     }
-    cursor.setMinutes(cursor.getMinutes() + 1);
+    cursor.setUTCMinutes(cursor.getUTCMinutes() + 1);
   }
   return null;
 }

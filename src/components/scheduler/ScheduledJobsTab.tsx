@@ -41,9 +41,8 @@ export function ScheduledJobsTab({
   onToggleJobSchedule,
   onRunJobNow,
 }: ScheduledJobsTabProps) {
-  const { locale, t } = useI18n();
+  const { locale, t, formatShortDateTime } = useI18n();
   const isIt = locale === 'it';
-  const dateFmt = isIt ? 'it-IT' : 'en-US';
   const pag = usePagination(orderedJobs, 10);
 
   return (
@@ -104,12 +103,7 @@ export function ScheduledJobsTab({
                         {scheduledActive && job.nextRunAt ? (
                           <div>
                             <p className="font-mono text-[11px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                              {new Date(job.nextRunAt).toLocaleString(dateFmt, {
-                                day: '2-digit',
-                                month: '2-digit',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
+                              {formatShortDateTime(job.nextRunAt)}
                             </p>
                             <p className="font-mono text-[10px] text-blue-700 tabular-nums dark:text-blue-400">
                               {formatRelativeTime(job.nextRunAt, isIt)}

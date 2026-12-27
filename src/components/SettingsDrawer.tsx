@@ -1,6 +1,7 @@
-import { Globe, LogOut, MonitorSmartphone, Palette, Rows3, Tag, User } from 'lucide-react';
+import { Clock, Globe, LogOut, MonitorSmartphone, Palette, Rows3, Tag, User } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { type Locale, useI18n } from '../i18n/I18nContext';
+import { type DisplayTimeZone, type Locale, useI18n } from '../i18n/I18nContext';
+import { DISPLAY_TIMEZONE_OPTIONS } from '../utils/dateFormat';
 import { API_VERSION, APP_VERSION_LABEL, RELEASE_CHANNEL } from '../version';
 import { RightDrawer } from './ui/RightDrawer';
 import { useTableDensity } from './ui/TableDensityContext';
@@ -14,7 +15,7 @@ interface SettingsDrawerProps {
 
 export function SettingsDrawer({ open, onClose, onOpenSessions }: SettingsDrawerProps) {
   const { user, workspace, logout } = useAuth();
-  const { locale, setLocale, t } = useI18n();
+  const { locale, setLocale, displayTimeZone, setDisplayTimeZone, t } = useI18n();
   const { density, setDensity } = useTableDensity();
   const isIt = locale === 'it';
 
@@ -71,6 +72,32 @@ export function SettingsDrawer({ open, onClose, onOpenSessions }: SettingsDrawer
               );
             })}
           </div>
+        </section>
+
+        {/* Display Timezone (UI only) */}
+        <section className="py-5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+            <Clock className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            <span>{isIt ? 'Fuso orario (solo visualizzazione)' : 'Display Timezone (view only)'}</span>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {isIt
+              ? 'Imposta come mostrare le date in console. Database, API, export CSV e cron/job restano sempre in UTC o nel fuso del singolo job.'
+              : 'Controls how timestamps are displayed in the console. Database, APIs, CSV exports, and cron/job schedules stay in UTC or each job timezone.'}
+          </p>
+          <select
+            aria-label={isIt ? 'Fuso orario di visualizzazione' : 'Display timezone'}
+            data-testid="settings-display-timezone"
+            value={displayTimeZone}
+            onChange={(e) => setDisplayTimeZone(e.target.value as DisplayTimeZone)}
+            className="mt-3 w-full rounded-md border border-[#dde3ec] bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 transition-colors focus:border-blue-500 focus:outline-none dark:border-[#293545] dark:bg-[#1e2733] dark:text-slate-100"
+          >
+            {DISPLAY_TIMEZONE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {isIt ? opt.labelIt : opt.labelEn}
+              </option>
+            ))}
+          </select>
         </section>
 
         {/* Theme */}

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { WebhookDeliveryRecord, WebhookEventType, WebhookRecord } from '../shared/types/api.js';
-import { validateOutboundHttpUrl } from './connectors.js';
+import { SsrfRedirectBlockedError, safeFollowFetch, validateOutboundHttpUrl } from './connectors.js';
 import { decryptSecret, encryptSecret, signWebhookPayload } from './crypto.js';
 import { DEFAULT_WORKSPACE_ID } from './db/migrate.js';
 import { toIso } from './db/repositories/utils.js';
@@ -202,20 +202,29 @@ export class WebhookManager {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4000);
       try {
-        const res = await fetch(webhook.url, {
-          method: 'POST',
-          headers,
-          body: bodyJson,
-          signal: controller.signal,
-        });
+        const { response: res } = await safeFollowFetch(
+          webhook.url,
+          {
+            method: 'POST',
+            headers,
+            body: bodyJson,
+            signal: controller.signal,
+          },
+          2,
+        );
         httpStatus = res.status;
         if (!res.ok) {
           status = 'FAILED';
           errorMessage = `HTTP ${res.status} ${res.statusText}`;
         }
       } catch (err) {
-        status = 'FAILED';
-        errorMessage = err instanceof Error ? err.message : 'Network delivery error';
+        if (err instanceof SsrfRedirectBlockedError) {
+          status = 'BLOCKED_SSRF';
+          errorMessage = err.message;
+        } else {
+          status = 'FAILED';
+          errorMessage = err instanceof Error ? err.message : 'Network delivery error';
+        }
       } finally {
         clearTimeout(timer);
       }
